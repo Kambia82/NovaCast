@@ -330,7 +330,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
   }, [selected, nearby]);
 
   const backButton = (
-    <button onClick={onBack} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
+    <button onClick={onBack} className="flex items-center gap-1 text-nc-muted hover:text-nc-sky text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
       <ChevronLeft className="w-3.5 h-3.5" /> Back
     </button>
   );
@@ -340,16 +340,16 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
       <div className="animate-fade-up pt-8 pb-6">
         {backButton}
         <div className="text-center pt-6">
-          <MapPin className="w-8 h-8 text-[#7CCBE8] mx-auto mb-4" />
-          <div className="font-display text-2xl tracking-wide text-[#BAE8FF] mb-3">Find Water Near You</div>
-          <div className="text-sm text-[#A8C8D8] leading-relaxed max-w-[300px] mx-auto mb-6">
+          <MapPin className="w-8 h-8 text-nc-sky mx-auto mb-4" />
+          <div className="font-display text-2xl tracking-wide text-nc-text mb-3">Find Water Near You</div>
+          <div className="text-sm text-nc-text-2 leading-relaxed max-w-[300px] mx-auto mb-6">
             Recon uses your device location to pull real water bodies around you right now — lakes, ponds, and rivers, with distance from where you're standing.
           </div>
-          {error && <div className="text-[#FC8181] text-xs mb-4">{error}</div>}
-          <button onClick={enableLocation} className="w-full py-4 bg-[rgba(186,232,255,0.06)] border border-[#1A3346] rounded-2xl text-[#BAE8FF] text-sm font-semibold cursor-pointer mb-3 flex items-center justify-center gap-2.5 hover:bg-[rgba(186,232,255,0.1)] hover:border-[rgba(186,232,255,0.3)] transition-all">
+          {error && <div className="text-nc-danger text-xs mb-4">{error}</div>}
+          <button onClick={enableLocation} className="w-full py-4 bg-nc-lime/[0.06] border border-nc-border rounded-2xl text-nc-lime text-sm font-semibold cursor-pointer mb-3 flex items-center justify-center gap-2.5 hover:bg-nc-lime/10 hover:border-nc-lime/30 transition-all">
             <Navigation className="w-4 h-4" /> Enable Location
           </button>
-          <button onClick={() => setReconState('manual')} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
+          <button onClick={() => setReconState('manual')} className="w-full py-3.5 bg-transparent border border-nc-border rounded-2xl text-nc-muted text-sm cursor-pointer hover:border-nc-lime/20 hover:text-nc-text-2 transition-all">
             Search a Place Instead
           </button>
         </div>
@@ -361,7 +361,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
     return (
       <div className="animate-fade-up pt-20 text-center">
         {backButton}
-        <div className="text-sm text-[#A8C8D8]">Finding water near you...</div>
+        <div className="text-sm text-nc-text-2">Finding water near you...</div>
       </div>
     );
   }
@@ -370,7 +370,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
     return (
       <div className="animate-fade-up pt-8 pb-6">
         {backButton}
-        <div className="text-[10px] uppercase tracking-[3px] text-[#4A6878] mb-4 font-semibold">Search a City, Address, or Zip</div>
+        <div className="text-[10px] uppercase tracking-[3px] text-nc-muted mb-4 font-semibold">Search a City, Address, or Zip</div>
         <div className="flex gap-2 mb-3">
           <input
             type="text"
@@ -378,14 +378,14 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
             onChange={e => setManualQuery(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && searchManual()}
             placeholder="e.g. city, address, or zip code"
-            className="flex-1 bg-[#0c1822] border border-[#1A3346] rounded-xl text-[#C8E4F0] text-sm px-4 py-3.5 outline-none focus:border-[rgba(186,232,255,0.4)] placeholder-[#4A6878] transition-colors"
+            className="flex-1 bg-nc-surface border border-nc-border rounded-xl text-nc-text text-sm px-4 py-3.5 outline-none focus:border-nc-lime/40 placeholder-nc-faint transition-colors"
           />
-          <button onClick={searchManual} disabled={manualLoading} className="px-5 py-3.5 bg-[#0c1822] border border-[#1A3346] rounded-xl text-[#7CCBE8] cursor-pointer hover:bg-[rgba(186,232,255,0.06)] disabled:opacity-40 transition-all">
+          <button onClick={searchManual} disabled={manualLoading} className="px-5 py-3.5 bg-nc-surface border border-nc-border rounded-xl text-nc-sky cursor-pointer hover:bg-nc-lime/[0.06] disabled:opacity-40 transition-all">
             <Search className="w-4 h-4" />
           </button>
         </div>
-        {error && <div className="text-[#FC8181] text-xs mb-3">{error}</div>}
-        <button onClick={enableLocation} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] underline underline-offset-2">
+        {error && <div className="text-nc-danger text-xs mb-3">{error}</div>}
+        <button onClick={enableLocation} className="text-xs text-nc-muted hover:text-nc-sky underline underline-offset-2">
           Try device location instead
         </button>
       </div>
@@ -412,23 +412,23 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
     <div className="animate-fade-up pt-4 pb-6">
       <div className="flex items-center justify-between mb-3">
         {backButton}
-        <button onClick={() => setReconState('gate')} className="text-xs text-[#4A6878] hover:text-[#7CCBE8]">Search elsewhere</button>
+        <button onClick={() => setReconState('gate')} className="text-xs text-nc-muted hover:text-nc-sky">Search elsewhere</button>
       </div>
 
-      <div ref={mapRef} className="w-full h-[320px] rounded-2xl border border-[#1A3346] overflow-hidden mb-3" />
+      <div ref={mapRef} className="w-full h-[320px] rounded-2xl border border-nc-border overflow-hidden mb-3" />
 
-      <div className="flex items-center gap-4 text-[10px] text-[#4A6878] mb-4 px-1">
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#7CCBE8]" /> In our database</div>
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#4A6878]" /> Map data only</div>
+      <div className="flex items-center gap-4 text-[10px] text-nc-muted mb-4 px-1">
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-nc-sky" /> In our database</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-nc-muted" /> Map data only</div>
       </div>
 
       {selected && (
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3">
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4 mb-3">
           <div className="flex items-start justify-between mb-2">
-            <div className="font-semibold text-sm text-[#C8E4F0]">{selected.name}</div>
-            <button onClick={() => setSelected(null)} className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
+            <div className="font-semibold text-sm text-nc-text">{selected.name}</div>
+            <button onClick={() => setSelected(null)} className="text-nc-muted hover:text-nc-lime"><X className="w-4 h-4" /></button>
           </div>
-          <div className="text-xs text-[#7CCBE8] mb-3">
+          <div className="text-xs text-nc-sky mb-3">
             {selected.distance.toFixed(1)} mi away · {selected.type}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
@@ -438,18 +438,18 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
               {curatedSelected.species.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {curatedSelected.species.map((sp, i) => (
-                    <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8]">{sp}</span>
+                    <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-nc-lime/[0.07] border border-nc-border text-nc-sky">{sp}</span>
                   ))}
                 </div>
               )}
               {curatedSelected.special_regs ? (
-                <div className="text-xs text-[#FC8181] bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2">{curatedSelected.special_regs}</div>
+                <div className="text-xs text-nc-danger bg-nc-danger/[0.06] border border-nc-danger/20 rounded-xl px-3 py-2">{curatedSelected.special_regs}</div>
               ) : (
-                <div className="text-xs text-[#4A6878]">No special regulations on file for this spot.</div>
+                <div className="text-xs text-nc-muted">No special regulations on file for this spot.</div>
               )}
             </>
           ) : (
-            <div className="text-xs text-[#4A6878] leading-relaxed flex gap-2">
+            <div className="text-xs text-nc-muted leading-relaxed flex gap-2">
               <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>Not in our verified database yet. Public map data only gives us the outline — not depth, species, or regulations. That data comes from anglers curating it directly.</span>
             </div>
@@ -459,7 +459,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
             {onSelectWater && (
               <button
                 onClick={commitSelection}
-                className="flex-1 py-2.5 bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.4)] rounded-xl text-[#BAE8FF] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[rgba(186,232,255,0.18)] transition-all"
+                className="flex-1 py-2.5 bg-nc-lime/[0.12] border border-nc-lime/40 rounded-xl text-nc-lime text-xs font-semibold flex items-center justify-center gap-2 hover:bg-nc-lime/[0.18] transition-all"
               >
                 <Fish className="w-3.5 h-3.5" /> Fish Here
               </button>
@@ -468,7 +468,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
               href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lon}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 py-2.5 bg-[rgba(186,232,255,0.06)] border border-[#1A3346] rounded-xl text-[#7CCBE8] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[rgba(186,232,255,0.1)] hover:border-[rgba(186,232,255,0.3)] transition-all no-underline"
+              className="flex-1 py-2.5 bg-nc-lime/[0.06] border border-nc-border rounded-xl text-nc-sky text-xs font-semibold flex items-center justify-center gap-2 hover:bg-nc-lime/10 hover:border-nc-lime/30 transition-all no-underline"
             >
               <Navigation className="w-3.5 h-3.5" /> Directions
             </a>
@@ -476,22 +476,22 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
         </div>
       )}
 
-      <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{nearby.length} spots within ~15 miles</div>
+      <div className="text-[10px] text-nc-muted mb-2 uppercase tracking-wider px-1">{nearby.length} spots within ~15 miles</div>
       {nearby.map((w, i) => {
         const curated = findCurated(w.lat, w.lon);
         return (
-          <button key={i} onClick={() => setSelected(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
+          <button key={i} onClick={() => setSelected(w)} className="w-full text-left bg-nc-surface border border-nc-border rounded-xl p-3 mb-2 flex items-center justify-between hover:border-nc-lime/25 transition-all">
             <div>
-              <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
+              <div className="text-sm text-nc-text font-medium flex items-center gap-1.5">
                 {w.name}
-                {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
+                {curated && <span className="w-1.5 h-1.5 rounded-full bg-nc-sky" />}
               </div>
-              <div className="text-[11px] text-[#4A6878]">
+              <div className="text-[11px] text-nc-muted">
                 {w.type}
                 {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
               </div>
             </div>
-            <div className="text-xs text-[#7CCBE8]">{w.distance.toFixed(1)} mi</div>
+            <div className="text-xs text-nc-sky">{w.distance.toFixed(1)} mi</div>
           </button>
         );
       })}

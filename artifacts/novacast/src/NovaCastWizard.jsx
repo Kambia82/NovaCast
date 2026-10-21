@@ -261,38 +261,38 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
   // ── STYLES ────────────────────────────────────────────────────────────────
 
   const st = {
-    card: { background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '16px', padding: '20px', marginBottom: '12px' },
-    stepLabel: { fontSize: '10px', textTransform: 'uppercase', letterSpacing: '2px', color: '#00e5c7', fontWeight: '600', marginBottom: '8px' },
-    heading: { fontFamily: "'Bebas Neue', sans-serif", fontSize: '22px', letterSpacing: '1px', marginBottom: '14px', color: '#e8f0f8' },
-    muted: { fontSize: '13px', color: '#7a8ea6', marginBottom: '12px', lineHeight: '1.5' },
-    sectionLabel: { fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '8px', marginTop: '4px' },
-    nextBtn: { width: '100%', padding: '16px', background: '#00e5c7', color: '#0a1628', fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '2px', borderRadius: '12px', border: 'none', cursor: 'pointer', marginTop: '6px' },
-    skipBtn: { width: '100%', textAlign: 'center', color: '#7a8ea6', fontSize: '14px', padding: '12px', cursor: 'pointer', background: 'transparent', border: 'none', textDecoration: 'underline', textUnderlineOffset: '2px' },
+    card: { background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '16px', padding: '20px', marginBottom: '12px' },
+    stepLabel: { fontSize: '10px', textTransform: 'uppercase', letterSpacing: '2px', color: 'rgb(var(--nc-lime))', fontWeight: '600', marginBottom: '8px' },
+    heading: { fontFamily: "'Bebas Neue', sans-serif", fontSize: '22px', letterSpacing: '1px', marginBottom: '14px', color: 'rgb(var(--nc-text))' },
+    muted: { fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '12px', lineHeight: '1.5' },
+    sectionLabel: { fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '8px', marginTop: '4px' },
+    nextBtn: { width: '100%', padding: '16px', background: 'rgb(var(--nc-lime))', color: 'rgb(var(--nc-bg))', fontFamily: "'Bebas Neue', sans-serif", fontSize: '20px', letterSpacing: '2px', borderRadius: '12px', border: 'none', cursor: 'pointer', marginTop: '6px' },
+    skipBtn: { width: '100%', textAlign: 'center', color: 'rgb(var(--nc-muted))', fontSize: '14px', padding: '12px', cursor: 'pointer', background: 'transparent', border: 'none', textDecoration: 'underline', textUnderlineOffset: '2px' },
     pill: (active, warn) => ({
       padding: '8px 14px', borderRadius: '999px', cursor: 'pointer',
-      border: `1.5px solid ${active ? (warn ? '#c0c8d8' : '#00e5c7') : '#1e3a5f'}`,
-      background: active ? (warn ? '#c0c8d8' : '#00e5c7') : '#152a4f',
-      color: active ? '#0a1628' : '#7a8ea6',
+      border: `1.5px solid ${active ? (warn ? 'rgb(var(--nc-text-2))' : 'rgb(var(--nc-lime))') : 'rgb(var(--nc-border))'}`,
+      background: active ? (warn ? 'rgb(var(--nc-text-2))' : 'rgb(var(--nc-lime))') : 'rgb(var(--nc-surface-2))',
+      color: active ? 'rgb(var(--nc-bg))' : 'rgb(var(--nc-muted))',
       fontWeight: active ? '600' : '500', fontSize: '13px', whiteSpace: 'nowrap', transition: 'all 0.15s',
     }),
-    input: { flex: 1, background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '10px', color: '#e8f0f8', fontSize: '14px', padding: '10px 14px', outline: 'none' },
-    infoBox: (color) => ({ background: `rgba(${color},0.08)`, border: `1px solid rgba(${color},0.25)`, borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: `rgb(${color})`, marginBottom: '10px', lineHeight: '1.5' }),
+    input: { flex: 1, background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '10px', color: 'rgb(var(--nc-text))', fontSize: '14px', padding: '10px 14px', outline: 'none' },
+    infoBox: (color) => ({ background: `rgb(${color} / 0.08)`, border: `1px solid rgb(${color} / 0.25)`, borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: `rgb(${color})`, marginBottom: '10px', lineHeight: '1.5' }),
   };
 
   const Pill = ({ groupKey, val, label, warn = false }) => (
     <button onClick={() => set(groupKey, val)} style={st.pill(state[groupKey] === val, warn)}>{label}</button>
   );
 
-  const ErrorMsg = () => error ? <div style={{ color: '#e05c5c', fontSize: '13px', textAlign: 'center', marginTop: '8px' }}>{error}</div> : null;
+  const ErrorMsg = () => error ? <div style={{ color: 'rgb(var(--nc-danger))', fontSize: '13px', textAlign: 'center', marginTop: '8px' }}>{error}</div> : null;
 
   const WizardNav = () => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-      <button onClick={goBack} style={{ background: 'transparent', border: 'none', color: '#7a8ea6', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', visibility: screen > 0 ? 'visible' : 'hidden' }}>
+      <button onClick={goBack} style={{ background: 'transparent', border: 'none', color: 'rgb(var(--nc-muted))', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', visibility: screen > 0 ? 'visible' : 'hidden' }}>
         <ChevronLeft size={16} /> Back
       </button>
       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
         {Array.from({ length: TOTAL }).map((_, i) => (
-          <div key={i} style={{ height: '8px', borderRadius: '4px', background: i === screen ? '#00e5c7' : i < screen ? 'rgba(0,229,199,0.4)' : '#1e3a5f', width: i === screen ? '20px' : '8px', transition: 'all 0.2s' }} />
+          <div key={i} style={{ height: '8px', borderRadius: '4px', background: i === screen ? 'rgb(var(--nc-lime))' : i < screen ? 'rgb(var(--nc-lime) / 0.4)' : 'rgb(var(--nc-border))', width: i === screen ? '20px' : '8px', transition: 'all 0.2s' }} />
         ))}
       </div>
       <div style={{ width: '60px' }} />
@@ -309,32 +309,32 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
       : null;
 
     return (
-      <div style={{ borderRadius: '12px', padding: '12px 14px', marginBottom: '8px', border: `1.5px solid ${isSelected ? '#00e5c7' : '#1e3a5f'}`, background: isSelected ? 'rgba(0,229,199,0.06)' : '#152a4f', transition: 'all 0.15s' }}>
+      <div style={{ borderRadius: '12px', padding: '12px 14px', marginBottom: '8px', border: `1.5px solid ${isSelected ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-border))'}`, background: isSelected ? 'rgb(var(--nc-lime) / 0.06)' : 'rgb(var(--nc-surface-2))', transition: 'all 0.15s' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
           <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => { set('loc', w.key); set('locName', w.name); set('locLat', w.lat); set('locLon', w.lon); }}>
-            <div style={{ fontWeight: '600', fontSize: '14px', color: '#e8f0f8', marginBottom: '2px' }}>{w.name}</div>
-            <div style={{ fontSize: '11px', color: '#7a8ea6' }}>
+            <div style={{ fontWeight: '600', fontSize: '14px', color: 'rgb(var(--nc-text))', marginBottom: '2px' }}>{w.name}</div>
+            <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))' }}>
               {w.location && <span><MapPin size={10} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '3px' }} />{w.location}</span>}
               {w.distance !== undefined && <span style={{ marginLeft: '6px' }}>· {formatDist(w.distance)} away</span>}
             </div>
             {w.species?.length > 0 && (
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '5px' }}>
-                {w.species.map(sp => <span key={sp} style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', background: 'rgba(0,229,199,0.12)', color: '#00e5c7', fontWeight: '500' }}>{sp}</span>)}
+                {w.species.map(sp => <span key={sp} style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', background: 'rgb(var(--nc-lime) / 0.12)', color: 'rgb(var(--nc-lime))', fontWeight: '500' }}>{sp}</span>)}
               </div>
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
-            <button onClick={e => { e.stopPropagation(); window.open(satUrl, '_blank'); }} style={{ background: 'rgba(0,229,199,0.1)', border: '1px solid rgba(0,229,199,0.3)', borderRadius: '8px', padding: '5px 10px', color: '#00e5c7', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <button onClick={e => { e.stopPropagation(); window.open(satUrl, '_blank'); }} style={{ background: 'rgb(var(--nc-lime) / 0.1)', border: '1px solid rgb(var(--nc-lime) / 0.3)', borderRadius: '8px', padding: '5px 10px', color: 'rgb(var(--nc-lime))', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Navigation size={11} /> View
             </button>
             {directionsUrl && (
-              <button onClick={e => { e.stopPropagation(); window.open(directionsUrl, '_blank'); }} style={{ background: 'rgba(26,107,138,0.15)', border: '1px solid rgba(26,107,138,0.3)', borderRadius: '8px', padding: '5px 10px', color: '#5cc8e0', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button onClick={e => { e.stopPropagation(); window.open(directionsUrl, '_blank'); }} style={{ background: 'rgb(var(--nc-sky) / 0.15)', border: '1px solid rgb(var(--nc-sky) / 0.3)', borderRadius: '8px', padding: '5px 10px', color: 'rgb(var(--nc-sky))', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <ExternalLink size={11} /> Drive
               </button>
             )}
           </div>
         </div>
-        {isSelected && <div style={{ marginTop: '6px', fontSize: '11px', color: '#00e5c7' }}>✓ Selected — tap Drive for directions</div>}
+        {isSelected && <div style={{ marginTop: '6px', fontSize: '11px', color: 'rgb(var(--nc-lime))' }}>✓ Selected — tap Drive for directions</div>}
       </div>
     );
   };
@@ -349,25 +349,25 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         <div style={st.muted}>This shapes every recommendation — lures, spots, techniques, Walmart picks.</div>
 
         {/* Moon phase callout */}
-        <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+        <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
           <span style={{ fontSize: '20px' }}>{moonPhase.icon}</span>
           <div>
-            <div style={{ fontSize: '12px', fontWeight: '600', color: '#00e5c7', marginBottom: '2px' }}>{moonPhase.name} — Feeding {'⭐'.repeat(moonPhase.feedRating)}</div>
-            <div style={{ fontSize: '11px', color: '#7a8ea6', lineHeight: '1.4' }}>{moonPhase.tip}</div>
+            <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgb(var(--nc-lime))', marginBottom: '2px' }}>{moonPhase.name} — Feeding {'⭐'.repeat(moonPhase.feedRating)}</div>
+            <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))', lineHeight: '1.4' }}>{moonPhase.tip}</div>
           </div>
         </div>
 
         {/* Spawn stage */}
-        <div style={{ background: 'rgba(92,200,224,0.08)', border: '1px solid rgba(92,200,224,0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px' }}>
-          <div style={{ fontSize: '12px', fontWeight: '600', color: '#5cc8e0', marginBottom: '2px' }}>🐟 {spawnStage.stage}</div>
-          <div style={{ fontSize: '11px', color: '#7a8ea6', lineHeight: '1.4' }}>{spawnStage.desc}</div>
+        <div style={{ background: 'rgb(var(--nc-sky) / 0.08)', border: '1px solid rgb(var(--nc-sky) / 0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px' }}>
+          <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgb(var(--nc-sky))', marginBottom: '2px' }}>🐟 {spawnStage.stage}</div>
+          <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))', lineHeight: '1.4' }}>{spawnStage.desc}</div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {FISH_OPTIONS.map(f => (
-            <div key={f.key} onClick={() => { set('fish', f.key); setTimeout(() => goTo(1), 150); }} style={{ borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.fish === f.key ? '#00e5c7' : '#1e3a5f'}`, background: state.fish === f.key ? 'rgba(0,229,199,0.06)' : '#152a4f', transition: 'all 0.15s' }}>
+            <div key={f.key} onClick={() => { set('fish', f.key); setTimeout(() => goTo(1), 150); }} style={{ borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.fish === f.key ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-border))'}`, background: state.fish === f.key ? 'rgb(var(--nc-lime) / 0.06)' : 'rgb(var(--nc-surface-2))', transition: 'all 0.15s' }}>
               <div style={{ fontWeight: '600', fontSize: '14px', marginBottom: '2px' }}>{f.label}</div>
-              <div style={{ fontSize: '12px', color: '#7a8ea6' }}>{f.desc}</div>
+              <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))' }}>{f.desc}</div>
             </div>
           ))}
         </div>
@@ -387,20 +387,20 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         <div style={st.muted}>Helps us recommend lures you can actually throw. Skip if you're not sure.</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {REEL_OPTIONS.map(r => (
-            <div key={r.key} onClick={() => set('reel', r.key)} style={{ borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.reel === r.key ? '#00e5c7' : '#1e3a5f'}`, background: state.reel === r.key ? 'rgba(0,229,199,0.06)' : '#152a4f', transition: 'all 0.15s' }}>
+            <div key={r.key} onClick={() => set('reel', r.key)} style={{ borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.reel === r.key ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-border))'}`, background: state.reel === r.key ? 'rgb(var(--nc-lime) / 0.06)' : 'rgb(var(--nc-surface-2))', transition: 'all 0.15s' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
                 <span style={{ fontSize: '18px' }}>{r.icon}</span>
                 <span style={{ fontWeight: '600', fontSize: '14px' }}>{r.label}</span>
               </div>
-              <div style={{ fontSize: '12px', color: '#7a8ea6', marginBottom: '3px' }}>{r.desc}</div>
-              <div style={{ fontSize: '11px', color: '#5cc8e0' }}>Best for: {r.bestFor}</div>
+              <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))', marginBottom: '3px' }}>{r.desc}</div>
+              <div style={{ fontSize: '11px', color: 'rgb(var(--nc-sky))' }}>Best for: {r.bestFor}</div>
             </div>
           ))}
         </div>
       </div>
       <button onClick={() => { set('reel', null); goTo(2); }} style={st.skipBtn}>Skip — not sure what I have →</button>
       {state.reel && <button style={st.nextBtn} onClick={goNext}>NEXT: TIME OF DAY →</button>}
-      {!state.reel && <button style={{ ...st.nextBtn, background: '#1e3a5f', color: '#7a8ea6' }} onClick={() => goTo(2)}>NEXT →</button>}
+      {!state.reel && <button style={{ ...st.nextBtn, background: 'rgb(var(--nc-border))', color: 'rgb(var(--nc-muted))' }} onClick={() => goTo(2)}>NEXT →</button>}
     </div>
   );
 
@@ -413,18 +413,18 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         <div style={st.heading}>What Time Are You Going?</div>
 
         {/* Solunar windows */}
-        <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.15)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '600', color: '#00e5c7', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '1px' }}>🎯 Today's Peak Feeding Windows</div>
+        <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.15)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px' }}>
+          <div style={{ fontSize: '11px', fontWeight: '600', color: 'rgb(var(--nc-lime))', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '1px' }}>🎯 Today's Peak Feeding Windows</div>
           {solunarWindows.map((w, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', borderBottom: i < solunarWindows.length - 1 ? '1px solid rgba(0,229,199,0.1)' : 'none' }}>
-              <span style={{ fontSize: '12px', color: '#e8f0f8' }}>{w.time}</span>
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', borderBottom: i < solunarWindows.length - 1 ? '1px solid rgb(var(--nc-lime) / 0.1)' : 'none' }}>
+              <span style={{ fontSize: '12px', color: 'rgb(var(--nc-text))' }}>{w.time}</span>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '999px', background: w.type === 'Major' ? 'rgba(0,229,199,0.2)' : 'rgba(92,200,224,0.15)', color: w.type === 'Major' ? '#00e5c7' : '#5cc8e0', fontWeight: '600' }}>{w.type}</span>
-                <span style={{ fontSize: '10px', color: '#7a8ea6' }}>{w.strength}</span>
+                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '999px', background: w.type === 'Major' ? 'rgb(var(--nc-lime) / 0.2)' : 'rgb(var(--nc-sky) / 0.15)', color: w.type === 'Major' ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-sky))', fontWeight: '600' }}>{w.type}</span>
+                <span style={{ fontSize: '10px', color: 'rgb(var(--nc-muted))' }}>{w.strength}</span>
               </div>
             </div>
           ))}
-          <div style={{ fontSize: '10px', color: '#7a8ea6', marginTop: '6px' }}>Based on moon position · {moonPhase.name}</div>
+          <div style={{ fontSize: '10px', color: 'rgb(var(--nc-muted))', marginTop: '6px' }}>Based on moon position · {moonPhase.name}</div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -450,16 +450,16 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         <div style={st.card}>
           <div style={st.stepLabel}>Step 4 of {TOTAL}</div>
           <div style={st.heading}>What Are the Conditions?</div>
-          <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: '#5cc8e0', marginBottom: '14px', lineHeight: '1.5' }}>
-            <strong style={{ color: '#00e5c7' }}>Don't know yet?</strong> Auto-fill from weather or skip to get a seasonal recommendation.
+          <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: 'rgb(var(--nc-sky))', marginBottom: '14px', lineHeight: '1.5' }}>
+            <strong style={{ color: 'rgb(var(--nc-lime))' }}>Don't know yet?</strong> Auto-fill from weather or skip to get a seasonal recommendation.
           </div>
 
-          <button onClick={loadWeather} disabled={weatherLoading} style={{ width: '100%', padding: '10px', background: 'rgba(0,229,199,0.08)', border: '1.5px solid #00e5c7', borderRadius: '10px', color: '#00e5c7', fontSize: '13px', fontWeight: '600', cursor: 'pointer', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <button onClick={loadWeather} disabled={weatherLoading} style={{ width: '100%', padding: '10px', background: 'rgb(var(--nc-lime) / 0.08)', border: '1.5px solid rgb(var(--nc-lime))', borderRadius: '10px', color: 'rgb(var(--nc-lime))', fontSize: '13px', fontWeight: '600', cursor: 'pointer', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
             {weatherLoading ? <RefreshCw size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Cloud size={14} />}
             {weatherLoading ? 'Getting Weather...' : 'Auto-Fill from My Location'}
           </button>
-          {weatherStatus && <div style={{ fontSize: '12px', color: '#00e5c7', textAlign: 'center', marginBottom: '8px' }}>{weatherStatus}</div>}
-          {weatherLoaded && <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: '#00e5c7', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: '#7a8ea6' }}>Sky, temp, wind, pressure auto-filled. Set water color manually.</span></div>}
+          {weatherStatus && <div style={{ fontSize: '12px', color: 'rgb(var(--nc-lime))', textAlign: 'center', marginBottom: '8px' }}>{weatherStatus}</div>}
+          {weatherLoaded && <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: 'rgb(var(--nc-lime))', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: 'rgb(var(--nc-muted))' }}>Sky, temp, wind, pressure auto-filled. Set water color manually.</span></div>}
 
           <div style={{ marginBottom: '14px' }}>
             <div style={{ ...st.sectionLabel, display: 'flex', alignItems: 'center', gap: '6px' }}><Cloud size={13} /> Sky</div>
@@ -473,7 +473,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
 
           <div style={{ marginBottom: '14px' }}>
             <div style={{ ...st.sectionLabel, display: 'flex', alignItems: 'center', gap: '6px' }}><Droplets size={13} /> Water Color</div>
-            <div style={{ fontSize: '12px', color: '#7a8ea6', marginBottom: '8px' }}>Clear = see bottom in 3ft. Stained = tea-colored. Murky = can't see your hand. Green = algae bloom.</div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))', marginBottom: '8px' }}>Clear = see bottom in 3ft. Stained = tea-colored. Murky = can't see your hand. Green = algae bloom.</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <Pill groupKey="water" val="clear" label="🔵 Clear" />
               <Pill groupKey="water" val="stained" label="🟤 Stained" />
@@ -499,15 +499,15 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
               <Pill groupKey="wind" val="strong" label="💨 Windy" />
             </div>
             {windTip && state.wind && (
-              <div style={{ background: 'rgba(92,200,224,0.08)', border: '1px solid rgba(92,200,224,0.2)', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', color: '#5cc8e0', lineHeight: '1.4' }}>
+              <div style={{ background: 'rgb(var(--nc-sky) / 0.08)', border: '1px solid rgb(var(--nc-sky) / 0.2)', borderRadius: '8px', padding: '8px 12px', fontSize: '12px', color: 'rgb(var(--nc-sky))', lineHeight: '1.4' }}>
                 💡 {windTip.tip}
               </div>
             )}
           </div>
 
           <div>
-            <div style={st.sectionLabel}>📊 Barometric Pressure <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: '0', color: '#5cc8e0', fontSize: '11px' }}>— auto-filled above or select manually</span></div>
-            <div style={{ fontSize: '12px', color: '#7a8ea6', marginBottom: '8px' }}>Pressure changes affect fish behavior more than almost anything else.</div>
+            <div style={st.sectionLabel}>📊 Barometric Pressure <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: '0', color: 'rgb(var(--nc-sky))', fontSize: '11px' }}>— auto-filled above or select manually</span></div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))', marginBottom: '8px' }}>Pressure changes affect fish behavior more than almost anything else.</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <Pill groupKey="pressure" val="falling" label="📉 Falling — fish feeding hard" />
               <Pill groupKey="pressure" val="steady_low" label="🫧 Low — fish sluggish" />
@@ -529,16 +529,16 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
       <div style={st.card}>
         <div style={st.stepLabel}>Step 5 of {TOTAL} — Optional</div>
         <div style={st.heading}>Did Anything Happen Recently?</div>
-        <div style={{ background: 'rgba(26,107,138,0.15)', border: '1px solid #1a6b8a', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: '#5cc8e0', marginBottom: '14px', lineHeight: '1.5' }}>
+        <div style={{ background: 'rgb(var(--nc-sky) / 0.15)', border: '1px solid rgb(var(--nc-sky))', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: 'rgb(var(--nc-sky))', marginBottom: '14px', lineHeight: '1.5' }}>
           What happened in the last 1–3 days affects where fish are holding and what they'll bite. Select all that apply.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {RECENT_WEATHER_OPTIONS.map(opt => (
-            <div key={opt.key} onClick={() => toggleRW(opt.key)} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.recentWeather.includes(opt.key) ? '#c0c8d8' : '#1e3a5f'}`, background: state.recentWeather.includes(opt.key) ? 'rgba(192,200,216,0.06)' : '#152a4f', transition: 'all 0.15s' }}>
+            <div key={opt.key} onClick={() => toggleRW(opt.key)} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', borderRadius: '12px', padding: '12px 14px', cursor: 'pointer', border: `1.5px solid ${state.recentWeather.includes(opt.key) ? 'rgb(var(--nc-text-2))' : 'rgb(var(--nc-border))'}`, background: state.recentWeather.includes(opt.key) ? 'rgb(var(--nc-text-2) / 0.06)' : 'rgb(var(--nc-surface-2))', transition: 'all 0.15s' }}>
               <span style={{ fontSize: '20px', flexShrink: 0 }}>{opt.icon}</span>
               <div>
                 <div style={{ fontWeight: '600', fontSize: '13px', marginBottom: '2px' }}>{opt.label}</div>
-                <div style={{ fontSize: '11px', color: '#7a8ea6', lineHeight: '1.4' }}>{opt.desc}</div>
+                <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))', lineHeight: '1.4' }}>{opt.desc}</div>
               </div>
             </div>
           ))}
@@ -566,10 +566,10 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
           <div style={st.muted}>Skip this and we'll give a general game plan based on your conditions. Pick a spot for specific tips on where to cast.</div>
 
           {/* GPS */}
-          <button onClick={findNearMe} disabled={gpsLoading} style={{ width: '100%', padding: '13px', background: 'rgba(0,229,199,0.1)', border: '1.5px solid #00e5c7', borderRadius: '12px', color: '#00e5c7', fontSize: '14px', fontWeight: '600', cursor: 'pointer', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <button onClick={findNearMe} disabled={gpsLoading} style={{ width: '100%', padding: '13px', background: 'rgb(var(--nc-lime) / 0.1)', border: '1.5px solid rgb(var(--nc-lime))', borderRadius: '12px', color: 'rgb(var(--nc-lime))', fontSize: '14px', fontWeight: '600', cursor: 'pointer', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
             {gpsLoading ? <><RefreshCw size={16} style={{ animation: 'spin 1s linear infinite' }} /> Searching...</> : <><Navigation size={16} /> Find Water Near Me</>}
           </button>
-          {gpsError && <div style={{ color: '#e05c5c', fontSize: '12px', marginBottom: '8px' }}>{gpsError}</div>}
+          {gpsError && <div style={{ color: 'rgb(var(--nc-danger))', fontSize: '12px', marginBottom: '8px' }}>{gpsError}</div>}
 
           {/* City search */}
           <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
@@ -585,14 +585,14 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
               placeholder="Search by city or area (e.g. Fenton, Springfield)"
               style={st.input}
             />
-            <button onClick={searchByCity} disabled={cityLoading} style={{ padding: '10px 14px', background: '#152a4f', border: '1px solid #1e3a5f', borderRadius: '10px', color: '#00e5c7', cursor: 'pointer', flexShrink: 0 }}>
+            <button onClick={searchByCity} disabled={cityLoading} style={{ padding: '10px 14px', background: 'rgb(var(--nc-surface-2))', border: '1px solid rgb(var(--nc-border))', borderRadius: '10px', color: 'rgb(var(--nc-lime))', cursor: 'pointer', flexShrink: 0 }}>
               {cityLoading ? '...' : <Search size={16} />}
             </button>
           </div>
-          {cityError && <div style={{ color: '#e05c5c', fontSize: '12px', marginBottom: '8px' }}>{cityError}</div>}
+          {cityError && <div style={{ color: 'rgb(var(--nc-danger))', fontSize: '12px', marginBottom: '8px' }}>{cityError}</div>}
 
           {/* Satellite map link */}
-          <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#5cc8e0', textDecoration: 'none', marginBottom: '14px' }}>
+          <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'rgb(var(--nc-sky))', textDecoration: 'none', marginBottom: '14px' }}>
             <ExternalLink size={13} /> Explore all water on satellite map →
           </a>
 
@@ -605,9 +605,9 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
           )}
 
           {gpsUsed && nearbyResults.length === 0 && (
-            <div style={{ background: 'rgba(26,107,138,0.1)', border: '1px solid #1a6b8a', borderRadius: '10px', padding: '12px 14px', marginBottom: '12px' }}>
-              <div style={{ fontSize: '13px', color: '#5cc8e0', marginBottom: '6px' }}>No known spots in our database near that location — but there's definitely water out there.</div>
-              <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: '#00e5c7', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
+            <div style={{ background: 'rgb(var(--nc-sky) / 0.1)', border: '1px solid rgb(var(--nc-sky))', borderRadius: '10px', padding: '12px 14px', marginBottom: '12px' }}>
+              <div style={{ fontSize: '13px', color: 'rgb(var(--nc-sky))', marginBottom: '6px' }}>No known spots in our database near that location — but there's definitely water out there.</div>
+              <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: 'rgb(var(--nc-lime))', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
                 <ExternalLink size={13} /> Find it on Google Maps satellite
               </a>
             </div>
@@ -619,7 +619,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
               <div style={st.sectionLabel}>St. Louis Area Favorites</div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
                 {regionKeys.map(r => (
-                  <button key={r} onClick={() => setActiveRegion(r)} style={{ padding: '5px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: '600', cursor: 'pointer', border: `1.5px solid ${currentRegion === r ? '#00e5c7' : '#1e3a5f'}`, background: currentRegion === r ? 'rgba(0,229,199,0.1)' : '#152a4f', color: currentRegion === r ? '#00e5c7' : '#7a8ea6' }}>
+                  <button key={r} onClick={() => setActiveRegion(r)} style={{ padding: '5px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: '600', cursor: 'pointer', border: `1.5px solid ${currentRegion === r ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-border))'}`, background: currentRegion === r ? 'rgb(var(--nc-lime) / 0.1)' : 'rgb(var(--nc-surface-2))', color: currentRegion === r ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-muted))' }}>
                     {REGION_LABELS[r] || r}
                   </button>
                 ))}
@@ -652,11 +652,11 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
   };
 
   return (
-    <div style={{ fontFamily: "'DM Sans', sans-serif", color: '#e8f0f8' }}>
+    <div style={{ fontFamily: "'DM Sans', sans-serif", color: 'rgb(var(--nc-text))' }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
-        input::placeholder { color: #3a5070; }
-        input:focus { border-color: #00e5c7 !important; }
+        input::placeholder { color: rgb(var(--nc-border-strong)); }
+        input:focus { border-color: rgb(var(--nc-lime)) !important; }
       `}</style>
       <WizardNav />
       {screen === 0 && <Screen0 />}

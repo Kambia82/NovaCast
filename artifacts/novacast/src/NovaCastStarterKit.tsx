@@ -29,8 +29,8 @@ function Pills<T extends string>({
           onClick={() => onChange(o.value as T)}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
             value === o.value
-              ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]'
-              : 'bg-[#060b10] border-[#1A3346] text-[#4A6878] hover:text-[#A8C8D8]'
+              ? 'bg-nc-lime/15 border-nc-lime/40 text-nc-lime'
+              : 'bg-nc-bg border-nc-border text-nc-muted hover:text-nc-text-2'
           }`}
         >
           {o.label}
@@ -72,22 +72,22 @@ export default function NovaCastStarterKit({ onLearnTopic }: Props) {
   return (
     <div className="space-y-4">
       {/* Criteria */}
-      <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 space-y-3">
-        <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold">Build a beginner kit</div>
+      <div className="bg-nc-surface border border-nc-border rounded-2xl p-4 space-y-3">
+        <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold">Build a beginner kit</div>
         <div>
-          <div className="text-[10px] text-[#4A6878] mb-1.5">Target species</div>
+          <div className="text-[10px] text-nc-muted mb-1.5">Target species</div>
           <Pills options={STARTER_KIT_OPTIONS.species} value={criteria.species} onChange={(v) => set('species', v)} />
         </div>
         <div>
-          <div className="text-[10px] text-[#4A6878] mb-1.5">Where you'll fish</div>
+          <div className="text-[10px] text-nc-muted mb-1.5">Where you'll fish</div>
           <Pills options={STARTER_KIT_OPTIONS.environment} value={criteria.environment} onChange={(v) => set('environment', v)} />
         </div>
         <div>
-          <div className="text-[10px] text-[#4A6878] mb-1.5">From a…</div>
+          <div className="text-[10px] text-nc-muted mb-1.5">From a…</div>
           <Pills options={STARTER_KIT_OPTIONS.platform} value={criteria.platform} onChange={(v) => set('platform', v)} />
         </div>
         <div>
-          <div className="text-[10px] text-[#4A6878] mb-1.5">Budget</div>
+          <div className="text-[10px] text-nc-muted mb-1.5">Budget</div>
           <Pills options={STARTER_KIT_OPTIONS.budget} value={criteria.budget} onChange={(v) => set('budget', v)} />
         </div>
       </div>
@@ -95,36 +95,36 @@ export default function NovaCastStarterKit({ onLearnTopic }: Props) {
       {/* Generated list — kit type #2 */}
       <div>
         <div className="flex items-baseline justify-between mb-2">
-          <div className="text-sm font-semibold text-[#C8E4F0]">NovaCast's recommended list</div>
-          <div className="text-[10px] text-[#4A6878]">{kit.summary}</div>
+          <div className="text-sm font-semibold text-nc-text">NovaCast's recommended list</div>
+          <div className="text-[10px] text-nc-muted">{kit.summary}</div>
         </div>
         <div className="space-y-2">
           {kit.items.map((item) => {
             const res = offerFor(item.name);
             const open = openItem === item.name;
             return (
-              <div key={item.name} className="bg-[#0c1822] border border-[#1A3346] rounded-2xl overflow-hidden">
+              <div key={item.name} className="bg-nc-surface border border-nc-border rounded-2xl overflow-hidden">
                 <button onClick={() => setOpenItem(open ? null : item.name)} className="w-full flex items-start justify-between px-4 py-3 text-left gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-2 flex-wrap">
+                    <div className="text-sm text-nc-text font-medium flex items-center gap-2 flex-wrap">
                       {item.name}
-                      {item.essential && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(124,203,232,0.15)] text-[#7CCBE8] font-semibold">ESSENTIAL</span>}
+                      {item.essential && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-sky/15 text-nc-sky font-semibold">ESSENTIAL</span>}
                       {res?.relativeCost && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(186,232,255,0.1)] text-[#BAE8FF] font-semibold">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-lime/10 text-nc-lime font-semibold">
                           {COST_LABEL[res.relativeCost]} <span className="opacity-60">rel.</span>
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#4A6878] mt-0.5">{item.qty} · {item.category}</div>
+                    <div className="text-[11px] text-nc-muted mt-0.5">{item.qty} · {item.category}</div>
                   </div>
-                  <ChevronDown className={`w-4 h-4 text-[#4A6878] shrink-0 mt-0.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-4 h-4 text-nc-muted shrink-0 mt-0.5 transition-transform ${open ? 'rotate-180' : ''}`} />
                 </button>
                 {open && (
-                  <div className="px-4 pb-3.5 border-t border-[#1A3346] pt-3 space-y-2.5">
-                    <div className="text-xs text-[#A8C8D8] leading-relaxed">{item.why}</div>
+                  <div className="px-4 pb-3.5 border-t border-nc-border pt-3 space-y-2.5">
+                    <div className="text-xs text-nc-text-2 leading-relaxed">{item.why}</div>
                     {onLearnTopic && <NovaCastLearnLink topic={item.name} onLearn={onLearnTopic} variant="text" />}
                     <div>
-                      <div className="text-[9px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1.5">
+                      <div className="text-[9px] uppercase tracking-[2px] text-nc-muted font-semibold mb-1.5">
                         {offersLoading ? 'Finding stores…' : 'Find it at'}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -134,13 +134,13 @@ export default function NovaCastStarterKit({ onLearnTopic }: Props) {
                             href={offer.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-[#060b10] border border-[#1A3346] text-[#7CCBE8] hover:border-[rgba(186,232,255,0.3)] transition-all no-underline"
+                            className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-nc-bg border border-nc-border text-nc-sky hover:border-nc-lime/30 transition-all no-underline"
                           >
                             {offer.retailer}
                             {offer.offerType === 'verified-product' && offer.price ? (
-                              <span className="text-[#BAE8FF] font-semibold">{offer.price}</span>
+                              <span className="text-nc-lime font-semibold">{offer.price}</span>
                             ) : (
-                              <span className="text-[#4A6878]">search</span>
+                              <span className="text-nc-muted">search</span>
                             )}
                             <ExternalLink className="w-3 h-3" />
                           </a>
@@ -153,29 +153,29 @@ export default function NovaCastStarterKit({ onLearnTopic }: Props) {
             );
           })}
         </div>
-        <div className="text-[10px] text-[#4A6878] leading-relaxed mt-3">{kit.disclaimer}</div>
+        <div className="text-[10px] text-nc-muted leading-relaxed mt-3">{kit.disclaimer}</div>
       </div>
 
       {/* Preassembled retail kits — kit type #1 */}
-      <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+      <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
         <div className="flex items-center gap-2 mb-1.5">
-          <PackageOpen className="w-4 h-4 text-[#7CCBE8]" />
-          <div className="text-sm font-semibold text-[#C8E4F0]">Preassembled kits from a store</div>
+          <PackageOpen className="w-4 h-4 text-nc-sky" />
+          <div className="text-sm font-semibold text-nc-text">Preassembled kits from a store</div>
         </div>
         {preassembled.length > 0 ? (
           <div className="space-y-2 mt-2">
             {preassembled.map((k) => (
-              <a key={k.id} href={k.url} target="_blank" rel="noopener noreferrer" className="block bg-[#060b10] border border-[#1A3346] rounded-xl p-3 no-underline hover:border-[rgba(186,232,255,0.3)] transition-all">
-                <div className="text-sm text-[#C8E4F0] font-medium">{k.title}</div>
-                <div className="text-[11px] text-[#4A6878] mt-0.5">{k.retailer} · {k.contents}</div>
-                <div className="text-[11px] text-[#7CCBE8] mt-1">
+              <a key={k.id} href={k.url} target="_blank" rel="noopener noreferrer" className="block bg-nc-bg border border-nc-border rounded-xl p-3 no-underline hover:border-nc-lime/30 transition-all">
+                <div className="text-sm text-nc-text font-medium">{k.title}</div>
+                <div className="text-[11px] text-nc-muted mt-0.5">{k.retailer} · {k.contents}</div>
+                <div className="text-[11px] text-nc-sky mt-1">
                   {k.priceStatus === 'verified' && k.price ? k.price : 'Price on retailer site'}
                 </div>
               </a>
             ))}
           </div>
         ) : (
-          <div className="text-[11px] text-[#4A6878] leading-relaxed mt-1">
+          <div className="text-[11px] text-nc-muted leading-relaxed mt-1">
             {preassembledKitsAvailable()
               ? 'No matching preassembled kit found right now.'
               : "NovaCast can't list store-sold beginner kits yet — that needs a retailer product API (e.g. Amazon PA-API via a NovaCast proxy). The list above plus the store links on each line is the supported path for now."}

@@ -119,7 +119,7 @@ export default function ConditionsPanel({
   const filledCount = Object.values(values).filter(Boolean).length;
 
   return (
-    <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl overflow-hidden mb-2">
+    <div className="bg-nc-surface border border-nc-border rounded-2xl overflow-hidden mb-2">
 
       {/* Header row */}
       <button
@@ -127,37 +127,37 @@ export default function ConditionsPanel({
         className="w-full flex items-center justify-between px-4 py-3.5 text-left"
       >
         <div className="flex items-center gap-2">
-          <Fish className="w-4 h-4 text-[#7CCBE8]" />
-          <span className="text-sm font-semibold text-[#C8E4F0]">Conditions</span>
+          <Fish className="w-4 h-4 text-nc-sky" />
+          <span className="text-sm font-semibold text-nc-text">Conditions</span>
           {filledCount > 0 && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.1)] text-[#BAE8FF] font-semibold">
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-nc-lime/10 text-nc-lime font-semibold">
               {filledCount} set
             </span>
           )}
         </div>
-        <ChevronDown className={`w-4 h-4 text-[#4A6878] transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-nc-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
 
       {expanded && (
-        <div className="px-4 pb-4 space-y-4 border-t border-[#1A3346] pt-3">
+        <div className="px-4 pb-4 space-y-4 border-t border-nc-border pt-3">
 
           {/* Auto-fill weather button */}
           <button
             onClick={onAutoFillWeather}
             disabled={weatherLoading}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-[rgba(186,232,255,0.06)] border border-[#1A3346] rounded-xl text-xs text-[#7CCBE8] font-semibold hover:bg-[rgba(186,232,255,0.1)] hover:border-[rgba(186,232,255,0.3)] disabled:opacity-40 transition-all"
+            className="w-full flex items-center justify-center gap-2 py-2.5 bg-nc-lime/[0.06] border border-nc-border rounded-xl text-xs text-nc-sky font-semibold hover:bg-nc-lime/10 hover:border-nc-lime/30 disabled:opacity-40 transition-all"
           >
             <Navigation className="w-3.5 h-3.5" />
             {weatherLoading ? 'Getting weather...' : 'Auto-Fill My Weather'}
           </button>
           {weatherLoaded && (
-            <div className="text-[11px] text-[#7CCBE8] text-center -mt-2">{weatherLoaded}</div>
+            <div className="text-[11px] text-nc-sky text-center -mt-2">{weatherLoaded}</div>
           )}
 
           {/* Pill groups */}
           {PILL_GROUPS.map(group => (
             <div key={group.key}>
-              <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">
+              <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-2">
                 {group.label}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -169,8 +169,8 @@ export default function ConditionsPanel({
                       onClick={() => onChange(group.key, active ? null : opt.value)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                         active
-                          ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]'
-                          : 'bg-[#060b10] border-[#1A3346] text-[#4A6878] hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8]'
+                          ? 'bg-nc-lime/15 border-nc-lime/40 text-nc-lime'
+                          : 'bg-nc-bg border-nc-border text-nc-muted hover:border-nc-lime/20 hover:text-nc-text-2'
                       }`}
                     >
                       {opt.label}
@@ -185,7 +185,7 @@ export default function ConditionsPanel({
           {filledCount > 0 && (
             <button
               onClick={() => PILL_GROUPS.forEach(g => onChange(g.key, null))}
-              className="text-[11px] text-[#4A6878] hover:text-[#FC8181] transition-colors"
+              className="text-[11px] text-nc-muted hover:text-nc-danger transition-colors"
             >
               Clear all conditions
             </button>

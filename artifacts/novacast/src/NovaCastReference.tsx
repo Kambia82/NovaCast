@@ -26,7 +26,7 @@ const REELS = [
     name: 'Spinning Reel',
     icon: '🎣',
     difficulty: 'Beginner',
-    diffColor: '#00e5c7',
+    diffColor: '#B6F240',
     price: '$20–$150+',
     summary: 'The most popular reel for beginners and casual anglers. The spool is fixed and a wire bail flips open to release line.',
     pros: ['Easy to cast — very forgiving', 'Works great with lighter line and smaller lures', 'Less likely to tangle than a baitcaster', 'Good for finesse techniques (drop shot, shaky head, ned rig)'],
@@ -40,7 +40,7 @@ const REELS = [
     name: 'Spincast (Closed Face)',
     icon: '🎯',
     difficulty: 'Easiest',
-    diffColor: '#5cc8e0',
+    diffColor: '#7DCDFA',
     price: '$15–$60',
     summary: 'Push-button reel with a closed nose cone covering the line. The classic "Zebco" style most people learned on as kids.',
     pros: ['Absolute easiest to cast — just push a button', 'Almost impossible to get a backlash tangle', 'Cheap and durable', 'Great for kids and absolute beginners'],
@@ -54,7 +54,7 @@ const REELS = [
     name: 'Baitcasting Reel',
     icon: '⚙️',
     difficulty: 'Intermediate',
-    diffColor: '#c0c8d8',
+    diffColor: '#BECADC',
     price: '$40–$300+',
     summary: 'Sits on top of the rod (not underneath). More accurate and powerful once you learn it — but there\'s a learning curve. Backlash ("bird\'s nests") happen while you\'re learning.',
     pros: ['Much more accurate for targeted casting', 'Handles heavier line and bigger lures better', 'Better for power techniques: flipping, pitching, frogging', 'Preferred by most experienced bass anglers'],
@@ -68,7 +68,7 @@ const REELS = [
     name: 'Fly Reel',
     icon: '🪶',
     difficulty: 'Advanced',
-    diffColor: '#7a8ea6',
+    diffColor: '#8A9AB3',
     price: '$40–$400+',
     summary: 'Used exclusively with fly fishing tackle. The casting motion is completely different — you\'re casting the weight of the line, not the lure.',
     pros: ['Incredibly satisfying once learned', 'Great for trout, bass, and panfish in streams', 'Quiet and natural presentation'],
@@ -331,7 +331,7 @@ const KNOTS = [
   {
     name: 'Palomar Knot',
     difficulty: 'Easy',
-    diffColor: '#00e5c7',
+    diffColor: '#B6F240',
     strength: '95%+ line strength',
     use: 'Attaching hooks, lures, swivels — your go-to knot for almost everything',
     steps: [
@@ -347,7 +347,7 @@ const KNOTS = [
   {
     name: 'Improved Clinch Knot',
     difficulty: 'Easy',
-    diffColor: '#00e5c7',
+    diffColor: '#B6F240',
     strength: '85–95% line strength',
     use: 'The most common beginner knot. Works for hooks and lures with monofilament or fluorocarbon.',
     steps: [
@@ -363,7 +363,7 @@ const KNOTS = [
   {
     name: 'Loop Knot (Non-Slip Mono Loop)',
     difficulty: 'Intermediate',
-    diffColor: '#c0c8d8',
+    diffColor: '#BECADC',
     strength: '90%+ line strength',
     use: 'Hard baits like crankbaits and jerkbaits — gives the lure freedom to move naturally',
     steps: [
@@ -379,7 +379,7 @@ const KNOTS = [
   {
     name: 'Double Uni Knot',
     difficulty: 'Intermediate',
-    diffColor: '#c0c8d8',
+    diffColor: '#BECADC',
     strength: '80–90% line strength',
     use: 'Joining two lines — connecting fluorocarbon leader to braid, or replacing a section of line',
     steps: [
@@ -399,7 +399,7 @@ const LINE_TYPES = [
     name: 'Monofilament',
     icon: '🧵',
     difficulty: 'Beginner',
-    diffColor: '#00e5c7',
+    diffColor: '#B6F240',
     price: '$4–$10 per spool',
     summary: 'A single extruded strand of nylon. The original fishing line and still the most forgiving — it stretches, floats, and ties easily. A solid all-around choice while you\'re learning.',
     traits: [
@@ -417,7 +417,7 @@ const LINE_TYPES = [
     name: 'Fluorocarbon',
     icon: '💧',
     difficulty: 'Intermediate',
-    diffColor: '#c0c8d8',
+    diffColor: '#BECADC',
     price: '$8–$20 per spool',
     summary: 'A denser, single-strand line whose refractive index is close to water\'s — meaning it\'s much harder for fish to see underwater. Sinks instead of floating, and holds up well against rocks and cover.',
     traits: [
@@ -435,7 +435,7 @@ const LINE_TYPES = [
     name: 'Braided Line',
     icon: '🪢',
     difficulty: 'Intermediate',
-    diffColor: '#c0c8d8',
+    diffColor: '#BECADC',
     price: '$10–$25 per spool',
     summary: 'Multiple strands of synthetic fiber (often Spectra or Dyneema) woven together into one line. Extremely strong for its diameter, with essentially no stretch.',
     traits: [
@@ -585,11 +585,11 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
       <NovaCastReferenceSection section={TROUBLESHOOTING} initialEntryId={focusEntryId} />
       <div style={{ height: '12px' }} />
       <NovaCastReferenceSection section={QUICK_CONNECTIONS} initialEntryId={focusEntryId} />
-      <div style={{ marginTop: '16px', padding: '12px 14px', border: '1px solid #1e3a5f', borderRadius: '12px' }}>
-        <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '2px', color: '#4A6878', fontWeight: 600, marginBottom: '6px' }}>
+      <div style={{ marginTop: '16px', padding: '12px 14px', border: '1px solid rgb(var(--nc-border))', borderRadius: '12px' }}>
+        <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '2px', color: 'rgb(var(--nc-muted))', fontWeight: 600, marginBottom: '6px' }}>
           More guides coming
         </div>
-        <div style={{ fontSize: '11px', color: '#4A6878', lineHeight: 1.6 }}>
+        <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))', lineHeight: 1.6 }}>
           {PLANNED_TOPICS.join(' · ')}
         </div>
       </div>
@@ -618,7 +618,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   );
 
   const SectionHeader = ({ label }) => (
-    <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '2px', color: '#7a8ea6', fontWeight: '600', marginBottom: '10px', marginTop: '4px' }}>
+    <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '2px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '10px', marginTop: '4px' }}>
       {label}
     </div>
   );
@@ -635,9 +635,9 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
             fontSize: small ? '11px' : '12px',
             fontWeight: '600',
             cursor: 'pointer',
-            border: `1.5px solid ${active === t.key ? '#00e5c7' : '#1e3a5f'}`,
-            background: active === t.key ? 'rgba(0,229,199,0.1)' : '#152a4f',
-            color: active === t.key ? '#00e5c7' : '#7a8ea6',
+            border: `1.5px solid ${active === t.key ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-border))'}`,
+            background: active === t.key ? 'rgb(var(--nc-lime) / 0.1)' : 'rgb(var(--nc-surface-2))',
+            color: active === t.key ? 'rgb(var(--nc-lime))' : 'rgb(var(--nc-muted))',
             transition: 'all 0.15s',
           }}
         >
@@ -650,11 +650,11 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   // ── REELS TAB ─────────────────────────────────────────────────────────────
   const ReelsTab = () => (
     <div>
-      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+      <div style={{ fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '14px', lineHeight: '1.6' }}>
         Not sure what reel you have? The easiest way to tell: a spinning reel hangs underneath the rod. A baitcaster sits on top. A spincast has a closed nose cone with a push button.
       </div>
       {REELS.map((r, i) => (
-        <div key={r.name} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+        <div key={r.name} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
           <div
             onClick={() => toggle(`reel-${i}`)}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
@@ -665,48 +665,48 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
                 <div style={{ fontWeight: '600', fontSize: '15px', marginBottom: '4px' }}>{r.name}</div>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <DiffBadge label={r.difficulty} color={r.diffColor} />
-                  <span style={{ fontSize: '11px', color: '#7a8ea6' }}>{r.price}</span>
+                  <span style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))' }}>{r.price}</span>
                 </div>
               </div>
             </div>
-            {expanded === `reel-${i}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+            {expanded === `reel-${i}` ? <ChevronUp size={16} className="text-nc-muted" /> : <ChevronDown size={16} className="text-nc-muted" />}
           </div>
 
           {expanded === `reel-${i}` && (
-            <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>
-              <p style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '12px' }}>{r.summary}</p>
+            <div style={{ marginTop: '14px', borderTop: '1px solid rgb(var(--nc-border))', paddingTop: '14px' }}>
+              <p style={{ fontSize: '13px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.6', marginBottom: '12px' }}>{r.summary}</p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
-                <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#00e5c7', fontWeight: '600', marginBottom: '6px' }}>Pros</div>
-                  {r.pros.map((p, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '3px', lineHeight: '1.4' }}>✓ {p}</div>)}
+                <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '10px', padding: '10px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-lime))', fontWeight: '600', marginBottom: '6px' }}>Pros</div>
+                  {r.pros.map((p, j) => <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '3px', lineHeight: '1.4' }}>✓ {p}</div>)}
                 </div>
-                <div style={{ background: 'rgba(224,92,92,0.06)', border: '1px solid rgba(224,92,92,0.2)', borderRadius: '10px', padding: '10px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#e05c5c', fontWeight: '600', marginBottom: '6px' }}>Cons</div>
-                  {r.cons.map((c, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '3px', lineHeight: '1.4' }}>✗ {c}</div>)}
+                <div style={{ background: 'rgb(var(--nc-danger) / 0.06)', border: '1px solid rgb(var(--nc-danger) / 0.2)', borderRadius: '10px', padding: '10px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-danger))', fontWeight: '600', marginBottom: '6px' }}>Cons</div>
+                  {r.cons.map((c, j) => <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '3px', lineHeight: '1.4' }}>✗ {c}</div>)}
                 </div>
               </div>
 
-              <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '6px' }}>Best For</div>
-                <div style={{ fontSize: '12px', color: '#c0c8d8' }}>{r.bestFor}</div>
+              <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '6px' }}>Best For</div>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))' }}>{r.bestFor}</div>
               </div>
 
-              <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '6px' }}>How to Use It</div>
-                <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{r.howToUse}</div>
+              <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '6px' }}>How to Use It</div>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{r.howToUse}</div>
               </div>
 
-              <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '6px' }}>Budget-Friendly Picks</div>
-                {r.brands.map((b, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '2px' }}>• {b}</div>)}
+              <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '6px' }}>Budget-Friendly Picks</div>
+                {r.brands.map((b, j) => <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '2px' }}>• {b}</div>)}
               </div>
 
               <a
                 href={r.tutorialUrl}
                 target="_blank"
                 rel="noreferrer"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#5cc8e0', textDecoration: 'none' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'rgb(var(--nc-sky))', textDecoration: 'none' }}
               >
                 <ExternalLink size={13} /> Watch tutorials on YouTube
               </a>
@@ -720,12 +720,12 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   // ── LINE TAB ──────────────────────────────────────────────────────────────
   const LineTab = () => (
     <div>
-      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+      <div style={{ fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '14px', lineHeight: '1.6' }}>
         What line do you have, what's it good for, and what should you probably tie on next? Start here.
       </div>
 
       {LINE_TYPES.map((ln, i) => (
-        <div key={ln.name} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+        <div key={ln.name} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
           <div onClick={() => toggle(`line-${i}`)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
               <span style={{ fontSize: '22px' }}>{ln.icon}</span>
@@ -733,44 +733,44 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
                 <div style={{ fontWeight: '600', fontSize: '15px', marginBottom: '4px' }}>{ln.name}</div>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <DiffBadge label={ln.difficulty} color={ln.diffColor} />
-                  <span style={{ fontSize: '11px', color: '#7a8ea6' }}>{ln.price}</span>
+                  <span style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))' }}>{ln.price}</span>
                 </div>
               </div>
             </div>
-            {expanded === `line-${i}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+            {expanded === `line-${i}` ? <ChevronUp size={16} className="text-nc-muted" /> : <ChevronDown size={16} className="text-nc-muted" />}
           </div>
 
           {expanded === `line-${i}` && (
-            <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>
-              <p style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '12px' }}>{ln.summary}</p>
+            <div style={{ marginTop: '14px', borderTop: '1px solid rgb(var(--nc-border))', paddingTop: '14px' }}>
+              <p style={{ fontSize: '13px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.6', marginBottom: '12px' }}>{ln.summary}</p>
 
-              <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '8px' }}>Characteristics</div>
+              <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '8px' }}>Characteristics</div>
                 {ln.traits.map((t, j) => (
-                  <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '4px', lineHeight: '1.4' }}>
-                    <strong style={{ color: '#e8f0f8' }}>{t.label}:</strong> {t.value}
+                  <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '4px', lineHeight: '1.4' }}>
+                    <strong style={{ color: 'rgb(var(--nc-text))' }}>{t.label}:</strong> {t.value}
                   </div>
                 ))}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#00e5c7', fontWeight: '600', marginBottom: '6px' }}>Advantages</div>
-                  {ln.pros.map((p, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '3px', lineHeight: '1.4' }}>✓ {p}</div>)}
+                <div style={{ background: 'rgb(var(--nc-lime) / 0.06)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '10px', padding: '10px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-lime))', fontWeight: '600', marginBottom: '6px' }}>Advantages</div>
+                  {ln.pros.map((p, j) => <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '3px', lineHeight: '1.4' }}>✓ {p}</div>)}
                 </div>
-                <div style={{ background: 'rgba(224,92,92,0.06)', border: '1px solid rgba(224,92,92,0.2)', borderRadius: '10px', padding: '10px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#e05c5c', fontWeight: '600', marginBottom: '6px' }}>Disadvantages</div>
-                  {ln.cons.map((c, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '3px', lineHeight: '1.4' }}>✗ {c}</div>)}
+                <div style={{ background: 'rgb(var(--nc-danger) / 0.06)', border: '1px solid rgb(var(--nc-danger) / 0.2)', borderRadius: '10px', padding: '10px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-danger))', fontWeight: '600', marginBottom: '6px' }}>Disadvantages</div>
+                  {ln.cons.map((c, j) => <div key={j} style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', marginBottom: '3px', lineHeight: '1.4' }}>✗ {c}</div>)}
                 </div>
               </div>
 
-              <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '6px' }}>Best For</div>
-                <div style={{ fontSize: '12px', color: '#c0c8d8' }}>{ln.bestFor}</div>
+              <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '6px' }}>Best For</div>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))' }}>{ln.bestFor}</div>
               </div>
 
-              <div style={{ background: 'rgba(192,200,216,0.06)', border: '1px solid rgba(192,200,216,0.2)', borderRadius: '10px', padding: '10px' }}>
-                <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>
+              <div style={{ background: 'rgb(var(--nc-text-2) / 0.06)', border: '1px solid rgb(var(--nc-text-2) / 0.2)', borderRadius: '10px', padding: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>
                   <strong style={{ color: '#fff' }}>Technique notes:</strong> {ln.technique}
                 </div>
               </div>
@@ -781,29 +781,29 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
 
       <div style={{ marginTop: '18px', marginBottom: '10px' }}>
         <SectionHeader label="Line Strength / Pound Test" />
-        <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '10px' }}>
-          Pound test is the line's rated <strong style={{ color: '#e8f0f8' }}>breaking strength</strong> under a steady pull — not a hard cap on the size of fish it can land. Skilled anglers regularly land fish well over their line's rated strength using rod give, drag, and playing the fish out; a bad hook-set can just as easily snap heavy line on a small fish. Pick pound test for the cover and lure weight you're fishing, not the fish you're hoping for.
+        <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.6', marginBottom: '10px' }}>
+          Pound test is the line's rated <strong style={{ color: 'rgb(var(--nc-text))' }}>breaking strength</strong> under a steady pull — not a hard cap on the size of fish it can land. Skilled anglers regularly land fish well over their line's rated strength using rod give, drag, and playing the fish out; a bad hook-set can just as easily snap heavy line on a small fish. Pick pound test for the cover and lure weight you're fishing, not the fish you're hoping for.
         </div>
         {LINE_STRENGTH.map((row, i) => (
-          <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#00e5c7', minWidth: '52px' }}>{row.test}</div>
-            <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{row.note}</div>
+          <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', fontWeight: '700', color: 'rgb(var(--nc-lime))', minWidth: '52px' }}>{row.test}</div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{row.note}</div>
           </div>
         ))}
       </div>
 
       <div style={{ marginTop: '18px', marginBottom: '10px' }}>
         <SectionHeader label="Line Selection by Technique" />
-        <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '10px' }}>
+        <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.6', marginBottom: '10px' }}>
           Practical starting points, not rules. Water clarity, cover, and your own confidence with a line type all matter — plenty of good anglers break these on purpose.
         </div>
         {LINE_BY_TECHNIQUE.map((row, i) => (
-          <div key={i} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
+          <div key={i} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '13px', fontWeight: '600', color: '#e8f0f8' }}>{row.technique}</div>
-              <div style={{ fontSize: '11px', color: '#00e5c7', fontWeight: '600' }}>{row.recommended}</div>
+              <div style={{ fontSize: '13px', fontWeight: '600', color: 'rgb(var(--nc-text))' }}>{row.technique}</div>
+              <div style={{ fontSize: '11px', color: 'rgb(var(--nc-lime))', fontWeight: '600' }}>{row.recommended}</div>
             </div>
-            <div style={{ fontSize: '12px', color: '#7a8ea6', lineHeight: '1.5' }}>{row.why}</div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))', lineHeight: '1.5' }}>{row.why}</div>
           </div>
         ))}
       </div>
@@ -811,16 +811,16 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
       <div style={{ marginTop: '18px', marginBottom: '10px' }}>
         <SectionHeader label="Leaders" />
         {LEADERS.map((l, i) => (
-          <div key={i} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
-            <div style={{ fontSize: '13px', fontWeight: '600', color: '#e8f0f8', marginBottom: '4px' }}>{l.title}</div>
-            <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{l.body}</div>
+          <div key={i} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '10px', padding: '10px 12px', marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', fontWeight: '600', color: 'rgb(var(--nc-text))', marginBottom: '4px' }}>{l.title}</div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{l.body}</div>
           </div>
         ))}
       </div>
 
       <button
         onClick={() => setActiveTab('knots')}
-        style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', background: 'rgba(0,229,199,0.08)', border: '1px solid rgba(0,229,199,0.25)', borderRadius: '10px', padding: '12px 14px', marginTop: '4px', cursor: 'pointer', color: '#00e5c7', fontSize: '13px', fontWeight: '600', textAlign: 'left' }}
+        style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', background: 'rgb(var(--nc-lime) / 0.08)', border: '1px solid rgb(var(--nc-lime) / 0.25)', borderRadius: '10px', padding: '12px 14px', marginTop: '4px', cursor: 'pointer', color: 'rgb(var(--nc-lime))', fontSize: '13px', fontWeight: '600', textAlign: 'left' }}
       >
         🪢 Tying it on? See the Knots tab — Palomar and Improved Clinch for hooks and lures, Double Uni for joining braid to a leader.
       </button>
@@ -834,7 +834,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
       <div>
         <TabBar tabs={FISH_TABS} active={activeFishTab} onSelect={setActiveFishTab} small />
         {lures.map((l, i) => (
-          <div key={l.name} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+          <div key={l.name} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
             <div onClick={() => toggle(`lure-${activeFishTab}-${i}`)} style={{ cursor: 'pointer' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ flex: 1 }}>
@@ -843,41 +843,41 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
                     <span style={{ fontWeight: '600', fontSize: '14px' }}>{l.name}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(26,107,138,0.3)', color: '#5cc8e0', fontWeight: '500' }}>{l.type}</span>
-                    <span style={{ fontSize: '11px', color: '#7a8ea6' }}>{l.price}</span>
-                    <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,229,199,0.1)', color: '#00e5c7', fontWeight: '500' }}>{l.difficulty}</span>
+                    <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgb(var(--nc-sky) / 0.3)', color: 'rgb(var(--nc-sky))', fontWeight: '500' }}>{l.type}</span>
+                    <span style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))' }}>{l.price}</span>
+                    <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgb(var(--nc-lime) / 0.1)', color: 'rgb(var(--nc-lime))', fontWeight: '500' }}>{l.difficulty}</span>
                   </div>
                 </div>
-                {expanded === `lure-${activeFishTab}-${i}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+                {expanded === `lure-${activeFishTab}-${i}` ? <ChevronUp size={16} className="text-nc-muted" /> : <ChevronDown size={16} className="text-nc-muted" />}
               </div>
             </div>
 
             {expanded === `lure-${activeFishTab}-${i}` && (
-              <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>
-                <p style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '12px' }}>{l.summary}</p>
+              <div style={{ marginTop: '14px', borderTop: '1px solid rgb(var(--nc-border))', paddingTop: '14px' }}>
+                <p style={{ fontSize: '13px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.6', marginBottom: '12px' }}>{l.summary}</p>
 
-                <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#00e5c7', fontWeight: '600', marginBottom: '5px' }}>How to Fish It</div>
-                  <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{l.technique}</div>
+                <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-lime))', fontWeight: '600', marginBottom: '5px' }}>How to Fish It</div>
+                  <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{l.technique}</div>
                 </div>
 
-                <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '5px' }}>Best Conditions</div>
-                  <div style={{ fontSize: '12px', color: '#c0c8d8' }}>{l.bestConditions}</div>
+                <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '5px' }}>Best Conditions</div>
+                  <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))' }}>{l.bestConditions}</div>
                 </div>
 
-                <div style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '5px' }}>Best Colors</div>
-                  <div style={{ fontSize: '12px', color: '#c0c8d8' }}>{l.colors}</div>
+                <div style={{ background: 'rgb(var(--nc-surface-2))', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '5px' }}>Best Colors</div>
+                  <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))' }}>{l.colors}</div>
                 </div>
 
-                <div style={{ background: 'rgba(192,200,216,0.06)', border: '1px solid rgba(192,200,216,0.2)', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>
+                <div style={{ background: 'rgb(var(--nc-text-2) / 0.06)', border: '1px solid rgb(var(--nc-text-2) / 0.2)', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>
                     <strong style={{ color: '#fff' }}>Pro Tip:</strong> {l.tip}
                   </div>
                 </div>
 
-                <div style={{ fontSize: '12px', color: '#7a8ea6' }}>📍 Find it at: {l.whereToGet}</div>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))' }}>📍 Find it at: {l.whereToGet}</div>
               </div>
             )}
           </div>
@@ -889,42 +889,42 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   // ── KNOTS TAB ─────────────────────────────────────────────────────────────
   const KnotsTab = () => (
     <div>
-      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+      <div style={{ fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '14px', lineHeight: '1.6' }}>
         You only need to know 2 knots to fish confidently. Learn the Palomar first — it's the strongest and simplest. The Improved Clinch is the backup. The rest come later.
       </div>
       {KNOTS.map((k, i) => (
-        <div key={k.name} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+        <div key={k.name} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
           <div onClick={() => toggle(`knot-${i}`)} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                 <span style={{ fontWeight: '600', fontSize: '15px' }}>{k.name}</span>
                 <DiffBadge label={k.difficulty} color={k.diffColor} />
               </div>
-              <div style={{ fontSize: '11px', color: '#7a8ea6' }}>{k.use}</div>
+              <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))' }}>{k.use}</div>
             </div>
-            {expanded === `knot-${i}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+            {expanded === `knot-${i}` ? <ChevronUp size={16} className="text-nc-muted" /> : <ChevronDown size={16} className="text-nc-muted" />}
           </div>
 
           {expanded === `knot-${i}` && (
-            <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>
-              <div style={{ background: 'rgba(0,229,199,0.08)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '8px 12px', marginBottom: '12px', fontSize: '12px', color: '#00e5c7' }}>
+            <div style={{ marginTop: '14px', borderTop: '1px solid rgb(var(--nc-border))', paddingTop: '14px' }}>
+              <div style={{ background: 'rgb(var(--nc-lime) / 0.08)', border: '1px solid rgb(var(--nc-lime) / 0.2)', borderRadius: '8px', padding: '8px 12px', marginBottom: '12px', fontSize: '12px', color: 'rgb(var(--nc-lime))' }}>
                 Line strength retained: {k.strength}
               </div>
 
               <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#7a8ea6', fontWeight: '600', marginBottom: '8px' }}>Steps</div>
+                <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'rgb(var(--nc-muted))', fontWeight: '600', marginBottom: '8px' }}>Steps</div>
                 {k.steps.map((step, j) => (
                   <div key={j} style={{ display: 'flex', gap: '10px', marginBottom: '8px', alignItems: 'flex-start' }}>
-                    <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(0,229,199,0.15)', border: '1px solid rgba(0,229,199,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <span style={{ fontSize: '11px', color: '#00e5c7', fontWeight: '700' }}>{j + 1}</span>
+                    <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'rgb(var(--nc-lime) / 0.15)', border: '1px solid rgb(var(--nc-lime) / 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <span style={{ fontSize: '11px', color: 'rgb(var(--nc-lime))', fontWeight: '700' }}>{j + 1}</span>
                     </div>
-                    <div style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.5', paddingTop: '2px' }}>{step}</div>
+                    <div style={{ fontSize: '13px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5', paddingTop: '2px' }}>{step}</div>
                   </div>
                 ))}
               </div>
 
-              <div style={{ background: 'rgba(192,200,216,0.06)', border: '1px solid rgba(192,200,216,0.2)', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
-                <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>
+              <div style={{ background: 'rgb(var(--nc-text-2) / 0.06)', border: '1px solid rgb(var(--nc-text-2) / 0.2)', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>
                   <strong style={{ color: '#fff' }}>Tip:</strong> {k.tip}
                 </div>
               </div>
@@ -933,7 +933,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
                 href={k.tutorialUrl}
                 target="_blank"
                 rel="noreferrer"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#5cc8e0', textDecoration: 'none' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'rgb(var(--nc-sky))', textDecoration: 'none' }}
               >
                 <ExternalLink size={13} /> Watch on YouTube — visual step-by-step
               </a>
@@ -949,21 +949,21 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
     const items = BEGINNER_INVENTORY[activeInventoryTab] || [];
     return (
       <div>
-        <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '12px', lineHeight: '1.6' }}>
+        <div style={{ fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '12px', lineHeight: '1.6' }}>
           Everything you need to start fishing seriously — no fluff, no duplicates. Total cost if you bought everything: roughly $80–120. You can spread it out.
         </div>
-        <div style={{ fontSize: '11px', color: '#5cc8e0', marginBottom: '14px', lineHeight: '1.5', background: 'rgba(92,200,224,0.08)', border: '1px solid rgba(92,200,224,0.2)', borderRadius: '10px', padding: '8px 12px' }}>
+        <div style={{ fontSize: '11px', color: 'rgb(var(--nc-sky))', marginBottom: '14px', lineHeight: '1.5', background: 'rgb(var(--nc-sky) / 0.08)', border: '1px solid rgb(var(--nc-sky) / 0.2)', borderRadius: '10px', padding: '8px 12px' }}>
           This is a general reference list with rough prices for planning. For a kit tailored to your target species, water, and budget — with current store links — use Shopping → Beginner Starter Kit.
         </div>
         <TabBar tabs={INV_TABS} active={activeInventoryTab} onSelect={setActiveInventoryTab} small />
         {items.map((item, i) => (
-          <div key={i} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '12px', padding: '12px 14px', marginBottom: '8px' }}>
+          <div key={i} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '12px', padding: '12px 14px', marginBottom: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
-              <div style={{ fontWeight: '600', fontSize: '13px', color: '#e8f0f8', flex: 1, paddingRight: '8px' }}>{item.item}</div>
-              <div style={{ fontSize: '11px', color: '#00e5c7', fontWeight: '600', flexShrink: 0 }}>{item.price}</div>
+              <div style={{ fontWeight: '600', fontSize: '13px', color: 'rgb(var(--nc-text))', flex: 1, paddingRight: '8px' }}>{item.item}</div>
+              <div style={{ fontSize: '11px', color: 'rgb(var(--nc-lime))', fontWeight: '600', flexShrink: 0 }}>{item.price}</div>
             </div>
-            <div style={{ fontSize: '11px', color: '#7a8ea6', marginBottom: '4px' }}>{item.qty}</div>
-            <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{item.why}</div>
+            <div style={{ fontSize: '11px', color: 'rgb(var(--nc-muted))', marginBottom: '4px' }}>{item.qty}</div>
+            <div style={{ fontSize: '12px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{item.why}</div>
           </div>
         ))}
       </div>
@@ -973,25 +973,25 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   // ── STORES TAB ────────────────────────────────────────────────────────────
   const StoresTab = () => (
     <div>
-      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+      <div style={{ fontSize: '13px', color: 'rgb(var(--nc-muted))', marginBottom: '14px', lineHeight: '1.6' }}>
         For basics and live bait — Walmart. For learning and quality gear — Bass Pro. For bulk and specialty — Amazon. That's the short version.
       </div>
       {STORES.map((s, i) => (
-        <div key={i} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+        <div key={i} style={{ background: 'rgb(var(--nc-surface))', border: '1px solid rgb(var(--nc-border))', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                 <span style={{ fontSize: '20px' }}>{s.icon}</span>
                 <span style={{ fontWeight: '600', fontSize: '15px' }}>{s.name}</span>
               </div>
-              <div style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.5' }}>{s.detail}</div>
+              <div style={{ fontSize: '13px', color: 'rgb(var(--nc-text-2))', lineHeight: '1.5' }}>{s.detail}</div>
             </div>
           </div>
           <a
             href={s.url}
             target="_blank"
             rel="noreferrer"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginTop: '10px', fontSize: '12px', color: '#5cc8e0', textDecoration: 'none' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginTop: '10px', fontSize: '12px', color: 'rgb(var(--nc-sky))', textDecoration: 'none' }}
           >
             <ExternalLink size={12} /> Browse online
           </a>
@@ -1004,13 +1004,13 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
   const inner = (
     <div style={{ maxWidth: '480px', margin: '0 auto', padding: inline ? '16px 16px 100px' : '0 16px 100px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: inline ? '8px' : '24px', paddingBottom: '16px', borderBottom: '1px solid #1A3346', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: inline ? '8px' : '24px', paddingBottom: '16px', borderBottom: '1px solid rgb(var(--nc-border))', marginBottom: '16px' }}>
         <div>
-          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: '#BAE8FF' }}>Reference Guide</div>
-          <div style={{ fontSize: '12px', color: '#4A6878' }}>Everything you need to know — no assumed experience</div>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: 'rgb(var(--nc-lime))' }}>Reference Guide</div>
+          <div style={{ fontSize: '12px', color: 'rgb(var(--nc-muted))' }}>Everything you need to know — no assumed experience</div>
         </div>
         {onClose && !inline && (
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#4A6878', cursor: 'pointer' }}>
+          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'rgb(var(--nc-muted))', cursor: 'pointer' }}>
             <X size={22} />
           </button>
         )}
@@ -1036,8 +1036,8 @@ export default function NovaCastReference({ onClose, inline = false, initialTab,
 
   return (
     <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(6,11,16,0.98)', zIndex: 50,
-      overflowY: 'auto', fontFamily: "'DM Sans', sans-serif", color: '#C8E4F0',
+      position: 'fixed', inset: 0, background: 'rgb(var(--nc-bg) / 0.98)', zIndex: 50,
+      overflowY: 'auto', fontFamily: "'DM Sans', sans-serif", color: 'rgb(var(--nc-text))',
     }}>
       {inner}
     </div>

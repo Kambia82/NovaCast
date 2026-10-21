@@ -24,7 +24,7 @@ export default function NovaCastLearnLink({ topic, onLearn, variant = 'pill', cl
     return (
       <button
         onClick={(e) => { e.stopPropagation(); onLearn(target); }}
-        className={`text-[11px] text-[#7CCBE8] hover:text-[#BAE8FF] underline underline-offset-2 bg-transparent border-none cursor-pointer p-0 ${className}`}
+        className={`text-[11px] text-nc-sky hover:text-nc-lime underline underline-offset-2 bg-transparent border-none cursor-pointer p-0 ${className}`}
       >
         Learn this
       </button>
@@ -34,7 +34,7 @@ export default function NovaCastLearnLink({ topic, onLearn, variant = 'pill', cl
   return (
     <button
       onClick={(e) => { e.stopPropagation(); onLearn(target); }}
-      className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(124,203,232,0.12)] text-[#7CCBE8] font-semibold hover:bg-[rgba(124,203,232,0.2)] transition-colors border-none cursor-pointer ${className}`}
+      className={`inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-nc-sky/[0.12] text-nc-sky font-semibold hover:bg-nc-sky/20 transition-colors border-none cursor-pointer ${className}`}
     >
       <GraduationCap className="w-2.5 h-2.5" /> Learn
     </button>

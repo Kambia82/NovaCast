@@ -65,8 +65,8 @@ function fmtDate(iso: string): string {
 }
 
 const inputCls =
-  'w-full bg-[#060b10] border border-[#1A3346] rounded-xl text-[#C8E4F0] text-sm px-3 py-2.5 outline-none focus:border-[rgba(186,232,255,0.4)] placeholder-[#4A6878]';
-const labelCls = 'text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1.5 block';
+  'w-full bg-nc-bg border border-nc-border rounded-xl text-nc-text text-sm px-3 py-2.5 outline-none focus:border-nc-lime/40 placeholder-nc-faint';
+const labelCls = 'text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-1.5 block';
 
 export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], store = catchLog, onLearnTopic }: Props) {
   const [records, setRecords] = useState<CatchRecord[]>([]);
@@ -128,7 +128,7 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
   const backButton = (
     <button
       onClick={mode === 'form' ? () => { setMode('list'); setEditingId(null); } : onBack}
-      className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4"
+      className="flex items-center gap-1 text-nc-muted hover:text-nc-sky text-xs transition-colors bg-transparent border-none cursor-pointer mb-4"
     >
       <ChevronLeft className="w-3.5 h-3.5" /> {mode === 'form' ? 'Catches' : 'Back'}
     </button>
@@ -139,7 +139,7 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
     return (
       <div className="animate-fade-up px-4 pt-6 pb-10">
         {backButton}
-        <div className="font-display text-[26px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow mb-4">
+        <div className="font-display text-[26px] tracking-[3px] text-nc-text leading-none nova-glow mb-4">
           {editingId ? 'Edit Catch' : 'Log a Catch'}
         </div>
 
@@ -153,8 +153,8 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
                   onClick={() => set('species', s)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
                     draft.species === s
-                      ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]'
-                      : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'
+                      ? 'bg-nc-lime/15 border-nc-lime/40 text-nc-lime'
+                      : 'bg-nc-bg border-nc-border text-nc-muted'
                   }`}
                 >
                   {s}
@@ -179,8 +179,8 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
                   <button key={l} onClick={() => set('lure', l)}
                     className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
                       draft.lure === l
-                        ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]'
-                        : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'
+                        ? 'bg-nc-lime/15 border-nc-lime/40 text-nc-lime'
+                        : 'bg-nc-bg border-nc-border text-nc-muted'
                     }`}>
                     {l}
                   </button>
@@ -241,9 +241,9 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
               }} />
           </div>
 
-          <div className="text-[11px] text-[#4A6878] bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2">
+          <div className="text-[11px] text-nc-muted bg-nc-bg border border-nc-border rounded-xl px-3 py-2">
             {conditionSummary ? (
-              <>Conditions saved with this catch: <span className="text-[#7CCBE8]">{conditionSummary}</span>
+              <>Conditions saved with this catch: <span className="text-nc-sky">{conditionSummary}</span>
               {draft.conditions.weatherText ? <> · {draft.conditions.weatherText}</> : null}</>
             ) : (
               'No conditions were recorded with this catch (none were available at the time).'
@@ -257,7 +257,7 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
           </div>
 
           <button onClick={save} disabled={saving}
-            className="w-full py-3 bg-[rgba(186,232,255,0.14)] border border-[rgba(186,232,255,0.4)] rounded-2xl text-[#BAE8FF] text-sm font-semibold cursor-pointer hover:bg-[rgba(186,232,255,0.2)] disabled:opacity-40 transition-all">
+            className="w-full py-3 bg-nc-lime/[0.14] border border-nc-lime/40 rounded-2xl text-nc-lime text-sm font-semibold cursor-pointer hover:bg-nc-lime/20 disabled:opacity-40 transition-all">
             {saving ? 'Saving…' : editingId ? 'Save changes' : 'Save catch'}
           </button>
         </div>
@@ -270,19 +270,19 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
     <div className="animate-fade-up px-4 pt-6 pb-10">
       {backButton}
       <div className="flex items-center justify-between mb-4">
-        <div className="font-display text-[26px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow">Catches</div>
+        <div className="font-display text-[26px] tracking-[3px] text-nc-text leading-none nova-glow">Catches</div>
         <button onClick={startNew}
-          className="flex items-center gap-1.5 px-3 py-2 bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.35)] rounded-xl text-[#BAE8FF] text-xs font-semibold hover:bg-[rgba(186,232,255,0.18)] transition-all">
+          className="flex items-center gap-1.5 px-3 py-2 bg-nc-lime/[0.12] border border-nc-lime/35 rounded-xl text-nc-lime text-xs font-semibold hover:bg-nc-lime/[0.18] transition-all">
           <Plus className="w-3.5 h-3.5" /> Log a Catch
         </button>
       </div>
 
       {loading ? (
-        <div className="text-sm text-[#4A6878] py-10 text-center">Loading…</div>
+        <div className="text-sm text-nc-muted py-10 text-center">Loading…</div>
       ) : records.length === 0 ? (
         <div className="text-center py-16 px-4">
-          <Fish className="w-8 h-8 text-[#1A3346] mx-auto mb-3" />
-          <div className="text-sm text-[#4A6878] leading-relaxed">
+          <Fish className="w-8 h-8 text-nc-faint mx-auto mb-3" />
+          <div className="text-sm text-nc-muted leading-relaxed">
             No catches logged yet. This is optional — log one when you want to remember what worked.
           </div>
         </div>
@@ -294,32 +294,32 @@ export default function NovaCastCatchLog({ onBack, prefill, savedLures = [], sto
               onClick={() => startEdit(rec)}
               role="button"
               tabIndex={0}
-              className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 cursor-pointer hover:border-[rgba(186,232,255,0.25)] transition-all"
+              className="bg-nc-surface border border-nc-border rounded-2xl p-4 cursor-pointer hover:border-nc-lime/25 transition-all"
             >
               <div className="flex items-start justify-between">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[#C8E4F0]">
+                  <div className="text-sm font-semibold text-nc-text">
                     {rec.species || 'Fish'}
-                    {rec.lengthIn ? <span className="text-[#7CCBE8] font-normal"> · {rec.lengthIn}"</span> : null}
-                    {rec.weightLb ? <span className="text-[#7CCBE8] font-normal"> · {rec.weightLb} lb</span> : null}
+                    {rec.lengthIn ? <span className="text-nc-sky font-normal"> · {rec.lengthIn}"</span> : null}
+                    {rec.weightLb ? <span className="text-nc-sky font-normal"> · {rec.weightLb} lb</span> : null}
                   </div>
-                  <div className="text-[11px] text-[#4A6878] mt-0.5">{fmtDate(rec.caughtAt)}</div>
+                  <div className="text-[11px] text-nc-muted mt-0.5">{fmtDate(rec.caughtAt)}</div>
                 </div>
                 <div className="flex gap-1 shrink-0 ml-2">
-                  <button onClick={(e) => { e.stopPropagation(); startEdit(rec); }} className="text-[#4A6878] hover:text-[#BAE8FF] p-1" aria-label="Open / edit">
+                  <button onClick={(e) => { e.stopPropagation(); startEdit(rec); }} className="text-nc-muted hover:text-nc-lime p-1" aria-label="Open / edit">
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
-                  <button onClick={(e) => { e.stopPropagation(); del(rec.id); }} className="text-[#4A6878] hover:text-[#FC8181] p-1" aria-label="Delete">
+                  <button onClick={(e) => { e.stopPropagation(); del(rec.id); }} className="text-nc-muted hover:text-nc-danger p-1" aria-label="Delete">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {rec.waterName && <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8]">{rec.waterName}</span>}
-                {rec.lure && <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8]">{rec.lure}</span>}
-                {rec.spot && <span className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.03)] border border-[#1A3346] text-[#4A6878]">{rec.spot}</span>}
+                {rec.waterName && <span className="text-[10px] px-2 py-0.5 rounded-full bg-nc-lime/[0.07] border border-nc-border text-nc-sky">{rec.waterName}</span>}
+                {rec.lure && <span className="text-[10px] px-2 py-0.5 rounded-full bg-nc-lime/[0.07] border border-nc-border text-nc-sky">{rec.lure}</span>}
+                {rec.spot && <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.03] border border-nc-border text-nc-muted">{rec.spot}</span>}
               </div>
-              {rec.notes && <div className="text-xs text-[#A8C8D8] leading-relaxed mt-2">{rec.notes}</div>}
+              {rec.notes && <div className="text-xs text-nc-text-2 leading-relaxed mt-2">{rec.notes}</div>}
             </div>
           ))}
         </div>

@@ -38,16 +38,24 @@ import { getUserDataStore, migrateGuestDataToAccount, EMPTY_TACKLEBOX } from './
 import type { Tacklebox } from './services/userData';
 import { getGearOffers } from './services/retail';
 import type { GearItemResult } from './services/retail';
-import { GEO_OPTS, geoErrorMessage, geoPreflightError } from './lib/geo';
+import { getPosition, locationAlreadyGranted } from './lib/geo';
+import type { Coords } from './lib/geo';
+import { isNative } from './lib/platform';
+import { getForecast } from './services/forecast';
+import type { ForecastResult } from './services/forecast';
+import BottomNav from './components/nc/BottomNav';
+import type { NavKey } from './components/nc/BottomNav';
+import WeatherIcon, { skyToOwmId } from './components/nc/WeatherIcon';
+import { LureTile } from './components/nc/LureIcon';
 import { buildLakeSnapshot } from './services/lakeSnapshot';
 import type { LakeSnapshot } from './services/lakeSnapshot';
 import NovaCastLakeSnapshot from './NovaCastLakeSnapshot';
 import NovaCastLearnLink from './NovaCastLearnLink';
 import type { LearnTarget } from './lib/learnLink';
 import {
-  Navigation, Settings, Trash2, Droplets, Thermometer,
-  Wind, Heart, MapPin, BookOpen, X, Info, Fish, ChevronLeft,
-  Clock, FileText, ShoppingCart, Sparkles, ExternalLink,
+  Navigation, Trash2, Droplets, Wind, Heart, MapPin, BookOpen, Info, Fish,
+  ChevronLeft, ChevronRight, Clock, FileText, ShoppingCart, Sparkles, ExternalLink,
+  Gauge, Sunrise, Moon, CalendarDays, WifiOff, RefreshCw, LocateFixed, CloudOff,
 } from 'lucide-react';
 
 
@@ -62,7 +70,7 @@ interface WizardState {
   recentWeather: string[];
 }
 
-type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'catchlog' | 'onthebank';
+type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'catchlog' | 'onthebank' | 'forecast';
 type WorkspaceTab = 'recommendations' | 'learn' | 'tacklebox';
 
 const MONTH = new Date().getMonth();
@@ -76,6 +84,28 @@ function getMonthBanner() {
   if (MONTH >= 9 && MONTH <= 10) return 'Fall feed is on. Bass and crappie are aggressively feeding before winter.';
   if (MONTH >= 11 || MONTH <= 1) return 'Slow and deep — winter fishing means slow presentations in the deepest water. Fish are lethargic but catchable.';
   return 'Good fishing conditions. Check conditions and pick your spot.';
+}
+
+const WEATHER_KEY = import.meta.env.VITE_OPENWEATHER_API_KEY as string | undefined;
+
+const toRad = (d: number) => d * Math.PI / 180;
+function distMi(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 3959; const dLat = toRad(lat2 - lat1); const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+interface HereState {
+  status: 'idle' | 'locating' | 'loading' | 'ready' | 'error';
+  coords: Coords | null;
+  snapshot: LakeSnapshot | null;
+  error: string | null;
+  updatedAt: number | null;
+}
+
+function fmtClock(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 export default function App() {
@@ -114,6 +144,13 @@ export default function App() {
   const [gearChecked, setGearChecked] = useState<Set<string>>(new Set());
   const [shopMode, setShopMode] = useState<'list' | 'starter'>('list');
   const [learnTarget, setLearnTarget] = useState<LearnTarget | null>(null);
+  const [here, setHere] = useState<HereState>({ status: 'idle', coords: null, snapshot: null, error: null, updatedAt: null });
+  const [hereInsight, setHereInsight] = useState<FishingInsight | null>(null);
+  const [forecastTarget, setForecastTarget] = useState<{ name: string; lat: number; lon: number } | null>(null);
+  const [forecastOrigin, setForecastOrigin] = useState<AppView>('discovery');
+  const [forecast, setForecast] = useState<ForecastResult | null>(null);
+  const [forecastLoading, setForecastLoading] = useState(false);
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine !== false);
   const auth = useAuth();
   const userDataStore = getUserDataStore(auth.user?.uid);
   const catchStore = getCatchLogStore(auth.user?.uid);
@@ -204,34 +241,39 @@ export default function App() {
     setState(prev => ({ ...prev, [key]: value } as WizardState));
   }, []);
 
-  const loadWeather = useCallback(() => {
-    const pre = geoPreflightError();
-    if (pre) { setWeatherLoaded(pre); return; }
+  const loadWeather = useCallback(async () => {
     setWeatherLoading(true); setWeatherLoaded('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      const pos = await getPosition();
+      if (!WEATHER_KEY) throw new Error("Live weather isn't configured in this build. Fill in conditions manually.");
+      let data: any;
       try {
-        const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-        if (!apiKey) throw new Error('Weather API key not configured');
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${apiKey}&units=imperial`);
-        const data = await res.json();
-        if (data.cod !== 200) throw new Error(data.message);
-        const tempF = Math.round(data.main.temp), windMph = Math.round(data.wind.speed);
-        const cloudPct = data.clouds.all, wId = data.weather[0].id, pressureHpa = data.main.pressure;
-        let sky: string, temp: string, wind: string, pressure: string;
-        if (wId >= 200 && wId < 600) sky = 'rainy';
-        else if (cloudPct >= 80) sky = 'overcast';
-        else if (cloudPct >= 30) sky = 'partly';
-        else sky = 'sunny';
-        temp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
-        wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
-        pressure = pressureHpa < 1009 ? 'steady_low' : pressureHpa < 1013 ? 'falling' : 'steady_high';
-        setState(s => ({ ...s, sky, temp, wind, pressure }));
-        const skyL: Record<string,string> = { sunny: 'Sunny', partly: 'Partly Cloudy', overcast: 'Overcast', rainy: 'Rainy' };
-        const windL: Record<string,string> = { calm: 'Calm', light: 'Light Breeze', strong: 'Windy' };
-        setWeatherLoaded(`${data.name} — ${tempF}°F · ${skyL[sky]} · ${windL[wind]}`);
-      } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
-      setWeatherLoading(false);
-    }, (err) => { setWeatherLoaded(geoErrorMessage(err)); setWeatherLoading(false); }, GEO_OPTS);
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${WEATHER_KEY}&units=imperial`);
+        data = await res.json();
+      } catch {
+        throw new Error("Couldn't reach the weather service. Check your connection, or fill in manually.");
+      }
+      if (String(data?.cod) !== '200') throw new Error(`The weather service returned an error${data?.message ? ` (${data.message})` : ''}. Fill in manually.`);
+      const tempF = Math.round(data.main.temp), windMph = Math.round(data.wind.speed);
+      const cloudPct = data.clouds.all, wId = data.weather[0].id, pressureHpa = data.main.pressure;
+      let sky: string;
+      if (wId >= 200 && wId < 600) sky = 'rainy';
+      else if (cloudPct >= 80) sky = 'overcast';
+      else if (cloudPct >= 30) sky = 'partly';
+      else sky = 'sunny';
+      const temp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
+      const wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
+      // One reading is a LEVEL, never a trend — 'falling'/'rising' are only
+      // ever the angler's own report (same rule as lakeSnapshot/build.ts).
+      const pressure = pressureHpa < 1013 ? 'steady_low' : 'steady_high';
+      setState(s => ({ ...s, sky, temp, wind, pressure }));
+      const skyL: Record<string,string> = { sunny: 'Sunny', partly: 'Partly Cloudy', overcast: 'Overcast', rainy: 'Rainy' };
+      const windL: Record<string,string> = { calm: 'Calm', light: 'Light Breeze', strong: 'Windy' };
+      setWeatherLoaded(`${data.name} — ${tempF}°F · ${skyL[sky]} · ${windL[wind]}`);
+    } catch (err) {
+      setWeatherLoaded(err instanceof Error && err.message ? err.message : "Couldn't load weather. Fill in manually.");
+    }
+    setWeatherLoading(false);
   }, []);
 
   // Zero-friction "On the Bank" mode: no manual conditions form.
@@ -245,19 +287,11 @@ export default function App() {
     setView('onthebank');
     setActiveTab('recommendations');
 
-    if (geoPreflightError()) { loadWeather(); return; }
-
-    navigator.geolocation.getCurrentPosition((pos) => {
+    getPosition().then((pos) => {
       const { latitude, longitude } = pos.coords;
-      const toRad = (d: number) => d * Math.PI / 180;
-      const calcDist = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-        const R = 3959; const dLat = toRad(lat2 - lat1); const dLon = toRad(lon2 - lon1);
-        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      };
       const nearest = waterBodies
         .filter(w => w.latitude && w.longitude)
-        .map(w => ({ w, dist: calcDist(latitude, longitude, w.latitude as number, w.longitude as number) }))
+        .map(w => ({ w, dist: distMi(latitude, longitude, w.latitude as number, w.longitude as number) }))
         .sort((a, b) => a.dist - b.dist)[0];
 
       setState(prev => ({
@@ -268,8 +302,161 @@ export default function App() {
         locName: nearest && nearest.dist < 5 ? nearest.w.name : 'Your Current Spot',
       }));
       loadWeather();
-    }, () => { loadWeather(); }, GEO_OPTS);
+    }).catch((err) => { setWeatherLoaded(err instanceof Error ? err.message : "Couldn't get your location."); });
   }, [waterBodies, loadWeather]);
+
+  // ── CONDITIONS HERE (home dashboard) ────────────────────────────────
+  // The angler's current location → the same Lake Snapshot model the Game
+  // Plan uses (real weather when a key exists, computed sun/moon/season
+  // always). Only loaded on tap, or automatically when location permission
+  // was already granted earlier — opening the app never triggers a prompt.
+  const loadHere = useCallback(async () => {
+    setHere(h => ({ ...h, status: 'locating', error: null }));
+    let coords: Coords;
+    try {
+      const pos = await getPosition();
+      coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    } catch (err) {
+      setHere(h => ({ ...h, status: 'error', error: err instanceof Error ? err.message : "Couldn't get your location." }));
+      return;
+    }
+    setHere(h => ({ ...h, status: 'loading', coords }));
+    try {
+      const snap = await buildLakeSnapshot({
+        water: { name: null, type: null, areaAcres: null, curatedKey: null, lat: coords.lat, lon: coords.lon, species: [], specialRegs: null, source: 'manual' },
+        weatherApiKey: WEATHER_KEY,
+      });
+      setHere({ status: 'ready', coords, snapshot: snap, error: null, updatedAt: Date.now() });
+    } catch {
+      setHere(h => ({ ...h, status: 'error', error: "Couldn't build current conditions. Try again." }));
+    }
+  }, []);
+
+  useEffect(() => {
+    locationAlreadyGranted().then(ok => { if (ok) void loadHere(); });
+  }, [loadHere]);
+
+  // Fishing intelligence for "right here, right now" — same provider seam as
+  // Game Plan, fed only with what is actually known (snapshot-derived enums).
+  useEffect(() => {
+    if (!here.snapshot) { setHereInsight(null); return; }
+    let cancelled = false;
+    const d = here.snapshot.derived;
+    const ctx = buildFishingContext({
+      snapshot: here.snapshot,
+      conditions: {
+        fish: null, time: d.timeOfDay, sky: d.sky, water: null,
+        temp: d.temp, wind: d.wind, pressure: d.pressure, recentWeather: [],
+      },
+      observations: {},
+      tackle: tacklebox.lures,
+      catches,
+    });
+    getFishingIntelligence(ctx)
+      .then(res => { if (!cancelled) setHereInsight(res); })
+      .catch(() => { if (!cancelled) setHereInsight(null); });
+    return () => { cancelled = true; };
+  }, [here.snapshot, tacklebox.lures, catches]);
+
+  const nearestKnownWater = (() => {
+    if (!here.coords) return null;
+    const best = waterBodies
+      .filter(w => w.latitude && w.longitude)
+      .map(w => ({ w, dist: distMi(here.coords!.lat, here.coords!.lon, w.latitude as number, w.longitude as number) }))
+      .sort((a, b) => a.dist - b.dist)[0];
+    return best && best.dist <= 30 ? best : null;
+  })();
+
+  // "Plan here": carry the dashboard's location + measured conditions into
+  // Game Plan (snapshot-derived values only; nothing filled in that isn't known).
+  const planFromHere = () => {
+    if (!here.coords) return;
+    const d = here.snapshot?.derived;
+    const near = nearestKnownWater && nearestKnownWater.dist < 5 ? nearestKnownWater.w : null;
+    setState(prev => ({
+      ...prev,
+      loc: near ? near.key : null,
+      locName: near ? near.name : (here.snapshot?.weather.place || 'Your Current Spot'),
+      locLat: here.coords!.lat,
+      locLon: here.coords!.lon,
+      time: d?.timeOfDay ?? prev.time,
+      sky: d?.sky ?? prev.sky,
+      temp: d?.temp ?? prev.temp,
+      wind: d?.wind ?? prev.wind,
+      pressure: d?.pressure ?? prev.pressure,
+    }));
+    setInsight(null);
+    setSnapshot(null);
+    setView('workspace');
+    setActiveTab('recommendations');
+    window.scrollTo({ top: 0 });
+  };
+
+  // ── FORECAST ────────────────────────────────────────────────────────
+  const openForecast = (target: { name: string; lat: number; lon: number }) => {
+    setForecastTarget(target);
+    setForecastOrigin(view === 'forecast' ? forecastOrigin : view);
+    setView('forecast');
+    window.scrollTo({ top: 0 });
+  };
+
+  const loadForecast = useCallback(() => {
+    if (!forecastTarget) return;
+    setForecastLoading(true);
+    getForecast(forecastTarget.lat, forecastTarget.lon, WEATHER_KEY)
+      .then(setForecast)
+      .finally(() => setForecastLoading(false));
+  }, [forecastTarget]);
+
+  useEffect(() => { if (view === 'forecast') loadForecast(); }, [view, loadForecast]);
+
+  // ── ANDROID SHELL (no-ops on the web) ───────────────────────────────
+  // Hardware back walks back through NovaCast's own screens instead of
+  // closing the app; resume refreshes stale "conditions here"; the status bar
+  // uses light icons over the dark UI.
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (showAdmin) { setShowAdmin(false); return true; }
+    if (view === 'discovery') return false;
+    if (view === 'catchlog') { setView(catchLogOrigin === 'catchlog' ? 'discovery' : catchLogOrigin); return true; }
+    if (view === 'forecast') { setView(forecastOrigin === 'forecast' ? 'discovery' : forecastOrigin); return true; }
+    setView('discovery');
+    return true;
+  };
+  const resumeRef = useRef<() => void>(() => {});
+  resumeRef.current = () => {
+    if (view === 'discovery' && here.status === 'ready' && here.updatedAt && Date.now() - here.updatedAt > 15 * 60 * 1000) void loadHere();
+  };
+
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => { window.removeEventListener('online', goOnline); window.removeEventListener('offline', goOffline); };
+  }, []);
+
+  useEffect(() => {
+    if (!isNative) return;
+    const handles: { remove: () => Promise<void> }[] = [];
+    let disposed = false;
+    (async () => {
+      try {
+        const { StatusBar, Style } = await import('@capacitor/status-bar');
+        await StatusBar.setStyle({ style: Style.Dark });
+      } catch { /* cosmetic only */ }
+      try {
+        const { App: CapApp } = await import('@capacitor/app');
+        const back = await CapApp.addListener('backButton', () => {
+          if (!backRef.current()) void CapApp.minimizeApp();
+          else window.scrollTo({ top: 0 });
+        });
+        const resume = await CapApp.addListener('resume', () => resumeRef.current());
+        if (disposed) { void back.remove(); void resume.remove(); } else handles.push(back, resume);
+      } catch { /* plugin missing — the web behaviour still works */ }
+    })();
+    return () => { disposed = true; handles.forEach(h => void h.remove()); };
+  }, []);
 
   // Recon → "Fish Here": carry the chosen waterbody into the workspace so the
   // rest of NovaCast (lake info, conditions, Game Plan) works off that water.
@@ -346,7 +533,7 @@ export default function App() {
         specialRegs: getLocSpecialRegs(),
         source: dbBody ? 'curated' : 'manual',
       },
-      weatherApiKey: import.meta.env.VITE_OPENWEATHER_API_KEY,
+      weatherApiKey: WEATHER_KEY,
     })
       .then(res => { if (!cancelled) setSnapshot(res); })
       .catch(() => { if (!cancelled) setSnapshot(null); })
@@ -410,10 +597,10 @@ export default function App() {
     if (!def) return null;
     return (
       <span className="relative inline-flex ml-1">
-        <button onClick={e => { e.stopPropagation(); setTooltipOpen(tooltipOpen === term ? null : term); }} className="text-[#BAE8FF] opacity-50 hover:opacity-100 transition-opacity"><Info className="w-3 h-3" /></button>
+        <button onClick={e => { e.stopPropagation(); setTooltipOpen(tooltipOpen === term ? null : term); }} className="text-nc-lime opacity-50 hover:opacity-100 transition-opacity"><Info className="w-3 h-3" /></button>
         {tooltipOpen === term && (
-          <span className="absolute left-0 bottom-6 z-50 bg-[#122030] border border-[#1A3346] rounded-lg px-3 py-2 text-xs text-[#C8E4F0] w-56 shadow-xl" onClick={e => e.stopPropagation()}>
-            <strong className="text-[#BAE8FF]">{term}</strong><br />{def}
+          <span className="absolute left-0 bottom-6 z-50 bg-nc-surface border border-nc-border rounded-lg px-3 py-2 text-xs text-nc-text w-56 shadow-xl" onClick={e => e.stopPropagation()}>
+            <strong className="text-nc-lime">{term}</strong><br />{def}
           </span>
         )}
       </span>
@@ -424,68 +611,68 @@ export default function App() {
   const renderDiscovery = () => (
     <div className="animate-fade-up pb-6">
       <div className="pt-12 pb-8 text-center">
-        <div className="text-[#7CCBE8] text-2xl mb-3 tracking-widest select-none">✦</div>
-        <div className="font-display text-[52px] tracking-[5px] text-[#BAE8FF] leading-none nova-glow">Novacast</div>
-        <div className="text-[11px] text-[#A8C8D8] tracking-[4px] uppercase mt-3 mb-1">Your Fishing Mentor</div>
-        <div className="text-[11px] text-[#4A6878] tracking-[1px]">{currentMonth}</div>
+        <div className="text-nc-sky text-2xl mb-3 tracking-widest select-none">✦</div>
+        <div className="font-display text-[52px] tracking-[5px] text-nc-text leading-none nova-glow">Novacast</div>
+        <div className="text-[11px] text-nc-text-2 tracking-[4px] uppercase mt-3 mb-1">Your Fishing Mentor</div>
+        <div className="text-[11px] text-nc-muted tracking-[1px]">{currentMonth}</div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => setView('recon')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <MapPin className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Recon</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Live map. Find water near you, right now.</div>
+        <button onClick={() => setView('recon')} className="text-left bg-nc-surface border border-nc-border rounded-2xl p-5 cursor-pointer hover:border-nc-lime/30 transition-all">
+          <MapPin className="w-6 h-6 text-nc-sky mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">Recon</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Live map. Find water near you, right now.</div>
         </button>
 
-        <button onClick={() => setView('wizard')} className="text-left bg-[#0c1822] border border-[rgba(230,180,90,0.25)] rounded-2xl p-5 cursor-pointer hover:border-[rgba(230,180,90,0.5)] transition-all">
-          <FileText className="w-6 h-6 text-[#E6B45A] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Game Plan</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Tell us conditions, get the bait first.</div>
+        <button onClick={() => setView('wizard')} className="text-left bg-nc-surface border border-nc-amber/25 rounded-2xl p-5 cursor-pointer hover:border-nc-amber/50 transition-all">
+          <FileText className="w-6 h-6 text-nc-amber mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">Game Plan</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Tell us conditions, get the bait first.</div>
         </button>
 
-        <button onClick={startOnTheBank} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <Clock className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">On the Bank</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Here now. What do I throw?</div>
+        <button onClick={startOnTheBank} className="text-left bg-nc-surface border border-nc-border rounded-2xl p-5 cursor-pointer hover:border-nc-lime/30 transition-all">
+          <Clock className="w-6 h-6 text-nc-sky mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">On the Bank</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Here now. What do I throw?</div>
         </button>
 
-        <button onClick={() => { setView('workspace'); setActiveTab('tacklebox'); }} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <Heart className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Tacklebox</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Everything you've saved. Lures, spots, catches.</div>
+        <button onClick={() => { setView('workspace'); setActiveTab('tacklebox'); }} className="text-left bg-nc-surface border border-nc-border rounded-2xl p-5 cursor-pointer hover:border-nc-lime/30 transition-all">
+          <Heart className="w-6 h-6 text-nc-sky mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">Tacklebox</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Everything you've saved. Lures, spots, catches.</div>
         </button>
 
-        <button onClick={() => { setView('workspace'); setActiveTab('learn'); }} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <BookOpen className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Learn &amp; Fun</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Knots, rigs, colors — and a lure library.</div>
+        <button onClick={() => { setView('workspace'); setActiveTab('learn'); }} className="text-left bg-nc-surface border border-nc-border rounded-2xl p-5 cursor-pointer hover:border-nc-lime/30 transition-all">
+          <BookOpen className="w-6 h-6 text-nc-sky mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">Learn &amp; Fun</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Knots, rigs, colors — and a lure library.</div>
         </button>
 
-        <button onClick={() => setView('walmartrun')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <ShoppingCart className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Shopping</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Your list or a beginner kit — Walmart, Amazon, Bass Pro & more.</div>
+        <button onClick={() => setView('walmartrun')} className="text-left bg-nc-surface border border-nc-border rounded-2xl p-5 cursor-pointer hover:border-nc-lime/30 transition-all">
+          <ShoppingCart className="w-6 h-6 text-nc-sky mb-6" />
+          <div className="font-display text-lg tracking-wide text-nc-text mb-1">Shopping</div>
+          <div className="text-xs text-nc-muted leading-relaxed">Your list or a beginner kit — Walmart, Amazon, Bass Pro & more.</div>
         </button>
       </div>
 
       {/* Optional account — never required (blueprint §14–15). */}
       <div className="mt-8 text-center">
         {!auth.available ? (
-          <div className="text-[10px] text-[#1A3346]">Cross-device sync coming soon — everything works offline on this device.</div>
+          <div className="text-[10px] text-nc-faint">Cross-device sync coming soon — everything works offline on this device.</div>
         ) : auth.user ? (
-          <div className="text-[10px] text-[#4A6878]">
+          <div className="text-[10px] text-nc-muted">
             Synced as {auth.user.email || auth.user.displayName || 'your account'} ·{' '}
-            <button onClick={auth.signOut} disabled={auth.busy} className="underline hover:text-[#7CCBE8] disabled:opacity-50">Sign out</button>
+            <button onClick={auth.signOut} disabled={auth.busy} className="underline hover:text-nc-sky disabled:opacity-50">Sign out</button>
           </div>
         ) : (
-          <button onClick={auth.signIn} disabled={auth.busy} className="text-[10px] text-[#4A6878] underline hover:text-[#7CCBE8] disabled:opacity-50">
+          <button onClick={auth.signIn} disabled={auth.busy} className="text-[10px] text-nc-muted underline hover:text-nc-sky disabled:opacity-50">
             {auth.busy ? 'Signing in…' : 'Sign in to sync your tacklebox & catches'}
           </button>
         )}
-        {auth.error && <div className="text-[10px] text-[#FC8181] mt-1">{auth.error}</div>}
+        {auth.error && <div className="text-[10px] text-nc-danger mt-1">{auth.error}</div>}
       </div>
 
-      <div className="mt-6 text-[10px] text-[#1A3346] text-center">Powered by orionae.dev</div>
+      <div className="mt-6 text-[10px] text-nc-faint text-center">Powered by orionae.dev</div>
     </div>
   );
 
@@ -502,25 +689,25 @@ export default function App() {
 
     return (
       <div className="animate-fade-up pt-8 pb-10">
-        <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-6">
+        <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-nc-muted hover:text-nc-sky text-xs transition-colors bg-transparent border-none cursor-pointer mb-6">
           <ChevronLeft className="w-3.5 h-3.5" /> Back
         </button>
-        <div className="font-display text-[32px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow mb-1">Shopping</div>
-        <div className="text-xs text-[#4A6878] mb-5">
+        <div className="font-display text-[32px] tracking-[3px] text-nc-text leading-none nova-glow mb-1">Shopping</div>
+        <div className="text-xs text-nc-muted mb-5">
           A convenience to find what NovaCast recommends — Walmart, Amazon, Bass Pro, Academy, Dick's. Not a Walmart-only feature.
         </div>
 
         {/* Mode toggle */}
-        <div className="flex gap-2 mb-5 bg-[#0c1822] border border-[#1A3346] rounded-2xl p-1.5">
+        <div className="flex gap-2 mb-5 bg-nc-surface border border-nc-border rounded-2xl p-1.5">
           <button
             onClick={() => setShopMode('list')}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${shopMode === 'list' ? 'bg-[rgba(186,232,255,0.12)] text-[#BAE8FF]' : 'text-[#4A6878]'}`}
+            className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${shopMode === 'list' ? 'bg-nc-lime/[0.12] text-nc-lime' : 'text-nc-muted'}`}
           >
             From my Tacklebox
           </button>
           <button
             onClick={() => setShopMode('starter')}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${shopMode === 'starter' ? 'bg-[rgba(186,232,255,0.12)] text-[#BAE8FF]' : 'text-[#4A6878]'}`}
+            className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${shopMode === 'starter' ? 'bg-nc-lime/[0.12] text-nc-lime' : 'text-nc-muted'}`}
           >
             Beginner Starter Kit
           </button>
@@ -530,28 +717,28 @@ export default function App() {
           <NovaCastStarterKit onLearnTopic={openLearn} />
         ) : (
           <>
-            <div className="text-xs text-[#4A6878] mb-3">
+            <div className="text-xs text-nc-muted mb-3">
               {usingSeasonal
                 ? 'Seasonal starter list — heart lures and Walmart picks in Game Plan to build your own.'
                 : `${gearShoppingTerms.length} item${gearShoppingTerms.length === 1 ? '' : 's'} from your Tacklebox.`}
             </div>
 
             {gearLoading ? (
-              <div className="text-sm text-[#4A6878] py-10 text-center">Building your list…</div>
+              <div className="text-sm text-nc-muted py-10 text-center">Building your list…</div>
             ) : (
               <div className="space-y-2">
                 {gearResults.map((item, i) => {
                   const checked = gearChecked.has(item.query.term);
                   return (
-                    <div key={i} className={`bg-[#0c1822] border rounded-2xl p-4 transition-all ${checked ? 'border-[rgba(124,203,232,0.4)] opacity-60' : 'border-[#1A3346]'}`}>
+                    <div key={i} className={`bg-nc-surface border rounded-2xl p-4 transition-all ${checked ? 'border-nc-sky/40 opacity-60' : 'border-nc-border'}`}>
                       <button onClick={() => toggleChecked(item.query.term)} className="flex items-start gap-2.5 w-full text-left">
-                        <span className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-[#7CCBE8] border-[#7CCBE8]' : 'border-[#4A6878]'}`}>
-                          {checked && <span className="text-[#060b10] text-[10px] font-bold">✓</span>}
+                        <span className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-nc-sky border-nc-sky' : 'border-nc-muted'}`}>
+                          {checked && <span className="text-nc-bg text-[10px] font-bold">✓</span>}
                         </span>
-                        <span className={`text-sm font-semibold flex items-center gap-1.5 ${checked ? 'text-[#4A6878] line-through' : 'text-[#C8E4F0]'}`}>
+                        <span className={`text-sm font-semibold flex items-center gap-1.5 ${checked ? 'text-nc-muted line-through' : 'text-nc-text'}`}>
                           {item.query.term}
                           {item.relativeCost && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(186,232,255,0.1)] text-[#BAE8FF] font-semibold no-underline">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-lime/10 text-nc-lime font-semibold no-underline">
                               {COST_LABEL[item.relativeCost]}
                             </span>
                           )}
@@ -560,25 +747,25 @@ export default function App() {
                       <div className="flex flex-wrap gap-1.5 mt-2.5 pl-6">
                         {item.offers.map((offer, j) => (
                           <a key={j} href={offer.url} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-[#060b10] border border-[#1A3346] text-[#7CCBE8] hover:border-[rgba(186,232,255,0.3)] transition-all no-underline">
+                            className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-nc-bg border border-nc-border text-nc-sky hover:border-nc-lime/30 transition-all no-underline">
                             {offer.retailer}
                             {offer.offerType === 'verified-product' && offer.price ? (
-                              <span className="text-[#BAE8FF] font-semibold">{offer.price}{offer.priceIsEstimate ? '*' : ''}</span>
+                              <span className="text-nc-lime font-semibold">{offer.price}{offer.priceIsEstimate ? '*' : ''}</span>
                             ) : (
-                              <span className="text-[#4A6878]">search</span>
+                              <span className="text-nc-muted">search</span>
                             )}
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ))}
                       </div>
-                      {item.note && <div className="text-[10px] text-[#4A6878] mt-2 pl-6">{item.note}</div>}
+                      {item.note && <div className="text-[10px] text-nc-muted mt-2 pl-6">{item.note}</div>}
                     </div>
                   );
                 })}
               </div>
             )}
 
-            <div className="text-[10px] text-[#1A3346] text-center mt-8">
+            <div className="text-[10px] text-nc-faint text-center mt-8">
               "search" opens a store's results page. A price only ever comes from a real retailer API — NovaCast never shows a made-up number.
             </div>
           </>
@@ -624,39 +811,39 @@ export default function App() {
         {/* Maps + special regs */}
         {coords.lat && coords.lon && (
           <button onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lon}`, '_blank')}
-            className="flex items-center gap-1.5 text-xs text-[#7CCBE8] hover:text-[#BAE8FF] transition-colors cursor-pointer bg-transparent border-none mb-1">
+            className="flex items-center gap-1.5 text-xs text-nc-sky hover:text-nc-lime transition-colors cursor-pointer bg-transparent border-none mb-1">
             <Navigation className="w-3.5 h-3.5" /> Navigate to this lake
           </button>
         )}
-        {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
+        {regs && <div className="bg-nc-danger/[0.06] border border-nc-danger/20 rounded-xl px-3 py-2.5 text-xs text-nc-danger">{regs}</div>}
 
         {/* Lake Snapshot — coherent environmental model for the selected water */}
         {snapshot && <NovaCastLakeSnapshot snapshot={snapshot} loading={snapshotLoading} />}
 
         {/* NovaCast Read — the fishing-intelligence layer's synthesized take */}
         {(insight || insightLoading) && (
-          <div className="bg-[rgba(186,232,255,0.04)] border border-[rgba(186,232,255,0.18)] rounded-2xl p-4">
+          <div className="bg-nc-lime/[0.04] border border-nc-lime/[0.18] rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-[#BAE8FF]" />
-              <span className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold">NovaCast Read</span>
+              <Sparkles className="w-3.5 h-3.5 text-nc-lime" />
+              <span className="text-[10px] uppercase tracking-[2px] text-nc-sky font-semibold">NovaCast Read</span>
               {insight && (
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(186,232,255,0.1)] text-[#4A6878] ml-auto">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-lime/10 text-nc-muted ml-auto">
                   {insight.provider} · {insight.confidence} confidence
                 </span>
               )}
             </div>
             {insightLoading && !insight ? (
-              <div className="text-[13px] text-[#4A6878]">Reading the water…</div>
+              <div className="text-[13px] text-nc-muted">Reading the water…</div>
             ) : insight ? (
               <>
-                <div className="text-[13px] leading-relaxed text-[#C8E4F0] mb-3">{insight.summary}</div>
-                <div className="text-[11px] text-[#7CCBE8] leading-relaxed mb-2 border-l-2 border-[#1A3346] pl-2.5">{insight.depthStrategy}</div>
+                <div className="text-[13px] leading-relaxed text-nc-text mb-3">{insight.summary}</div>
+                <div className="text-[11px] text-nc-sky leading-relaxed mb-2 border-l-2 border-nc-border pl-2.5">{insight.depthStrategy}</div>
                 {insight.techniques.length > 0 && (
                   <div className="space-y-1.5 mb-3">
                     {insight.techniques.map((t, i) => (
-                      <div key={i} className="text-[12px] text-[#A8C8D8] leading-relaxed">
-                        <span className="text-[#C8E4F0] font-semibold">{i + 1}. {t.lure}</span>
-                        {t.owned && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(124,203,232,0.15)] text-[#7CCBE8] ml-1.5">IN YOUR BOX</span>}
+                      <div key={i} className="text-[12px] text-nc-text-2 leading-relaxed">
+                        <span className="text-nc-text font-semibold">{i + 1}. {t.lure}</span>
+                        {t.owned && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-sky/15 text-nc-sky ml-1.5">IN YOUR BOX</span>}
                         <NovaCastLearnLink topic={t.lure} onLearn={openLearn} className="ml-1.5" />
                         {' — '}{t.presentation}
                       </div>
@@ -665,9 +852,9 @@ export default function App() {
                 )}
                 {insight.adjustments.length > 0 && (
                   <div>
-                    <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1.5">If it's not working</div>
+                    <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-1.5">If it's not working</div>
                     {insight.adjustments.map((a, i) => (
-                      <div key={i} className="text-[12px] text-[#A8C8D8] leading-relaxed mb-1 last:mb-0">• {a}</div>
+                      <div key={i} className="text-[12px] text-nc-text-2 leading-relaxed mb-1 last:mb-0">• {a}</div>
                     ))}
                   </div>
                 )}
@@ -677,133 +864,133 @@ export default function App() {
         )}
 
         {/* Fish movement */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Fish Depth Right Now</div>
-          <div className="font-display text-lg tracking-wide text-[#7CCBE8] mb-3">{mv.title}</div>
-          <div className="bg-[rgba(255,255,255,0.04)] rounded-full h-2 mb-2 overflow-hidden">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#BAE8FF] to-[#0E7490] depth-bar-animate" style={{ width: `${mv.depthPct}%` }} />
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">Fish Depth Right Now</div>
+          <div className="font-display text-lg tracking-wide text-nc-sky mb-3">{mv.title}</div>
+          <div className="bg-white/[0.04] rounded-full h-2 mb-2 overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-r from-nc-lime to-nc-water depth-bar-animate" style={{ width: `${mv.depthPct}%` }} />
           </div>
-          <div className="flex justify-between text-[9px] text-[#4A6878] mb-3">
+          <div className="flex justify-between text-[9px] text-nc-muted mb-3">
             <span>Shallow (0–3 ft)</span><span>Mid (4–8 ft)</span><span>Deep (9 ft+)</span>
           </div>
-          <div className="text-[13px] leading-relaxed text-[#A8C8D8]">{mv.moveText}</div>
+          <div className="text-[13px] leading-relaxed text-nc-text-2">{mv.moveText}</div>
         </div>
 
         {/* Barometric pressure */}
         {pressure && getBarometricImpact(pressure) && (
-          <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+          <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
             <div className="flex items-center justify-between mb-2">
-              <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold">Barometric Pressure</div>
+              <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold">Barometric Pressure</div>
               <NovaCastLearnLink topic="barometric pressure" onLearn={openLearn} />
             </div>
             {snapshot?.weather.pressureInHg.available && (
-              <div className="text-xs text-[#4A6878] mb-1.5">
-                <span className="text-[#C8E4F0] font-semibold">{snapshot.weather.pressureInHg.value} inHg</span> measured · interpreted level below
+              <div className="text-xs text-nc-muted mb-1.5">
+                <span className="text-nc-text font-semibold">{snapshot.weather.pressureInHg.value} inHg</span> measured · interpreted level below
               </div>
             )}
-            <div className="font-display text-base tracking-wide text-[#7CCBE8] mb-2">{getBarometricImpact(pressure)!.title}</div>
-            <div className="text-[13px] leading-relaxed text-[#A8C8D8]">{getBarometricImpact(pressure)!.text}</div>
+            <div className="font-display text-base tracking-wide text-nc-sky mb-2">{getBarometricImpact(pressure)!.title}</div>
+            <div className="text-[13px] leading-relaxed text-nc-text-2">{getBarometricImpact(pressure)!.text}</div>
           </div>
         )}
 
         {/* Recent weather impacts */}
         {rwImpacts && rwImpacts.length > 0 && (
-          <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-            <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">How Recent Weather Affects Today</div>
-            {rwImpacts.map((impact, i) => <div key={i} className="text-[13px] leading-relaxed mb-2.5 last:mb-0 text-[#A8C8D8]" dangerouslySetInnerHTML={{ __html: impact }} />)}
+          <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">How Recent Weather Affects Today</div>
+            {rwImpacts.map((impact, i) => <div key={i} className="text-[13px] leading-relaxed mb-2.5 last:mb-0 text-nc-text-2" dangerouslySetInnerHTML={{ __html: impact }} />)}
           </div>
         )}
 
         {/* Where to set up */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Where to Set Up</div>
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">Where to Set Up</div>
           {spots.map((sp, i) => (
-            <div key={i} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
-              <div className={`inline-block text-[9px] px-2 py-0.5 rounded-full mb-2 font-semibold tracking-wide ${i === 0 ? 'bg-[rgba(186,232,255,0.12)] text-[#BAE8FF]' : i === 1 ? 'bg-[rgba(168,200,216,0.1)] text-[#A8C8D8]' : 'bg-[rgba(255,255,255,0.05)] text-[#4A6878]'}`}>
+            <div key={i} className="bg-nc-bg border border-nc-border rounded-xl p-3 mb-2 last:mb-0">
+              <div className={`inline-block text-[9px] px-2 py-0.5 rounded-full mb-2 font-semibold tracking-wide ${i === 0 ? 'bg-nc-lime/[0.12] text-nc-lime' : i === 1 ? 'bg-nc-text-2/10 text-nc-text-2' : 'bg-white/5 text-nc-muted'}`}>
                 {i === 0 ? 'Best Right Now' : i === 1 ? 'Also Try' : 'Backup'}
               </div>
-              <div className="font-semibold text-sm text-[#C8E4F0] mb-1">{sp.name}</div>
-              <div className="text-xs text-[#4A6878] leading-relaxed">{sp.detail}</div>
+              <div className="font-semibold text-sm text-nc-text mb-1">{sp.name}</div>
+              <div className="text-xs text-nc-muted leading-relaxed">{sp.detail}</div>
             </div>
           ))}
         </div>
 
         {/* Lures — lure colors take spotlight on dark background */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Best Lures For These Conditions</div>
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">Best Lures For These Conditions</div>
           {lures.map((l, i) => (
-            <div key={i} className={`rounded-xl p-3.5 mb-2 last:mb-0 border ${i === 0 ? 'border-[rgba(186,232,255,0.2)] bg-[rgba(186,232,255,0.03)]' : 'border-[#1A3346] bg-[#060b10]'}`}>
+            <div key={i} className={`rounded-xl p-3.5 mb-2 last:mb-0 border ${i === 0 ? 'border-nc-lime/20 bg-nc-lime/[0.03]' : 'border-nc-border bg-nc-bg'}`}>
               <div className="flex justify-between items-start mb-1.5">
                 <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
-                  <span className="font-semibold text-sm text-[#C8E4F0]">{l.name}</span>
-                  {l.isBold && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(168,200,216,0.1)] text-[#A8C8D8] font-semibold shrink-0">BOLD</span>}
+                  <span className="font-semibold text-sm text-nc-text">{l.name}</span>
+                  {l.isBold && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-text-2/10 text-nc-text-2 font-semibold shrink-0">BOLD</span>}
                   {tacklebox.lures.includes(l.name) && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(124,203,232,0.15)] text-[#7CCBE8] font-semibold shrink-0">IN YOUR TACKLEBOX</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-nc-sky/15 text-nc-sky font-semibold shrink-0">IN YOUR TACKLEBOX</span>
                   )}
                   <NovaCastLearnLink topic={l.name} onLearn={openLearn} />
-                  <button onClick={() => toggleTacklebox('lures', l.name)} className={`shrink-0 transition-colors ${tacklebox.lures.includes(l.name) ? 'text-[#FC8181]' : 'text-[#4A6878] hover:text-[#BAE8FF]'}`}>
+                  <button onClick={() => toggleTacklebox('lures', l.name)} className={`shrink-0 transition-colors ${tacklebox.lures.includes(l.name) ? 'text-nc-danger' : 'text-nc-muted hover:text-nc-lime'}`}>
                     <Heart className="w-3.5 h-3.5" fill={tacklebox.lures.includes(l.name) ? 'currentColor' : 'none'} />
                   </button>
                 </div>
-                <div className={`text-[9px] px-2 py-0.5 rounded-full font-semibold shrink-0 ml-2 ${i === 0 ? 'bg-[rgba(186,232,255,0.15)] text-[#BAE8FF]' : 'bg-[rgba(168,200,216,0.08)] text-[#4A6878]'}`}>
+                <div className={`text-[9px] px-2 py-0.5 rounded-full font-semibold shrink-0 ml-2 ${i === 0 ? 'bg-nc-lime/15 text-nc-lime' : 'bg-nc-text-2/[0.08] text-nc-muted'}`}>
                   {i === 0 ? 'BEST PICK' : 'GOOD'}
                 </div>
               </div>
-              <div className="text-xs text-[#4A6878] leading-relaxed mb-1.5">{l.reason}</div>
-              {l.talkingPoint && <div className="text-xs text-[#7CCBE8] leading-relaxed mb-1.5 border-l-2 border-[#1A3346] pl-2.5">Why: {l.talkingPoint}</div>}
-              {l.technique && <div className="text-xs text-[#A8C8D8] leading-relaxed border-l-2 border-[rgba(168,200,216,0.15)] pl-2.5">How: {l.technique}</div>}
+              <div className="text-xs text-nc-muted leading-relaxed mb-1.5">{l.reason}</div>
+              {l.talkingPoint && <div className="text-xs text-nc-sky leading-relaxed mb-1.5 border-l-2 border-nc-border pl-2.5">Why: {l.talkingPoint}</div>}
+              {l.technique && <div className="text-xs text-nc-text-2 leading-relaxed border-l-2 border-nc-text-2/15 pl-2.5">How: {l.technique}</div>}
             </div>
           ))}
         </div>
 
         {/* Colors — swatches pop against dark */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Best Colors Today</div>
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">Best Colors Today</div>
           <div className="flex flex-wrap gap-2">
             {colors.colors.map((c, i) => (
-              <div key={i} className="flex items-center gap-2 bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2 text-xs">
-                <div className="w-5 h-5 rounded-full flex-shrink-0 border border-[rgba(255,255,255,0.12)] shadow-lg" style={{ background: c.hex, boxShadow: `0 0 8px ${c.hex}40` }} />
-                <span className="text-[#C8E4F0]">{c.name}</span>
+              <div key={i} className="flex items-center gap-2 bg-nc-bg border border-nc-border rounded-xl px-3 py-2 text-xs">
+                <div className="w-5 h-5 rounded-full flex-shrink-0 border border-white/[0.12] shadow-lg" style={{ background: c.hex, boxShadow: `0 0 8px ${c.hex}40` }} />
+                <span className="text-nc-text">{c.name}</span>
                 {c.tooltip && <Tooltip term={c.name} />}
-                <button onClick={() => toggleTacklebox('colors', c.name)} className={`ml-0.5 transition-colors ${tacklebox.colors.includes(c.name) ? 'text-[#FC8181]' : 'text-[#4A6878] hover:text-[#BAE8FF]'}`}>
+                <button onClick={() => toggleTacklebox('colors', c.name)} className={`ml-0.5 transition-colors ${tacklebox.colors.includes(c.name) ? 'text-nc-danger' : 'text-nc-muted hover:text-nc-lime'}`}>
                   <Heart className="w-3 h-3" fill={tacklebox.colors.includes(c.name) ? 'currentColor' : 'none'} />
                 </button>
               </div>
             ))}
           </div>
-          <div className="text-xs text-[#4A6878] mt-2.5 leading-relaxed">{colors.reason}</div>
+          <div className="text-xs text-nc-muted mt-2.5 leading-relaxed">{colors.reason}</div>
         </div>
 
         {/* Walmart */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">What to Grab at Walmart</div>
+        <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">What to Grab at Walmart</div>
           {walmart.map((w, i) => (
-            <div key={i} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
+            <div key={i} className="bg-nc-bg border border-nc-border rounded-xl p-3 mb-2 last:mb-0">
               <div className="flex items-center justify-between mb-1">
-                <div className="font-semibold text-sm text-[#C8E4F0]">{w.name}</div>
-                <button onClick={() => toggleTacklebox('walmart', w.name)} className={`transition-colors ${tacklebox.walmart.includes(w.name) ? 'text-[#FC8181]' : 'text-[#4A6878] hover:text-[#BAE8FF]'}`}>
+                <div className="font-semibold text-sm text-nc-text">{w.name}</div>
+                <button onClick={() => toggleTacklebox('walmart', w.name)} className={`transition-colors ${tacklebox.walmart.includes(w.name) ? 'text-nc-danger' : 'text-nc-muted hover:text-nc-lime'}`}>
                   <Heart className="w-3.5 h-3.5" fill={tacklebox.walmart.includes(w.name) ? 'currentColor' : 'none'} />
                 </button>
               </div>
-              <div className="text-xs text-[#7CCBE8] leading-relaxed">{w.detail}</div>
-              <div className="text-[11px] text-[#A8C8D8] font-semibold mt-1">{w.price}</div>
+              <div className="text-xs text-nc-sky leading-relaxed">{w.detail}</div>
+              <div className="text-[11px] text-nc-text-2 font-semibold mt-1">{w.price}</div>
             </div>
           ))}
-          <div className="text-[11px] text-[#4A6878] mt-2">Findable in the fishing aisle at most Walmart stores.</div>
+          <div className="text-[11px] text-nc-muted mt-2">Findable in the fishing aisle at most Walmart stores.</div>
         </div>
 
         {/* Pro tip */}
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl px-4 py-3.5 text-[13px] text-[#A8C8D8] leading-relaxed">
-          <strong className="text-[#C8E4F0]">Pro Tip:</strong> {proTip}
+        <div className="bg-nc-surface border border-nc-border rounded-2xl px-4 py-3.5 text-[13px] text-nc-text-2 leading-relaxed">
+          <strong className="text-nc-text">Pro Tip:</strong> {proTip}
         </div>
 
         {/* Log a catch — optional, pre-filled from this water + conditions */}
-        <button onClick={openCatchLog} className="w-full py-3 bg-transparent text-[#7CCBE8] text-sm border border-[#1A3346] rounded-2xl cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all flex items-center justify-center gap-2">
+        <button onClick={openCatchLog} className="w-full py-3 bg-transparent text-nc-sky text-sm border border-nc-border rounded-2xl cursor-pointer hover:border-nc-lime/30 transition-all flex items-center justify-center gap-2">
           <Fish className="w-3.5 h-3.5" /> Caught one? Log it
         </button>
 
         {/* Redo */}
-        <button onClick={resetAll} className="w-full py-3 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-2xl cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
+        <button onClick={resetAll} className="w-full py-3 bg-transparent text-nc-muted text-sm border border-nc-border rounded-2xl cursor-pointer hover:border-nc-lime/20 hover:text-nc-text-2 transition-all">
           Search a Different Lake
         </button>
       </div>
@@ -819,21 +1006,21 @@ export default function App() {
       <div className="animate-fade-up">
         {/* Workspace header */}
         <div className="pt-6 pb-4">
-          <button onClick={resetAll} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
+          <button onClick={resetAll} className="flex items-center gap-1 text-nc-muted hover:text-nc-sky text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
             <ChevronLeft className="w-3.5 h-3.5" /> New Search
           </button>
-          <div className="font-display text-[32px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow">{locName}</div>
+          <div className="font-display text-[32px] tracking-[3px] text-nc-text leading-none nova-glow">{locName}</div>
           {species.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
               {species.map((sp, i) => (
-                <span key={i} className="text-[10px] px-2.5 py-1 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8] font-medium">{sp}</span>
+                <span key={i} className="text-[10px] px-2.5 py-1 rounded-full bg-nc-lime/[0.07] border border-nc-border text-nc-sky font-medium">{sp}</span>
               ))}
             </div>
           )}
         </div>
 
         {/* Tab bar */}
-        <div className="sticky top-0 z-30 bg-[#060b10] border-b border-[#1A3346] mb-4 -mx-4 px-4">
+        <div className="sticky top-0 z-30 bg-nc-bg border-b border-nc-border mb-4 -mx-4 px-4">
           <div className="flex">
             <button className={`workspace-tab ${activeTab === 'recommendations' ? 'active' : ''}`} onClick={() => setActiveTab('recommendations')}>
               <Fish className="w-[18px] h-[18px]" />
@@ -849,9 +1036,9 @@ export default function App() {
             </button>
           </div>
           {/* Active tab indicator line */}
-          <div className="relative h-[2px] bg-[#1A3346]">
+          <div className="relative h-[2px] bg-nc-border">
             <div
-              className="absolute top-0 h-full bg-[#BAE8FF] transition-all duration-200 rounded-full"
+              className="absolute top-0 h-full bg-nc-lime transition-all duration-200 rounded-full"
               style={{
                 width: '33.33%',
                 left: activeTab === 'recommendations' ? '0%' : activeTab === 'learn' ? '33.33%' : '66.66%',
@@ -910,28 +1097,28 @@ export default function App() {
 
   // ── ADMIN ──────────────────────────────────────────────────────────
   const renderAdmin = () => (
-    <div className="fixed inset-0 bg-[#060b10] z-50 overflow-y-auto p-6 pb-20">
+    <div className="fixed inset-0 bg-nc-bg z-50 overflow-y-auto p-6 pb-20">
       <div className="max-w-[480px] mx-auto">
-        <div className="font-display text-[28px] tracking-[2px] text-[#A8C8D8] mb-1">Admin</div>
-        <div className="text-xs text-[#4A6878] mb-5">Hidden panel</div>
+        <div className="font-display text-[28px] tracking-[2px] text-nc-text-2 mb-1">Admin</div>
+        <div className="text-xs text-nc-muted mb-5">Hidden panel</div>
         {!adminAuthed ? (
           <div className="flex flex-col gap-2.5">
-            <input type="password" value={adminPw} onChange={e => setAdminPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && adminLogin()} placeholder="Password" className="w-full bg-[#0c1822] border border-[#1A3346] rounded-lg text-[#C8E4F0] text-sm px-3 py-2.5 outline-none focus:border-[rgba(186,232,255,0.4)]" />
-            {adminMsg && <div className={`text-sm text-center py-2 rounded-lg ${adminMsg.type === 'success' ? 'bg-[rgba(186,232,255,0.1)] text-[#BAE8FF]' : 'bg-[rgba(252,129,129,0.1)] text-[#FC8181]'}`}>{adminMsg.text}</div>}
-            <button onClick={adminLogin} className="w-full py-3.5 bg-[#A8C8D8] text-[#060b10] font-display text-lg tracking-[2px] rounded-xl cursor-pointer border-none">UNLOCK</button>
-            <button onClick={() => setShowAdmin(false)} className="w-full py-2.5 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-xl cursor-pointer hover:border-[#4A6878] transition-all">Back</button>
+            <input type="password" value={adminPw} onChange={e => setAdminPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && adminLogin()} placeholder="Password" className="w-full bg-nc-surface border border-nc-border rounded-lg text-nc-text text-sm px-3 py-2.5 outline-none focus:border-nc-lime/40" />
+            {adminMsg && <div className={`text-sm text-center py-2 rounded-lg ${adminMsg.type === 'success' ? 'bg-nc-lime/10 text-nc-lime' : 'bg-nc-danger/10 text-nc-danger'}`}>{adminMsg.text}</div>}
+            <button onClick={adminLogin} className="w-full py-3.5 bg-nc-text-2 text-nc-bg font-display text-lg tracking-[2px] rounded-xl cursor-pointer border-none">UNLOCK</button>
+            <button onClick={() => setShowAdmin(false)} className="w-full py-2.5 bg-transparent text-nc-muted text-sm border border-nc-border rounded-xl cursor-pointer hover:border-nc-muted transition-all">Back</button>
           </div>
         ) : (
           <div>
-            {adminMsg && <div className={`text-sm text-center py-2 rounded-lg mb-2.5 ${adminMsg.type === 'success' ? 'bg-[rgba(186,232,255,0.1)] text-[#BAE8FF]' : 'bg-[rgba(252,129,129,0.1)] text-[#FC8181]'}`}>{adminMsg.text}</div>}
-            <div className="text-sm text-[#7CCBE8] mb-4">Admin lakes: {adminLakes.length}</div>
+            {adminMsg && <div className={`text-sm text-center py-2 rounded-lg mb-2.5 ${adminMsg.type === 'success' ? 'bg-nc-lime/10 text-nc-lime' : 'bg-nc-danger/10 text-nc-danger'}`}>{adminMsg.text}</div>}
+            <div className="text-sm text-nc-sky mb-4">Admin lakes: {adminLakes.length}</div>
             {adminLakes.map(l => (
-              <div key={l.id} className="bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex justify-between items-center">
-                <div><div className="font-semibold text-sm text-[#C8E4F0]">{l.name}</div><div className="text-xs text-[#4A6878]">{l.location}</div></div>
-                <button onClick={() => deleteAdminLake(l.id)} className="text-[#FC8181] bg-transparent border-none cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+              <div key={l.id} className="bg-nc-surface border border-nc-border rounded-xl p-3 mb-2 flex justify-between items-center">
+                <div><div className="font-semibold text-sm text-nc-text">{l.name}</div><div className="text-xs text-nc-muted">{l.location}</div></div>
+                <button onClick={() => deleteAdminLake(l.id)} className="text-nc-danger bg-transparent border-none cursor-pointer"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
-            <button onClick={() => setShowAdmin(false)} className="w-full py-2.5 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-xl cursor-pointer hover:border-[#4A6878] transition-all mt-4">Back</button>
+            <button onClick={() => setShowAdmin(false)} className="w-full py-2.5 bg-transparent text-nc-muted text-sm border border-nc-border rounded-xl cursor-pointer hover:border-nc-muted transition-all mt-4">Back</button>
           </div>
         )}
       </div>
