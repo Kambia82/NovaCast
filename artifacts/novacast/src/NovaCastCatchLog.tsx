@@ -4,6 +4,7 @@ import { catchLog } from './services/catchLog';
 import type { CatchDraft, CatchRecord, CatchConditionsSnapshot, CatchLogStore } from './services/catchLog';
 import NovaCastLearnLink from './NovaCastLearnLink';
 import type { LearnTarget } from './lib/learnLink';
+import { SPECIES as SPECIES_REGISTRY } from './data/species';
 
 interface CatchPrefill {
   waterName?: string | null;
@@ -25,7 +26,7 @@ interface Props {
   onLearnTopic?: (target: LearnTarget) => void;
 }
 
-const SPECIES = ['Bass', 'Smallmouth', 'Crappie', 'Bluegill', 'Catfish', 'Walleye', 'Trout', 'Other'];
+const SPECIES = [...SPECIES_REGISTRY.map(s => s.label), 'Other'];
 
 function emptyConditions(): CatchConditionsSnapshot {
   return { time: null, sky: null, water: null, temp: null, wind: null, pressure: null, pressureInHg: null, weatherText: null };

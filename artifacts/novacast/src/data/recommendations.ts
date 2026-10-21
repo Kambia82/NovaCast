@@ -1,3 +1,5 @@
+import { ANY_SPECIES, getSpecies } from './species';
+
 export interface Lure {
   name: string;
   reason: string;
@@ -265,7 +267,11 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
     .sort((a, b) => b.score - a.score);
 
   const result = relevant.slice(0, 3);
-  if (result.length < 2 && !result.find(r => r.name.includes('Ned'))) {
+  // The Ned Rig pad is a freshwater finesse fallback — only for species we
+  // actually cover, never for an uncovered (e.g. saltwater) species.
+  const sp = getSpecies(fish);
+  const nedOk = fish === ANY_SPECIES || (sp?.recommendations && sp.habitat === 'freshwater');
+  if (nedOk && result.length < 2 && !result.find(r => r.name.includes('Ned'))) {
     const ned = ALL_LURES.find(l => l.name.includes('Ned'));
     if (ned) result.push(ned);
   }

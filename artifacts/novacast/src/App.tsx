@@ -36,6 +36,7 @@ import type { CatchRecord } from './services/catchLog';
 import { useAuth } from './hooks/useAuth';
 import { useEntitlements } from './hooks/useEntitlements';
 import { isStaff } from './services/entitlements';
+import { getSpecies } from './data/species';
 import { getUserDataStore, migrateGuestDataToAccount, EMPTY_TACKLEBOX } from './services/userData';
 import type { Tacklebox } from './services/userData';
 import { getGearOffers } from './services/retail';
@@ -925,6 +926,11 @@ export default function App() {
         {/* Lures — lure colors take spotlight on dark background */}
         <div className="bg-nc-surface border border-nc-border rounded-2xl p-4">
           <div className="text-[10px] uppercase tracking-[2px] text-nc-muted font-semibold mb-3">Best Lures For These Conditions</div>
+          {lures.length === 0 && (
+            <div className="text-sm text-nc-muted leading-relaxed">
+              NovaCast doesn't have tested lure picks for {getSpecies(state.fish)?.label ?? 'this species'} yet — rather than guess, check local bait-shop advice. Spots, conditions and timing above still apply.
+            </div>
+          )}
           {lures.map((l, i) => (
             <div key={i} className={`rounded-xl p-3.5 mb-2 last:mb-0 border ${i === 0 ? 'border-nc-lime/20 bg-nc-lime/[0.03]' : 'border-nc-border bg-nc-bg'}`}>
               <div className="flex justify-between items-start mb-1.5">
@@ -1104,7 +1110,7 @@ export default function App() {
 
   // ── ADMIN ──────────────────────────────────────────────────────────
   const renderAdmin = () => (
-    <div className="fixed inset-0 bg-nc-bg z-50 overflow-y-auto p-6 pb-20">
+    <div className="fixed inset-0 bg-nc-bg z-50 overflow-y-auto p-6 pb-20" style={{ paddingTop: 'calc(var(--nc-safe-top) + 1.5rem)' }}>
       <div className="max-w-[480px] mx-auto">
         <div className="font-display text-[28px] tracking-[2px] text-nc-text-2 mb-1">Admin</div>
         <div className="text-xs text-nc-muted mb-5">Hidden panel</div>
@@ -1137,7 +1143,9 @@ export default function App() {
 
   // ── MAIN RENDER ──────────────────────────────────────────────────────
   return (
-    <div className="relative z-10 max-w-[480px] mx-auto px-4" onClick={() => setTooltipOpen(null)}>
+    // Safe-area padding here covers every view at once (notch / status bar /
+    // gesture bar in the native apps and iOS standalone PWA; 0 in a browser tab).
+    <div className="relative z-10 max-w-[480px] mx-auto px-4" style={{ paddingTop: 'var(--nc-safe-top)', paddingBottom: 'var(--nc-safe-bottom)' }} onClick={() => setTooltipOpen(null)}>
       {view === 'discovery' && renderDiscovery()}
 
       {view === 'recon' && (

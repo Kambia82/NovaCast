@@ -1,5 +1,6 @@
 import { Droplets, Thermometer, Wind, Fish, Navigation, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { ANY_SPECIES, RECOMMENDABLE_SPECIES } from './data/species';
 
 interface ConditionsPanelProps {
   fish: string | null;
@@ -27,12 +28,8 @@ const PILL_GROUPS: PillGroup[] = [
     key: 'fish',
     label: 'Target Species',
     options: [
-      { value: 'bass', label: 'Bass' },
-      { value: 'catfish', label: 'Catfish' },
-      { value: 'crappie', label: 'Crappie' },
-      { value: 'bluegill', label: 'Bluegill' },
-      { value: 'smallmouth', label: 'Smallmouth' },
-      { value: 'anything', label: 'Anything' },
+      ...RECOMMENDABLE_SPECIES.map(s => ({ value: s.id, label: s.label })),
+      { value: ANY_SPECIES, label: 'Anything' },
     ],
   },
   {

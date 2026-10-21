@@ -6,17 +6,15 @@ import {
   Navigation, Cloud, RefreshCw, Thermometer, Wind, Droplets,
   ChevronLeft, MapPin, ExternalLink, Search,
 } from 'lucide-react';
-import { GEO_OPTS, geoErrorMessage, geoPreflightError } from './lib/geo';
+import { geoPreflightError, getPosition } from './lib/geo';
+import { ANY_SPECIES, RECOMMENDABLE_SPECIES } from './data/species';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
+// Only species with tested recommendations can drive a Game Plan (data/species.ts).
 const FISH_OPTIONS = [
-  { key: 'bass',       label: '🐟 Bass',           desc: 'Largemouth bass — most popular target in STL' },
-  { key: 'smallmouth', label: '🏔️ Smallmouth',     desc: 'Smallmouth bass — rivers and clear lakes' },
-  { key: 'crappie',    label: '🐠 Crappie',         desc: 'Docks, brush piles, spawning shallows' },
-  { key: 'catfish',    label: '🐱 Catfish',          desc: 'Channel or flathead — rivers and deep holes' },
-  { key: 'bluegill',   label: '🫐 Bluegill',         desc: 'Great for beginners and kids — always biting' },
-  { key: 'anything',   label: '🤷 Whatever bites',   desc: 'Open to anything — best all-around setup' },
+  ...RECOMMENDABLE_SPECIES.map(s => ({ key: s.id, label: `${s.emoji} ${s.label}`, desc: s.blurb })),
+  { key: ANY_SPECIES, label: '🤷 Whatever bites', desc: 'Open to anything — best all-around setup' },
 ];
 
 const REEL_OPTIONS = [
@@ -178,7 +176,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     const pre = geoPreflightError();
     if (pre) { setGpsError(pre); return; }
     setGpsLoading(true); setGpsError(''); setGpsUsed(false); setNearbyResults([]);
-    navigator.geolocation.getCurrentPosition(
+    getPosition().then(
       (pos) => {
         const { latitude, longitude } = pos.coords;
         setUserLat(latitude); setUserLon(longitude);
@@ -187,8 +185,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         setGpsUsed(true);
         setGpsLoading(false);
       },
-      (err) => { setGpsError(geoErrorMessage(err)); setGpsLoading(false); },
-      GEO_OPTS
+      (err) => { setGpsError(err.message); setGpsLoading(false); }
     );
   }, [waterBodies, adminLakes]);
 
@@ -229,7 +226,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     const pre = geoPreflightError();
     if (pre) { setWeatherStatus(pre); return; }
     setWeatherLoading(true); setWeatherStatus('Getting your location...'); setWeatherLoaded('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    getPosition().then(async (pos) => {
       setWeatherStatus('Fetching weather...');
       try {
         const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
@@ -246,7 +243,9 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         else sky = 'sunny';
         temp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
         wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
-        pressure = pressureHpa < 1009 ? 'steady_low' : pressureHpa < 1013 ? 'falling' : 'steady_high';
+        // One reading gives a LEVEL, never a trend — rising/falling is only ever
+        // the angler's own report (same rule as lakeSnapshot/build.ts).
+        pressure = pressureHpa < 1013 ? 'steady_low' : 'steady_high';
         setState(s => ({ ...s, sky, temp, wind, pressure }));
         const skyL = { sunny: 'Sunny', partly: 'Partly Cloudy', overcast: 'Overcast', rainy: 'Rainy' };
         const windL = { calm: 'Calm', light: 'Light Breeze', strong: 'Windy' };
@@ -255,7 +254,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         setWeatherStatus('');
       } catch { setWeatherStatus("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
-    }, (err) => { setWeatherStatus(geoErrorMessage(err)); setWeatherLoading(false); }, GEO_OPTS);
+    }, (err) => { setWeatherStatus(err.message); setWeatherLoading(false); });
   }, []);
 
   // ── STYLES ────────────────────────────────────────────────────────────────

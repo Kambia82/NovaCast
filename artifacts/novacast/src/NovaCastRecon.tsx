@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish } from 'lucide-react';
-import { GEO_OPTS, geoErrorMessage, geoPreflightError } from './lib/geo';
+import { geoPreflightError, getPosition } from './lib/geo';
 
 interface CuratedWaterBody {
   key: string;
@@ -163,7 +163,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
     const pre = geoPreflightError();
     if (pre) { setError(pre); setReconState('manual'); return; }
     setReconState('locating'); setError('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    // getPosition() uses the native plugin in the apps (its permission prompt
+    // doesn't eat the timeout) and navigator.geolocation on the web.
+    getPosition().then(async (pos) => {
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
       setUserPos({ lat, lon });
       if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
@@ -184,10 +186,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onSelectWater }: Pr
         setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
         setReconState('gate');
       }
-    }, (err) => {
-      setError(geoErrorMessage(err));
+    }, (err: Error) => {
+      setError(err.message);
       setReconState('manual');
-    }, GEO_OPTS);
+    });
   }, []);
 
   const searchManual = useCallback(async () => {
