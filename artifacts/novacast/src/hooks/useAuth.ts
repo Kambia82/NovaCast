@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  authAvailable, subscribeAuth, signInWithGoogle, signOutUser,
+  authAvailable, authUnavailableReason, subscribeAuth, signInWithGoogle, signOutUser,
   type NovaCastUser,
 } from '../services/auth';
 
@@ -9,6 +9,8 @@ export interface UseAuth {
   user: NovaCastUser | null;
   /** false when Firebase isn't configured — sign-in UI should say so, not break. */
   available: boolean;
+  /** Why sign-in is unavailable, so the UI can say so honestly. */
+  unavailableReason: 'not-configured' | 'native' | null;
   busy: boolean;
   error: string | null;
   signIn: () => void;
@@ -35,5 +37,5 @@ export function useAuth(): UseAuth {
     signOutUser().finally(() => setBusy(false));
   }, []);
 
-  return { user, available: authAvailable, busy, error, signIn, signOut };
+  return { user, available: authAvailable, unavailableReason: authUnavailableReason, busy, error, signIn, signOut };
 }

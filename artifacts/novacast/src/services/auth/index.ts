@@ -8,6 +8,7 @@
 // (services/entitlements) can follow the user across devices.
 
 import { firebaseConfigured } from '../../lib/firebase';
+import { isNative } from '../../lib/platform';
 
 export interface NovaCastUser {
   uid: string;
@@ -60,7 +61,14 @@ async function ensureInit(): Promise<void> {
   }
 }
 
-export const authAvailable = firebaseConfigured;
+// Google sign-in here uses signInWithPopup, which Google blocks inside Android
+// WebViews ("disallowed_useragent"). Rather than offer a button that cannot
+// work, the Android app stays in (fully functional) guest mode until a native
+// sign-in flow exists; the web/PWA build is unchanged.
+export const authUnavailableReason: 'not-configured' | 'native' | null =
+  !firebaseConfigured ? 'not-configured' : isNative ? 'native' : null;
+
+export const authAvailable = authUnavailableReason === null;
 
 export function getCurrentUser(): NovaCastUser | null {
   return currentUser;
@@ -76,6 +84,7 @@ export function subscribeAuth(listener: Listener): () => void {
 
 export async function signInWithGoogle(): Promise<NovaCastUser | null> {
   if (!firebaseConfigured) throw new Error('Account sync is not set up for this build yet.');
+  if (isNative) throw new Error("Sign-in isn't available in the Android app yet — your data stays on this phone.");
   await ensureInit();
   const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
   const res = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());

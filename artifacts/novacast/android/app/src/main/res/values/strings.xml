@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NovaCast</string>
+    <string name="title_activity_main">NovaCast</string>
+    <string name="package_name">dev.orionae.novacast</string>
+    <string name="custom_url_scheme">dev.orionae.novacast</string>
+</resources>
