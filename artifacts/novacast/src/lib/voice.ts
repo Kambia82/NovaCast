@@ -2,12 +2,12 @@
 //
 // Both halves are optional. On the web these use the Web Speech APIs (speech
 // synthesis is widely supported; recognition is Chrome/Edge-ish only). In the
-// Android app the WebView has neither reliably, so the native Capacitor
+// native apps the WebView has neither reliably, so the native Capacitor
 // text-to-speech / speech-recognition plugins are used instead. Every consumer
 // must still work with neither — the On the Bank buttons do the same thing as
 // the spoken questions.
 
-import { isNative } from './platform';
+import { isNative, permissionSettingsHint } from './platform';
 
 const webSpeechSynthesis =
   typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
@@ -68,7 +68,7 @@ export function recognitionErrorMessage(err: string | undefined): string | null 
   if (!err) return null;
   if (/not-allowed|denied|permission/i.test(err)) {
     return isNative
-      ? 'Microphone permission is off for NovaCast. Allow it in Android Settings → Apps → NovaCast → Permissions, or just tap a question.'
+      ? `Microphone permission is off for NovaCast. Allow it in ${permissionSettingsHint('Microphone')}, or just tap a question.`
       : 'Microphone access is blocked for this site. Allow it in your browser settings, or just tap a question.';
   }
   if (/unavailable|unsupported|not available/i.test(err)) return 'Voice input isn\'t available on this device. Tap a question instead.';

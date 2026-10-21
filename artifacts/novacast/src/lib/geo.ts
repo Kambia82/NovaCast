@@ -9,11 +9,11 @@
 // give an accurate, code-specific message and a real timeout so a slow fix
 // doesn't hang forever.
 //
-// In the Android app, getPosition() goes through @capacitor/geolocation so the
+// In the native apps, getPosition() goes through @capacitor/geolocation so the
 // runtime permission prompt, "denied", and "location services off" are all
-// handled natively and reported with Android-specific guidance.
+// handled natively and reported with platform-specific guidance.
 
-import { isNative } from './platform';
+import { isNative, permissionSettingsHint } from './platform';
 
 export const GEO_OPTS: PositionOptions = {
   enableHighAccuracy: true,
@@ -48,7 +48,7 @@ export function geoErrorMessage(err: unknown): string {
   switch (code) {
     case 1: // PERMISSION_DENIED
       return isNative
-        ? 'Location permission is off for NovaCast. Allow it in Android Settings → Apps → NovaCast → Permissions — or search for a place instead.'
+        ? `Location permission is off for NovaCast. Allow it in ${permissionSettingsHint('Location')} — or search for a place instead.`
         : 'Location access is blocked for this site. Enable it in your browser/site settings, then try again — or search for a place instead.';
     case 2: // POSITION_UNAVAILABLE
       return "Your device couldn't get a location fix right now (no GPS/network signal). Move to open sky or search for a place instead.";
