@@ -35,7 +35,6 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_OPENWEATHER_API_KEY=${{ secrets.VITE_OPENWEATHER_API_KEY }}
           EOF
 
       - name: Build
@@ -44,6 +43,15 @@ jobs:
           PORT: "3000"
           BASE_PATH: "/"
         run: pnpm build
+
+      # The OpenWeather key lives only in the `weather` Cloud Function's secret.
+      # Fail the deploy if the client bundle ever calls OpenWeather directly or
+      # contains a 32-hex API-key-shaped literal (prints file names, never values).
+      - name: Guard against API keys in the client bundle
+        working-directory: artifacts/novacast/dist/public
+        run: |
+          if grep -rlE 'api\.openweathermap\.org|appid=' . ; then echo "::error::Client bundle calls OpenWeather directly"; exit 1; fi
+          if grep -rlE '\b[0-9a-f]{32}\b' --include=*.js --include=*.html . ; then echo "::error::32-hex key-shaped literal in client bundle"; exit 1; fi
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0

@@ -177,7 +177,7 @@ The tacklebox component (v2 key) was upgraded to add memories and wishlist, but 
 `NovaCastWizard.jsx` is a `.jsx` file with no TypeScript annotations. All props receive `any` types. This is the most complex and longest component in the app and has no type safety.
 
 ### Hardcoded secrets
-- **OpenWeatherMap API key** hardcoded in `NovaCastWizard.jsx` line 218: `appid=9e751a40a370416832496e123e1098cc`
+- **OpenWeatherMap API key** hardcoded in `NovaCastWizard.jsx` line 218: `appid=<REDACTED-REVOKED-KEY>`
 - **Admin password** hardcoded in `App.tsx` line 184: `'castmaster2025'`
 
 ### Auth schema with no auth UI

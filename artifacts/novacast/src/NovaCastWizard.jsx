@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { geoPreflightError, getPosition } from './lib/geo';
 import { ANY_SPECIES, RECOMMENDABLE_SPECIES } from './data/species';
+import { weatherUrl } from './lib/weatherApi';
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -229,9 +230,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     getPosition().then(async (pos) => {
       setWeatherStatus('Fetching weather...');
       try {
-        const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-        if (!apiKey) throw new Error('Weather API key not configured');
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${apiKey}&units=imperial`);
+        const res = await fetch(weatherUrl('current', pos.coords.latitude, pos.coords.longitude));
         const data = await res.json();
         if (data.cod !== 200) throw new Error(data.message);
         const tempF = Math.round(data.main.temp), windMph = Math.round(data.wind.speed);

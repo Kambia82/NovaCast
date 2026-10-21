@@ -13,6 +13,7 @@ import {
   type LakeSnapshot, type LakeWaterFacts, type LakeWeather, type LakeDerived,
   type SkyEnum, type TempEnum, type WindEnum, type PressureEnum,
 } from './types';
+import { weatherUrl } from '../../lib/weatherApi';
 
 export interface UserConditions {
   time?: string | null;
@@ -25,8 +26,8 @@ export interface UserConditions {
 export interface BuildSnapshotInput {
   water: LakeWaterFacts;
   now?: Date;
-  /** OpenWeatherMap key; when absent the weather block stays unavailable. */
-  weatherApiKey?: string;
+  /** false skips live weather (block stays unavailable). Default: fetch via the weather proxy. */
+  liveWeather?: boolean;
   /** Skip the network call and use only these (e.g. offline / tests). */
   userConditions?: UserConditions;
   fetchImpl?: typeof fetch;
@@ -81,9 +82,9 @@ function emptyWeather(): LakeWeather {
 }
 
 async function fetchOwm(
-  lat: number, lon: number, key: string, fetchImpl: typeof fetch,
+  lat: number, lon: number, fetchImpl: typeof fetch,
 ): Promise<LakeWeather | null> {
-  const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${key}&units=imperial`;
+  const url = weatherUrl('current', lat, lon);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -121,8 +122,8 @@ export async function buildLakeSnapshot(input: BuildSnapshotInput): Promise<Lake
 
   // ── Weather ────────────────────────────────────────────────────────
   let weather = emptyWeather();
-  if (water.lat != null && water.lon != null && input.weatherApiKey && fetchImpl) {
-    const fetched = await fetchOwm(water.lat, water.lon, input.weatherApiKey, fetchImpl);
+  if (water.lat != null && water.lon != null && input.liveWeather !== false && fetchImpl) {
+    const fetched = await fetchOwm(water.lat, water.lon, fetchImpl);
     if (fetched) weather = fetched;
   }
 
@@ -173,7 +174,7 @@ export async function buildLakeSnapshot(input: BuildSnapshotInput): Promise<Lake
 
   // ── What's missing ─────────────────────────────────────────────────
   const unavailable: string[] = [];
-  if (!weather.provider) unavailable.push('Live weather (no key or location, or the request failed)');
+  if (!weather.provider) unavailable.push('Live weather (no location, or the weather service request failed)');
   if (!weather.waterTempF.available) unavailable.push('Water temperature');
   if (!weather.pressureTrend.available) unavailable.push('Barometric trend (rising/falling over time — needs repeated readings)');
   if (!astro.moonriseISO.available) unavailable.push('Moonrise / moonset time');

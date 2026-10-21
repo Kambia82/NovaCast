@@ -60,6 +60,7 @@ import {
   ChevronLeft, ChevronRight, Clock, FileText, ShoppingCart, Sparkles, ExternalLink,
   Gauge, Sunrise, Moon, CalendarDays, WifiOff, RefreshCw, LocateFixed, CloudOff,
 } from 'lucide-react';
+import { weatherUrl } from './lib/weatherApi';
 
 
 type WaterBodyRow = WaterBodyRecord;
@@ -89,7 +90,6 @@ function getMonthBanner() {
   return 'Good fishing conditions. Check conditions and pick your spot.';
 }
 
-const WEATHER_KEY = import.meta.env.VITE_OPENWEATHER_API_KEY as string | undefined;
 
 const toRad = (d: number) => d * Math.PI / 180;
 function distMi(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -247,10 +247,9 @@ export default function App() {
     setWeatherLoading(true); setWeatherLoaded('');
     try {
       const pos = await getPosition();
-      if (!WEATHER_KEY) throw new Error("Live weather isn't configured in this build. Fill in conditions manually.");
       let data: any;
       try {
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${WEATHER_KEY}&units=imperial`);
+        const res = await fetch(weatherUrl('current', pos.coords.latitude, pos.coords.longitude));
         data = await res.json();
       } catch {
         throw new Error("Couldn't reach the weather service. Check your connection, or fill in manually.");
@@ -326,7 +325,6 @@ export default function App() {
     try {
       const snap = await buildLakeSnapshot({
         water: { name: null, type: null, areaAcres: null, curatedKey: null, lat: coords.lat, lon: coords.lon, species: [], specialRegs: null, source: 'manual' },
-        weatherApiKey: WEATHER_KEY,
       });
       setHere({ status: 'ready', coords, snapshot: snap, error: null, updatedAt: Date.now() });
     } catch {
@@ -405,7 +403,7 @@ export default function App() {
   const loadForecast = useCallback(() => {
     if (!forecastTarget) return;
     setForecastLoading(true);
-    getForecast(forecastTarget.lat, forecastTarget.lon, WEATHER_KEY)
+    getForecast(forecastTarget.lat, forecastTarget.lon)
       .then(setForecast)
       .finally(() => setForecastLoading(false));
   }, [forecastTarget]);
@@ -541,7 +539,6 @@ export default function App() {
         specialRegs: getLocSpecialRegs(),
         source: dbBody ? 'curated' : 'manual',
       },
-      weatherApiKey: WEATHER_KEY,
     })
       .then(res => { if (!cancelled) setSnapshot(res); })
       .catch(() => { if (!cancelled) setSnapshot(null); })

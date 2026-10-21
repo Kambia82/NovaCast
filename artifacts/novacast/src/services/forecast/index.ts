@@ -9,6 +9,7 @@
 // is flagged `partial` so its high/low isn't presented as a full-day value.
 
 import { hpaToInHg } from '../../lib/units';
+import { weatherUrl } from '../../lib/weatherApi';
 
 export interface ForecastSlot {
   atISO: string;
@@ -66,7 +67,7 @@ export interface Forecast {
 
 export type ForecastResult =
   | { ok: true; forecast: Forecast }
-  | { ok: false; reason: 'no-key' | 'no-location' | 'offline' | 'error'; message: string };
+  | { ok: false; reason: 'no-location' | 'offline' | 'error'; message: string };
 
 const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const degToCompass = (deg: number) => DIRS[Math.round(deg / 22.5) % 16];
@@ -88,9 +89,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export async function getForecast(
   lat: number | null,
   lon: number | null,
-  apiKey: string | undefined,
 ): Promise<ForecastResult> {
-  if (!apiKey) return { ok: false, reason: 'no-key', message: 'Forecasts need a weather API key, and this build doesn\'t have one configured.' };
   if (lat == null || lon == null) return { ok: false, reason: 'no-location', message: 'Choose a water or allow location to see a forecast.' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { ok: false, reason: 'offline', message: 'You\'re offline. Forecasts need a connection.' };
@@ -99,7 +98,7 @@ export async function getForecast(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=imperial`;
+    const url = weatherUrl('forecast', lat, lon);
     const res = await fetch(url, { signal: controller.signal });
     const data: any = await res.json().catch(() => null);
     if (!res.ok || !data || String(data.cod) !== '200' || !Array.isArray(data.list)) {

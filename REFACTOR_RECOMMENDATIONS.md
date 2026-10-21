@@ -31,7 +31,7 @@ These are not cosmetic or architectural — the app is functionally broken in th
 
 ```typescript
 // Before
-const res = await fetch(`...&appid=9e751a40a370416832496e123e1098cc&...`);
+const res = await fetch(`...&appid=<REDACTED-REVOKED-KEY>&...`);
 
 // After
 const key = import.meta.env.VITE_OPENWEATHER_API_KEY;
