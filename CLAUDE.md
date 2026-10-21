@@ -65,6 +65,14 @@ Built per explicit instruction: **no paywall, no payments integration now** — 
 
 - 2026-09-02: root `pnpm typecheck` / `pnpm build` were **red** on `main` (18 pre-existing errors: untyped `NovaCastReference.tsx` under strict TS + the `.jsx` wizard import). Fixed: `@ts-nocheck` header on `NovaCastReference.tsx` (900 lines of untyped presentational JSX — retype later) and `src/NovaCastWizard.d.ts` ambient shim. Whole workspace typecheck + `vite build` now pass.
 
+## Native apps (Capacitor 8) — supersedes the earlier "no Android app was created" note
+
+- One shared React codebase; `artifacts/novacast/android/` is the Capacitor shell (appId `dev.orionae.novacast`, permanent once on Play). Branch on `lib/platform.ts` `isNative`/`platform` only — never `platform === 'android'` in shared code unless the behaviour is truly Android-only.
+- Native paths: `lib/geo.ts` → `@capacitor/geolocation`; `lib/voice.ts` → `@capacitor-community/text-to-speech` + `speech-recognition`. Popup Google sign-in is disabled natively (`authUnavailableReason: 'native'`) until a native auth plugin exists.
+- 2026-10-21 Stage 1: manifest now declares ACCESS_FINE/COARSE_LOCATION (the geolocation plugin declares none — without them the prompt never appeared); RECORD_AUDIO comes from the speech plugin. Service worker registers on web only (`main.tsx`). `android/settings.gradle` uses the Foojay toolchain resolver because the geolocation plugin needs a JDK 21 toolchain and Android Studio's JBR is 25.
+- Build on Windows: `pnpm --filter @workspace/novacast cap:sync`, then in `android/` with `JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`: `gradlew assembleDebug`. **Verified:** debug APK builds. **Not verified:** on-device behaviour (location prompt, voice, Leaflet map).
+- iOS: not yet added (needs `@capacitor/ios`; building/signing needs macOS/Xcode or a cloud Mac + Apple Developer account).
+
 ## Key architecture pointers
 
 - Data access layer: `artifacts/novacast/src/services/database/` (`waters.ts`, `admin.ts`, `customLakes.ts`, barrel at `index.ts`) — Firestore collections `waters`, `adminWaters`, `customLakes`. This is the only sanctioned way to read curated water data; don't call Firestore directly from components.

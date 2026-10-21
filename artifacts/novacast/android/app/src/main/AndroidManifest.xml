@@ -38,4 +38,13 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- @capacitor/geolocation declares none itself; without these the runtime
+         prompt never appears and every location request is "denied". Coarse is
+         listed too so Android 12+ users can choose approximate location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Location is optional (manual place search works without it) — don't
+         hide the app from devices without GPS hardware. -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- RECORD_AUDIO (voice questions) is merged in from the speech-recognition plugin. -->
 </manifest>

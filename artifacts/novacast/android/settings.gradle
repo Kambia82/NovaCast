@@ -1,3 +1,10 @@
+// @capacitor/geolocation compiles with jvmToolchain(21). Android Studio's
+// bundled JBR is newer, so let Gradle fetch a JDK 21 into ~/.gradle/jdks
+// instead of requiring one installed system-wide (same on any machine / CI).
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
