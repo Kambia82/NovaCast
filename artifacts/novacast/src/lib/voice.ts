@@ -7,12 +7,19 @@
 // must still work with neither — the On the Bank buttons do the same thing as
 // the spoken questions.
 
+import { Capacitor } from '@capacitor/core';
 import { isNative, permissionSettingsHint } from './platform';
+
+// A plugin can be installed yet absent from a native build (e.g. the community
+// speech-recognition plugin ships no Swift package, so Capacitor 8's SPM iOS
+// build leaves it out). Ask the bridge rather than assuming.
+const nativeTts = isNative && Capacitor.isPluginAvailable('TextToSpeech');
+const nativeRecognition = isNative && Capacitor.isPluginAvailable('SpeechRecognition');
 
 const webSpeechSynthesis =
   typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
 
-export const speechSupported = isNative || webSpeechSynthesis;
+export const speechSupported = isNative ? nativeTts : webSpeechSynthesis;
 
 type SpeechRecognitionCtor = new () => any;
 
@@ -21,9 +28,9 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
   return (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
 }
 
-/** Native availability is confirmed at start() — a device without a speech
- *  service reports an honest error then, rather than hiding the button. */
-export const recognitionSupported = isNative || getRecognitionCtor() !== null;
+/** Native: the plugin must be in this build; a device without a speech service
+ *  still reports an honest error at start() rather than hiding the button. */
+export const recognitionSupported = isNative ? nativeRecognition : getRecognitionCtor() !== null;
 
 export function speak(text: string, opts: { rate?: number; onEnd?: () => void } = {}): void {
   if (!speechSupported || !text) { opts.onEnd?.(); return; }
@@ -117,7 +124,11 @@ export function createRecognizer(
   onResult: (transcript: string) => void,
   onEnd?: (err?: string) => void,
 ): Recognizer {
-  if (isNative) return createNativeRecognizer(onResult, onEnd);
+  if (isNative) {
+    return nativeRecognition
+      ? createNativeRecognizer(onResult, onEnd)
+      : { supported: false, start: () => onEnd?.('unsupported'), stop: () => {} };
+  }
   const Ctor = getRecognitionCtor();
   if (!Ctor) {
     return { supported: false, start: () => onEnd?.('unsupported'), stop: () => {} };
