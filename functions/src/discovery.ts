@@ -89,6 +89,23 @@ function outerRing(geometry: any): [number, number][] | null {
   return null;
 }
 
+/**
+ * Distance from a point to the water's edge (0 when standing inside the
+ * outline), approximated by the nearest ring vertex. Centroid distance badly
+ * misranks big lakes: you can be on the shore while the centre is miles away.
+ */
+function shoreDistanceMiles(lat: number, lon: number, ring: [number, number][]): number {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  if (inside) return 0;
+  let min = Infinity;
+  for (const [vLon, vLat] of ring) min = Math.min(min, distanceMiles(lat, lon, vLat, vLon));
+  return min;
+}
+
 function centroidOf(ring: [number, number][]): [number, number] | null {
   if (!ring || ring.length === 0) return null;
   let sumLon = 0, sumLat = 0;
@@ -151,22 +168,37 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   const nameField = pickField(layer.fields, [/^gnis_?name$/i, /^name$/i, /^gnisidlabel$/i, /name/i]);
   const typeField = pickField(layer.fields, [/^ftype$/i, /^f_?type$/i, /^featuretypelabel$/i, /typelabel/i, /featuretype/i, /^type$/i]);
 
-  const qs = new URLSearchParams({
-    f: 'geojson',
-    geometry: `${lon},${lat}`,
-    geometryType: 'esriGeometryPoint',
-    inSR: '4326',
-    outSR: '4326',
-    spatialRel: 'esriSpatialRelIntersects',
-    distance: String(radiusMeters),
-    units: 'esriSRUnit_Meter',
-    outFields: '*',
-    returnGeometry: 'true',
-    resultRecordCount: '50',
-  });
-
-  const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
-  const rawFeatures: any[] = Array.isArray(geojson.features) ? geojson.features : [];
+  // The service returns a capped page in its own (object-id) order, not by
+  // distance — one wide query in a dense area silently drops the nearest
+  // water. Search outward in rings and stop at the first ring that yields
+  // enough, so the closest waterbodies are always in the candidate set.
+  // Rings accumulate: a wider ring's capped page can omit what a smaller ring
+  // already found.
+  const rings = [2000, 5000, 10000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
+  const seen = new Map<string, any>();
+  for (const ring of rings) {
+    const qs = new URLSearchParams({
+      f: 'geojson',
+      geometry: `${lon},${lat}`,
+      geometryType: 'esriGeometryPoint',
+      inSR: '4326',
+      outSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      distance: String(ring),
+      units: 'esriSRUnit_Meter',
+      outFields: '*',
+      returnGeometry: 'true',
+      resultRecordCount: '100',
+    });
+    const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
+    const page: any[] = Array.isArray(geojson.features) ? geojson.features : [];
+    for (const f of page) {
+      const key = f.id != null ? String(f.id) : JSON.stringify(outerRing(f.geometry)?.[0] ?? f.properties);
+      if (!seen.has(key)) seen.set(key, f);
+    }
+    if (seen.size >= 25) break;
+  }
+  const rawFeatures = [...seen.values()];
 
   const features: NearbyWaterFeature[] = rawFeatures.map((f) => {
     const props = f.properties ?? {};
@@ -180,7 +212,7 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
       isNamed: !!rawName,
       featureType: classifyType(typeRaw),
       areaAcres: ring ? approxAreaAcres(ring) : null,
-      distanceMi: centroid ? distanceMiles(lat, lon, centroid[1], centroid[0]) : null,
+      distanceMi: ring ? shoreDistanceMiles(lat, lon, ring) : null,
       lat: centroid ? centroid[1] : null,
       lon: centroid ? centroid[0] : null,
       geometry: f.geometry ?? null,
