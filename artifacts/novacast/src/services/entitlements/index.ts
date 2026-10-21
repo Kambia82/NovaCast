@@ -31,6 +31,11 @@ export function hasAccess(entitlements: Entitlements, feature: FeatureKey): bool
   return entitlements.plan === 'premium';
 }
 
+/** Owner/admin staff (content management). Same server-set claim as above. */
+export function isStaff(entitlements: Entitlements): boolean {
+  return entitlements.role === 'owner' || entitlements.role === 'admin';
+}
+
 export function listFeatures() {
   return Object.values(FEATURE_REGISTRY);
 }

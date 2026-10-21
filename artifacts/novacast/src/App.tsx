@@ -34,6 +34,8 @@ import NovaCastStarterKit from './NovaCastStarterKit';
 import { getCatchLogStore } from './services/catchLog';
 import type { CatchRecord } from './services/catchLog';
 import { useAuth } from './hooks/useAuth';
+import { useEntitlements } from './hooks/useEntitlements';
+import { isStaff } from './services/entitlements';
 import { getUserDataStore, migrateGuestDataToAccount, EMPTY_TACKLEBOX } from './services/userData';
 import type { Tacklebox } from './services/userData';
 import { getGearOffers } from './services/retail';
@@ -119,8 +121,6 @@ export default function App() {
   const [customLakes, setCustomLakes] = useState<CustomLakeRow[]>([]);
   const [adminLakes, setAdminLakes] = useState<AdminLakeRow[]>([]);
   const [showAdmin, setShowAdmin] = useState(false);
-  const [adminAuthed, setAdminAuthed] = useState(false);
-  const [adminPw, setAdminPw] = useState('');
   const [adminMsg, setAdminMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [adminForm, setAdminForm] = useState({ name: '', location: '', region: '', type: '', species: '', spot1: '', spot2: '', spot3: '', regs: '', notes: '' });
   const [tacklebox, setTacklebox] = useState<Tacklebox>(() => {
@@ -152,6 +152,7 @@ export default function App() {
   const [forecastLoading, setForecastLoading] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine !== false);
   const auth = useAuth();
+  const { entitlements } = useEntitlements();
   const userDataStore = getUserDataStore(auth.user?.uid);
   const catchStore = getCatchLogStore(auth.user?.uid);
 
@@ -476,8 +477,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const adminLogin = () => { if (adminPw === 'castmaster2025') { setAdminAuthed(true); setAdminMsg(null); } else { setAdminPw(''); setAdminMsg({ text: 'Wrong password', type: 'error' }); } };
-  const deleteAdminLake = async (id: string) => { await deleteAdminLakeRecord(id); loadAdminLakes(); };
+  // Admin access is the server-set role claim (services/entitlements), never a
+  // password in the bundle. Firestore rules enforce the same claim on writes.
+  const adminAuthed = isStaff(entitlements);
+  const deleteAdminLake = async (id: string) => {
+    try { await deleteAdminLakeRecord(id); setAdminMsg({ text: 'Deleted', type: 'success' }); }
+    catch (e) { setAdminMsg({ text: `Delete failed: ${(e as Error)?.message ?? 'permission denied'}`, type: 'error' }); }
+    loadAdminLakes();
+  };
 
   const getLocSpots = (): Spot[] => {
     const dbBody = waterBodies.find(w => w.key === state.loc); if (dbBody?.spots && dbBody.spots.length > 0) return dbBody.spots;
@@ -1103,9 +1110,12 @@ export default function App() {
         <div className="text-xs text-nc-muted mb-5">Hidden panel</div>
         {!adminAuthed ? (
           <div className="flex flex-col gap-2.5">
-            <input type="password" value={adminPw} onChange={e => setAdminPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && adminLogin()} placeholder="Password" className="w-full bg-nc-surface border border-nc-border rounded-lg text-nc-text text-sm px-3 py-2.5 outline-none focus:border-nc-lime/40" />
-            {adminMsg && <div className={`text-sm text-center py-2 rounded-lg ${adminMsg.type === 'success' ? 'bg-nc-lime/10 text-nc-lime' : 'bg-nc-danger/10 text-nc-danger'}`}>{adminMsg.text}</div>}
-            <button onClick={adminLogin} className="w-full py-3.5 bg-nc-text-2 text-nc-bg font-display text-lg tracking-[2px] rounded-xl cursor-pointer border-none">UNLOCK</button>
+            <div className="text-sm text-nc-muted text-center py-2">
+              {auth.user ? 'This account doesn’t have an admin role.' : 'Sign in with an admin account to manage curated waters.'}
+            </div>
+            {!auth.user && auth.available && (
+              <button onClick={auth.signIn} className="w-full py-3.5 bg-nc-text-2 text-nc-bg font-display text-lg tracking-[2px] rounded-xl cursor-pointer border-none">SIGN IN</button>
+            )}
             <button onClick={() => setShowAdmin(false)} className="w-full py-2.5 bg-transparent text-nc-muted text-sm border border-nc-border rounded-xl cursor-pointer hover:border-nc-muted transition-all">Back</button>
           </div>
         ) : (

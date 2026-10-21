@@ -4,7 +4,7 @@
 
 ## Non-negotiable guardrails
 
-- Firebase/Firestore is the backend. **Never** reintroduce Supabase — no `@supabase/supabase-js`, no `supabase.from(...)` calls, no Supabase env vars, no Supabase tables as a fallback. (`lib/supabase.ts` is unused dead code left in place; do not build on it.)
+- Firebase/Firestore is the backend. **Never** reintroduce Supabase — no `@supabase/supabase-js`, no `supabase.from(...)` calls, no Supabase env vars, no Supabase tables as a fallback. (`lib/supabase.ts` was deleted 2026-10-21.)
 - Don't redesign NovaCast into a new concept, collapse it back into a single-flow wizard, remove existing menus/flows, or migrate architecture — unless explicitly instructed.
 - Don't force accounts, catch logging, or history on users. Every advanced capability (login, voice coach, catch log, tackle analytics) must stay optional; the "open app → find water → fish → leave" path must keep working with zero setup.
 - Don't build a social/community feed. NovaCast answers "what should I do right now," not Fishbrain.
@@ -71,6 +71,7 @@ Built per explicit instruction: **no paywall, no payments integration now** — 
 - Native paths: `lib/geo.ts` → `@capacitor/geolocation`; `lib/voice.ts` → `@capacitor-community/text-to-speech` + `speech-recognition`. Popup Google sign-in is disabled natively (`authUnavailableReason: 'native'`) until a native auth plugin exists.
 - 2026-10-21 Stage 1: manifest now declares ACCESS_FINE/COARSE_LOCATION (the geolocation plugin declares none — without them the prompt never appeared); RECORD_AUDIO comes from the speech plugin. Service worker registers on web only (`main.tsx`). `android/settings.gradle` uses the Foojay toolchain resolver because the geolocation plugin needs a JDK 21 toolchain and Android Studio's JBR is 25.
 - Build on Windows: `pnpm --filter @workspace/novacast cap:sync`, then in `android/` with `JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`: `gradlew assembleDebug`. **Verified:** debug APK builds. **Not verified:** on-device behaviour (location prompt, voice, Leaflet map).
+- 2026-10-21 Stage 2: hardcoded `#admin` password removed from the client — the panel now requires the server-set `owner`/`admin` claim via `isStaff(entitlements)`; `firestore.rules` lets only those claims write `adminWaters` and adds owner-only `users/{uid}/**` (needed for signed-in sync). Supabase fully removed (`lib/supabase.ts`, dependency, CI env lines). **Rules not yet deployed** — CI deploys Hosting + Functions only; rules need `firebase deploy --only firestore:rules` with owner approval.
 - iOS: not yet added (needs `@capacitor/ios`; building/signing needs macOS/Xcode or a cloud Mac + Apple Developer account).
 
 ## Key architecture pointers

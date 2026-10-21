@@ -1,16 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // role is a custom claim set only server-side (Admin SDK) — see
+    // services/entitlements. Never client-writable.
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.role in ['admin', 'owner'];
+    }
+
     match /waters/{docId} {
       allow read: if true;
       allow write: if false;
     }
     match /adminWaters/{docId} {
       allow read: if true;
-      allow write: if false;
+      allow write: if isStaff();
     }
     match /customLakes/{docId} {
       allow read, write: if false;
+    }
+
+    // Per-user data (Tacklebox, preferences, Catch Log) — only the signed-in
+    // owner. Guests never touch Firestore here; they stay on localStorage.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }
