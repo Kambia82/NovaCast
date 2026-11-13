@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Navigation, MapPin, ChevronLeft, Search, Info, X } from 'lucide-react';
+import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish } from 'lucide-react';
 
 interface CuratedWaterBody {
   key: string;
@@ -10,16 +10,34 @@ interface CuratedWaterBody {
   special_regs: string | null;
 }
 interface OsmWaterBody {
+  id: string;
   name: string; lat: number; lon: number; type: string; distance: number;
   source?: 'osm' | '3dhp';
   isNamed?: boolean;
   areaAcres?: number | null;
   geometry?: any;
+  /** Pond / Lake / Reservoir / River / Marsh — used for labels and for "where to set up" tips. */
+  kind: string;
+  /** Where the displayed name came from. 'none' = no name in any source we checked. */
+  nameSource: 'curated' | 'usgs' | 'osm' | 'none';
+  curatedKey?: string | null;
+}
+
+/** What Recon hands to the rest of the app when the angler taps "Fish Here". */
+export interface SelectedWater {
+  name: string;
+  lat: number;
+  lon: number;
+  kind: string;
+  areaAcres: number | null;
+  curatedKey: string | null;
+  source: string;
 }
 
 interface Props {
   onBack: () => void;
   waterBodies: CuratedWaterBody[];
+  onFishHere: (water: SelectedWater) => void;
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
@@ -36,6 +54,40 @@ const sourceBadge = (w: { source?: 'osm' | '3dhp' }, curated: boolean) => {
   return parts.join(' + ') || 'Map data';
 };
 const ACCESS_NOTE = 'Public access not confirmed. Check signs, property lines, and local or HOA rules before you fish.';
+
+/** Plain-language kind of water from the source's type label and the measured size. */
+function kindOf(type: string, acres: number | null | undefined): string {
+  const t = (type || '').toLowerCase();
+  if (/river|stream|creek|canal|ditch|riverbank/.test(t)) return 'River';
+  if (/reservoir/.test(t)) return 'Reservoir';
+  if (/swamp|marsh|wetland/.test(t)) return 'Marsh';
+  if (typeof acres === 'number' && acres > 0 && acres < 10) return 'Pond';
+  return 'Lake';
+}
+
+function pointInRing(lon: number, lat: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** GeoJSON Polygon / MultiPolygon (outer rings) contains the point. */
+function pointInGeometry(lat: number, lon: number, geom: any): boolean {
+  if (!geom || !Array.isArray(geom.coordinates)) return false;
+  if (geom.type === 'Polygon') return pointInRing(lon, lat, geom.coordinates[0] ?? []);
+  if (geom.type === 'MultiPolygon') return geom.coordinates.some((poly: number[][][]) => pointInRing(lon, lat, poly[0] ?? []));
+  return false;
+}
+
+/** Google Maps everywhere; Apple Maps on iPhone/iPad. Both open the native app when installed. */
+function directionsUrl(lat: number, lon: number, name: string): string {
+  const isApple = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return isApple
+    ? `https://maps.apple.com/?daddr=${lat},${lon}&q=${encodeURIComponent(name)}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+}
 
 const toRad = (d: number) => (d * Math.PI) / 180;
 const calcDist = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -75,10 +127,18 @@ async function fetchNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[
   const list: OsmWaterBody[] = [];
   data.elements.forEach((el: any) => {
     if (el.type === 'way' && el.tags && el.nodes && el.nodes.length > 0) {
-      const name = el.tags.name || el.tags['name:en'] || 'Unnamed Water';
+      const name = el.tags.name || el.tags['name:en'] || '';
       const waterType = el.tags.water || el.tags.natural || el.tags.waterway || 'water';
-      const first = nodes[el.nodes[0]];
-      if (first) list.push({ name, lat: first.lat, lon: first.lon, type: waterType, distance: calcDist(lat, lon, first.lat, first.lon), source: 'osm' });
+      // Average of the outline's points: a point in (or near) the water, not on one edge.
+      const pts = (el.nodes as number[]).map(id => nodes[id]).filter(Boolean);
+      if (pts.length === 0) return;
+      const cLat = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+      const cLon = pts.reduce((a, p) => a + p.lon, 0) / pts.length;
+      list.push({
+        id: `osm-${el.id}`, name, lat: cLat, lon: cLon, type: waterType,
+        distance: calcDist(lat, lon, cLat, cLon), source: 'osm',
+        isNamed: !!name, kind: kindOf(waterType, null), nameSource: name ? 'osm' : 'none',
+      });
     }
   });
   return list.sort((a, b) => a.distance - b.distance).slice(0, 25);
@@ -95,8 +155,11 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
   const features: any[] = Array.isArray(data.features) ? data.features : [];
   return features
     .filter(f => typeof f.lat === 'number' && typeof f.lon === 'number')
-    .map(f => ({
-      name: f.name || `Unnamed ${f.featureType || 'water'}`,
+    .map((f, i) => ({
+      id: `3dhp-${i}-${f.lat.toFixed(5)},${f.lon.toFixed(5)}`,
+      name: f.name || '',
+      kind: kindOf(f.featureType || '', typeof f.areaAcres === 'number' ? f.areaAcres : null),
+      nameSource: (f.name ? 'usgs' : 'none') as OsmWaterBody['nameSource'],
       lat: f.lat,
       lon: f.lon,
       type: f.featureType || 'water',
@@ -106,6 +169,48 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
       areaAcres: typeof f.areaAcres === 'number' ? f.areaAcres : null,
       geometry: f.geometry ?? null,
     }));
+}
+
+/** Named water from OpenStreetMap near a point (center of each outline). Used to name USGS ponds. */
+async function fetchOsmNamedWater(lat: number, lon: number): Promise<{ name: string; lat: number; lon: number }[]> {
+  const a = `(around:24000,${lat},${lon})`;
+  const query = `[out:json][timeout:20];(way["natural"="water"]["name"]${a};relation["natural"="water"]["name"]${a};way["water"]["name"]${a};way["waterway"="riverbank"]["name"]${a};);out tags center;`;
+  const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` }, 20000);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data.elements ?? [])
+    .filter((el: any) => el.center && el.tags && (el.tags.name || el.tags['name:en']))
+    .map((el: any) => ({ name: el.tags.name || el.tags['name:en'], lat: el.center.lat, lon: el.center.lon }));
+}
+
+/** "Murphy, MO" — nearest town for water with no name anywhere. One request per tap, cached. */
+const townCache: Record<string, string | null> = {};
+async function fetchNearTown(lat: number, lon: number): Promise<string | null> {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  if (key in townCache) return townCache[key];
+  try {
+    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=12&addressdetails=1`, { headers: { Accept: 'application/json' } }, 10000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const a = data.address ?? {};
+    const town = a.city || a.town || a.village || a.hamlet || a.suburb || a.county || null;
+    const iso: string = a['ISO3166-2-lvl4'] || '';
+    const state = iso.startsWith('US-') ? iso.slice(3) : (a.state || '');
+    townCache[key] = town ? (state ? `${town}, ${state}` : town) : null;
+    return townCache[key];
+  } catch {
+    return null;
+  }
+}
+
+/** Give unnamed USGS results a name OpenStreetMap knows for the same water. Never invents names. */
+function applyOsmNames(results: OsmWaterBody[], named: { name: string; lat: number; lon: number }[]): OsmWaterBody[] {
+  if (named.length === 0) return results;
+  return results.map(w => {
+    if (w.nameSource !== 'none') return w;
+    const hit = named.find(n => (w.geometry ? pointInGeometry(n.lat, n.lon, w.geometry) : false) || calcDist(w.lat, w.lon, n.lat, n.lon) < 0.08);
+    return hit ? { ...w, name: hit.name, isNamed: true, nameSource: 'osm' } : w;
+  });
 }
 
 // 3DHP is the primary discovery source; Overpass is a silent fallback if the
@@ -133,20 +238,66 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
-export default function NovaCastRecon({ onBack, waterBodies }: Props) {
+export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   const [userPos, setUserPos] = useState<{ lat: number; lon: number } | null>(null);
   const [nearby, setNearby] = useState<OsmWaterBody[]>([]);
   const [error, setError] = useState('');
   const [manualQuery, setManualQuery] = useState('');
   const [manualLoading, setManualLoading] = useState(false);
-  const [selected, setSelected] = useState<OsmWaterBody | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [nearTown, setNearTown] = useState<Record<string, string | null>>({});
+  const selected = nearby.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
+  const centeredOn = useRef<string>('');
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
-  const findCurated = (lat: number, lon: number) =>
-    waterBodies.find(w => w.latitude && w.longitude && calcDist(lat, lon, w.latitude, w.longitude) < 0.6);
+  /** A curated NovaCast water is the same water when its point is inside the outline (or very close, for point-only results). */
+  const matchCurated = useCallback((w: OsmWaterBody) =>
+    waterBodies.find(c => c.latitude && c.longitude && (
+      (w.geometry && pointInGeometry(c.latitude, c.longitude, w.geometry)) ||
+      calcDist(w.lat, w.lon, c.latitude, c.longitude) < 0.3
+    )) ?? null, [waterBodies]);
+
+  const curatedFor = (w: OsmWaterBody) => (w.curatedKey ? waterBodies.find(c => c.key === w.curatedKey) ?? null : null);
+
+  /** Show results right away with curated names; fill in OpenStreetMap names in the background. */
+  const showResults = useCallback(async (results: OsmWaterBody[], lat: number, lon: number) => {
+    const withCurated = results.map(w => {
+      const c = matchCurated(w);
+      return c ? { ...w, name: c.name, isNamed: true, nameSource: 'curated' as const, curatedKey: c.key } : w;
+    });
+    setNearby(withCurated);
+    setSelectedId(null);
+    setReconState('map');
+    if (withCurated.some(w => w.nameSource === 'none')) {
+      try {
+        const named = await fetchOsmNamedWater(lat, lon);
+        setNearby(prev => applyOsmNames(prev, named));
+      } catch { /* names stay as they are; nothing invented */ }
+    }
+  }, [matchCurated]);
+
+  const displayName = (w: OsmWaterBody) => {
+    if (w.nameSource !== 'none') return w.name;
+    const town = nearTown[w.id];
+    return town ? `${w.kind} near ${town}` : `${w.kind} (no official name)`;
+  };
+
+  // Unnamed water: look up the nearest town when it's tapped.
+  useEffect(() => {
+    if (!selected || selected.nameSource !== 'none' || selected.id in nearTown) return;
+    let cancelled = false;
+    fetchNearTown(selected.lat, selected.lon).then(t => { if (!cancelled) setNearTown(prev => ({ ...prev, [selected.id]: t })); });
+    return () => { cancelled = true; };
+  }, [selected, nearTown]);
+
+  const select = (w: OsmWaterBody) => {
+    setSelectedId(w.id);
+    setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  };
 
   const enableLocation = useCallback(() => {
     if (!navigator.geolocation) { setError('This device has no location support. Search manually instead.'); setReconState('manual'); return; }
@@ -166,8 +317,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
           setReconState('gate');
           return;
         }
-        setNearby(results);
-        setReconState('map');
+        await showResults(results, lat, lon);
       } catch (err) {
         setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
         setReconState('gate');
@@ -176,7 +326,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
       setError('Location was denied. You can search a place manually instead.');
       setReconState('manual');
     });
-  }, []);
+  }, [showResults]);
 
   const searchManual = useCallback(async () => {
     if (!manualQuery.trim()) return;
@@ -205,13 +355,14 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
         setManualLoading(false);
         return;
       }
-      setNearby(results);
-      setReconState('map');
+      setManualLoading(false);
+      await showResults(results, lat, lon);
+      return;
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
     }
     setManualLoading(false);
-  }, [manualQuery]);
+  }, [manualQuery, showResults]);
 
   // Init / update Leaflet map whenever we land in 'map' state
   useEffect(() => {
@@ -223,13 +374,16 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
       const L = (await import('leaflet')).default;
       if (cancelled || !mapRef.current) return;
 
+      const posKey = `${userPos.lat},${userPos.lon}`;
       if (!mapInstance.current) {
+        centeredOn.current = posKey;
         mapInstance.current = L.map(mapRef.current).setView([userPos.lat, userPos.lon], 12);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 18,
         }).addTo(mapInstance.current);
-      } else {
+      } else if (centeredOn.current !== posKey) {
+        centeredOn.current = posKey;
         mapInstance.current.setView([userPos.lat, userPos.lon], 12);
       }
 
@@ -244,9 +398,8 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
       L.marker([userPos.lat, userPos.lon], { icon: userIcon }).addTo(mapInstance.current);
 
       nearby.forEach(w => {
-        const curated = findCurated(w.lat, w.lon);
-        const color = curated ? '#7CCBE8' : '#4A6878';
-        const isSelected = selected === w;
+        const color = w.curatedKey ? '#7CCBE8' : '#4A6878';
+        const isSelected = w.id === selectedId;
 
         // 3DHP results carry real polygon geometry — draw the actual waterbody
         // outline, not just a point. OSM fallback results stay point markers.
@@ -257,7 +410,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
               fillColor: color, fillOpacity: isSelected ? 0.35 : 0.18,
             },
           }).addTo(mapInstance.current);
-          layer.on('click', () => setSelected(w));
+          layer.on('click', () => select(w));
           markersRef.current.push(layer);
           return;
         }
@@ -268,13 +421,13 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
           iconSize: [12, 12],
         });
         const marker = L.marker([w.lat, w.lon], { icon }).addTo(mapInstance.current);
-        marker.on('click', () => setSelected(w));
+        marker.on('click', () => select(w));
         markersRef.current.push(marker);
       });
     })();
 
     return () => { cancelled = true; };
-  }, [reconState, userPos, nearby]);
+  }, [reconState, userPos, nearby, selectedId]);
 
   useEffect(() => {
     return () => { if (mapInstance.current) { mapInstance.current.remove(); mapInstance.current = null; } };
@@ -344,7 +497,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
   }
 
   // reconState === 'map'
-  const curatedSelected = selected ? findCurated(selected.lat, selected.lon) : null;
+  const curatedSelected = selected ? curatedFor(selected) : null;
 
   return (
     <div className="animate-fade-up pt-4 pb-6">
@@ -361,17 +514,17 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
       </div>
 
       {selected && (
-        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3">
+        <div ref={cardRef} className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3">
           <div className="flex items-start justify-between mb-2">
-            <div className="font-semibold text-sm text-[#C8E4F0]">{selected.name}</div>
-            <button onClick={() => setSelected(null)} className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
+            <div className="font-semibold text-sm text-[#C8E4F0]">{displayName(selected)}</div>
+            <button onClick={() => setSelectedId(null)} aria-label="Close" className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
           </div>
           <div className="flex flex-wrap gap-1.5 mb-2">
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#A8C8D8] font-semibold uppercase tracking-wide">Source: {sourceBadge(selected, !!curatedSelected)}</span>
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.25)] text-[#E6B45A] font-semibold uppercase tracking-wide">Access unknown</span>
           </div>
           <div className="text-xs text-[#7CCBE8] mb-3">
-            {selected.distance.toFixed(1)} mi away · {selected.type}
+            {selected.distance.toFixed(1)} mi away · {selected.kind}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
 
@@ -397,21 +550,46 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
             </div>
           )}
           <div className="text-[11px] text-[#4A6878] leading-relaxed mt-2">{ACCESS_NOTE}</div>
+
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <a
+              href={directionsUrl(selected.lat, selected.lon, displayName(selected))}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-1.5 py-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-sm font-semibold no-underline hover:border-[rgba(186,232,255,0.3)]"
+            >
+              <Navigation className="w-4 h-4" /> Directions
+            </a>
+            <button
+              onClick={() => onFishHere({
+                name: displayName(selected),
+                lat: selected.lat,
+                lon: selected.lon,
+                kind: selected.kind,
+                areaAcres: typeof selected.areaAcres === 'number' ? selected.areaAcres : null,
+                curatedKey: selected.curatedKey ?? null,
+                source: sourceBadge(selected, !!curatedSelected),
+              })}
+              className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.35)] text-[#BAE8FF] text-sm font-semibold cursor-pointer"
+            >
+              <Fish className="w-4 h-4" /> Fish Here
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{nearby.length} spots within ~15 miles</div>
-      {nearby.map((w, i) => {
-        const curated = findCurated(w.lat, w.lon);
+      <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{nearby.length} spots within ~15 miles · tap one for directions or to fish it</div>
+      {nearby.map((w) => {
+        const curated = curatedFor(w);
         return (
-          <button key={i} onClick={() => setSelected(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
+          <button key={w.id} onClick={() => select(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
             <div>
               <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
-                {w.name}
+                {displayName(w)}
                 {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
               </div>
               <div className="text-[11px] text-[#4A6878]">
-                {w.type} · {sourceBadge(w, !!curated)}
+                {w.kind} · {sourceBadge(w, !!curated)}
                 {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
               </div>
             </div>

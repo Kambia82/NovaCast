@@ -151,22 +151,42 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   const nameField = pickField(layer.fields, [/^gnis_?name$/i, /^name$/i, /^gnisidlabel$/i, /name/i]);
   const typeField = pickField(layer.fields, [/^ftype$/i, /^f_?type$/i, /^featuretypelabel$/i, /typelabel/i, /featuretype/i, /^type$/i]);
 
-  const qs = new URLSearchParams({
-    f: 'geojson',
-    geometry: `${lon},${lat}`,
-    geometryType: 'esriGeometryPoint',
-    inSR: '4326',
-    outSR: '4326',
-    spatialRel: 'esriSpatialRelIntersects',
-    distance: String(radiusMeters),
-    units: 'esriSRUnit_Meter',
-    outFields: '*',
-    returnGeometry: 'true',
-    resultRecordCount: '50',
-  });
+  const idField = pickField(layer.fields, [/^objectid$/i, /^fid$/i, /^id3dhp$/i]);
 
-  const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
-  const rawFeatures: any[] = Array.isArray(geojson.features) ? geojson.features : [];
+  // Search outward in rings so the NEAREST water always comes back first.
+  // (One big 15-mile query returns an arbitrary 50 features in that circle,
+  // which can drop the closest ponds before we ever sort by distance.)
+  const ringsMeters = [3000, 8000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
+  const seen = new Set<string>();
+  const rawFeatures: any[] = [];
+  for (const ringMeters of ringsMeters) {
+    const qs = new URLSearchParams({
+      f: 'geojson',
+      geometry: `${lon},${lat}`,
+      geometryType: 'esriGeometryPoint',
+      inSR: '4326',
+      outSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      distance: String(ringMeters),
+      units: 'esriSRUnit_Meter',
+      outFields: '*',
+      returnGeometry: 'true',
+      maxAllowableOffset: '0.00005', // ~5 m simplification keeps payloads small
+      resultRecordCount: '100',
+    });
+    const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
+    const batch: any[] = Array.isArray(geojson.features) ? geojson.features : [];
+    for (const f of batch) {
+      const props = f.properties ?? {};
+      const key = idField && props[idField] != null
+        ? String(props[idField])
+        : JSON.stringify(outerRing(f.geometry)?.[0] ?? f.id ?? Math.random());
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rawFeatures.push(f);
+    }
+    if (rawFeatures.length >= 25) break;
+  }
 
   const features: NearbyWaterFeature[] = rawFeatures.map((f) => {
     const props = f.properties ?? {};
