@@ -183,25 +183,35 @@ async function fetchOsmNamedWater(lat: number, lon: number): Promise<{ name: str
     .map((el: any) => ({ name: el.tags.name || el.tags['name:en'], lat: el.center.lat, lon: el.center.lon }));
 }
 
-/** "Murphy, MO" — nearest town for water with no name anywhere. One request per tap, cached. */
-const townCache: Record<string, string | null> = {};
-async function fetchNearTown(lat: number, lon: number): Promise<string | null> {
-  const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
-  if (key in townCache) return townCache[key];
+/**
+ * Where an unnamed pond is, in words people can use: "off Smizer Mill Rd, Fenton",
+ * or "near Fenton, MO" when there's no road. Never just a county. Cached per spot.
+ * OpenStreetMap's Nominatim allows at most 1 request per second — callers space them out.
+ */
+const placeCache: Record<string, string | null> = {};
+async function fetchPlaceLabel(lat: number, lon: number): Promise<string | null> {
+  const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+  if (key in placeCache) return placeCache[key];
   try {
-    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=12&addressdetails=1`, { headers: { Accept: 'application/json' } }, 10000);
+    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=17&addressdetails=1`, { headers: { Accept: 'application/json' } }, 10000);
     if (!res.ok) return null;
     const data = await res.json();
     const a = data.address ?? {};
-    const town = a.city || a.town || a.village || a.hamlet || a.suburb || a.county || null;
+    const road: string | null = a.road || a.pedestrian || a.residential || null;
+    const place: string | null = a.neighbourhood || a.suburb || a.hamlet || a.village || a.town || a.city || null;
     const iso: string = a['ISO3166-2-lvl4'] || '';
-    const state = iso.startsWith('US-') ? iso.slice(3) : (a.state || '');
-    townCache[key] = town ? (state ? `${town}, ${state}` : town) : null;
-    return townCache[key];
+    const state = iso.startsWith('US-') ? iso.slice(3) : '';
+    let label: string | null = null;
+    if (road && place) label = `off ${road}, ${place}`;
+    else if (road) label = `off ${road}`;
+    else if (place) label = `near ${place}${state ? `, ${state}` : ''}`;
+    placeCache[key] = label;
+    return label;
   } catch {
     return null;
   }
 }
+const isCached = (lat: number, lon: number) => `${lat.toFixed(4)},${lon.toFixed(4)}` in placeCache;
 
 /** Give unnamed USGS results a name OpenStreetMap knows for the same water. Never invents names. */
 function applyOsmNames(results: OsmWaterBody[], named: { name: string; lat: number; lon: number }[]): OsmWaterBody[] {
@@ -246,7 +256,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const [manualQuery, setManualQuery] = useState('');
   const [manualLoading, setManualLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [nearTown, setNearTown] = useState<Record<string, string | null>>({});
+  const [placeLabel, setPlaceLabel] = useState<Record<string, string | null>>({});
   const selected = nearby.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
@@ -282,17 +292,38 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
 
   const displayName = (w: OsmWaterBody) => {
     if (w.nameSource !== 'none') return w.name;
-    const town = nearTown[w.id];
-    return town ? `${w.kind} near ${town}` : `${w.kind} (no official name)`;
+    const where = placeLabel[w.id];
+    return where ? `${w.kind} ${where}` : `${w.kind} (no official name)`;
   };
 
-  // Unnamed water: look up the nearest town when it's tapped.
+  // Unnamed water: label it by the nearest road/place, working down the list
+  // (closest first), one lookup per ~1.1 s to respect OpenStreetMap's limit.
+  const unnamedKey = nearby.filter(w => w.nameSource === 'none').slice(0, 15).map(w => w.id).join('|');
   useEffect(() => {
-    if (!selected || selected.nameSource !== 'none' || selected.id in nearTown) return;
+    const queue = nearby.filter(w => w.nameSource === 'none').slice(0, 15);
+    if (queue.length === 0) return;
     let cancelled = false;
-    fetchNearTown(selected.lat, selected.lon).then(t => { if (!cancelled) setNearTown(prev => ({ ...prev, [selected.id]: t })); });
+    (async () => {
+      for (const w of queue) {
+        if (cancelled) return;
+        const cached = isCached(w.lat, w.lon);
+        const label = await fetchPlaceLabel(w.lat, w.lon);
+        if (cancelled) return;
+        setPlaceLabel(prev => (w.id in prev ? prev : { ...prev, [w.id]: label }));
+        if (!cached) await new Promise(r => setTimeout(r, 1100));
+      }
+    })();
     return () => { cancelled = true; };
-  }, [selected, nearTown]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unnamedKey]);
+
+  // A tapped pond further down the list gets its label right away.
+  useEffect(() => {
+    if (!selected || selected.nameSource !== 'none' || selected.id in placeLabel) return;
+    let cancelled = false;
+    fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled) setPlaceLabel(prev => ({ ...prev, [selected.id]: l })); });
+    return () => { cancelled = true; };
+  }, [selected, placeLabel]);
 
   const select = (w: OsmWaterBody) => {
     setSelectedId(w.id);
