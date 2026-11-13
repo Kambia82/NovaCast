@@ -2,6 +2,7 @@
 // Flow: target fish → reel → time → conditions → recent weather → location (optional)
 
 import { useState, useCallback } from 'react';
+import { fetchWeatherAutoFill } from './lib/weather';
 import {
   Navigation, Cloud, RefreshCw, Thermometer, Wind, Droplets,
   ChevronLeft, MapPin, ExternalLink, Search,
@@ -229,26 +230,10 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     navigator.geolocation.getCurrentPosition(async (pos) => {
       setWeatherStatus('Fetching weather...');
       try {
-        const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-        if (!apiKey) throw new Error('Weather API key not configured');
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${apiKey}&units=imperial`);
-        const data = await res.json();
-        if (data.cod !== 200) throw new Error(data.message);
-        const tempF = Math.round(data.main.temp), windMph = Math.round(data.wind.speed);
-        const cloudPct = data.clouds.all, wId = data.weather[0].id, pressureHpa = data.main.pressure;
-        let sky, temp, wind, pressure;
-        if (wId >= 200 && wId < 600) sky = 'rainy';
-        else if (cloudPct >= 80) sky = 'overcast';
-        else if (cloudPct >= 30) sky = 'partly';
-        else sky = 'sunny';
-        temp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
-        wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
-        pressure = pressureHpa < 1009 ? 'steady_low' : pressureHpa < 1013 ? 'falling' : 'steady_high';
-        setState(s => ({ ...s, sky, temp, wind, pressure }));
-        const skyL = { sunny: 'Sunny', partly: 'Partly Cloudy', overcast: 'Overcast', rainy: 'Rainy' };
-        const windL = { calm: 'Calm', light: 'Light Breeze', strong: 'Windy' };
-        const presL = { falling: 'Falling', steady_low: 'Low', rising: 'Rising', steady_high: 'High/Steady' };
-        setWeatherLoaded(`${data.name} — ${tempF}°F · ${skyL[sky]} · ${windL[wind]} · Pressure: ${presL[pressure]}`);
+        const wx = await fetchWeatherAutoFill(pos.coords.latitude, pos.coords.longitude);
+        // Pressure is only set when a real trend could be measured from the forecast.
+        setState(s => ({ ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure }));
+        setWeatherLoaded(wx.summary);
         setWeatherStatus('');
       } catch { setWeatherStatus("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
@@ -456,7 +441,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
             {weatherLoading ? 'Getting Weather...' : 'Auto-Fill from My Location'}
           </button>
           {weatherStatus && <div style={{ fontSize: '12px', color: '#00e5c7', textAlign: 'center', marginBottom: '8px' }}>{weatherStatus}</div>}
-          {weatherLoaded && <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: '#00e5c7', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: '#7a8ea6' }}>Sky, temp, wind, pressure auto-filled. Set water color manually.</span></div>}
+          {weatherLoaded && <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: '#00e5c7', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: '#7a8ea6' }}>Sky, temp, and wind auto-filled. Pressure is filled only when the forecast shows a trend. Set water color yourself — weather can't tell clarity.</span></div>}
 
           <div style={{ marginBottom: '14px' }}>
             <div style={{ ...st.sectionLabel, display: 'flex', alignItems: 'center', gap: '6px' }}><Cloud size={13} /> Sky</div>

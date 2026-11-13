@@ -4,7 +4,10 @@
 // Aimed at women learning to fish — plain language, no assumed knowledge
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { X, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { BACKLASH_PREVENTION, BACKLASH_RECOVERY, TROUBLE_TOPICS, TACTICAL_ADAPTATIONS } from './data/troubleshooting';
+import type { TroubleStep } from './data/troubleshooting';
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 
@@ -490,6 +493,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
     { key: 'lures',     label: '🪝 Lures' },
     { key: 'line',      label: '🧵 Line' },
     { key: 'knots',     label: '🪢 Knots' },
+    { key: 'trouble',   label: '🛠️ Fix It' },
     { key: 'inventory', label: '📦 Starter Kit' },
     { key: 'stores',    label: '🛒 Where to Buy' },
   ];
@@ -895,6 +899,87 @@ export default function NovaCastReference({ onClose, inline = false }) {
     </div>
   );
 
+  // ── FIX IT (TROUBLESHOOTING) TAB ─────────────────────────────────────────
+  const StepList = ({ steps, numbered = true }: { steps: TroubleStep[]; numbered?: boolean }) => (
+    <div>
+      {steps.map((st: TroubleStep, j: number) => (
+        <div key={j} style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+          <div style={{ fontSize: '12px', fontWeight: '600', color: '#e8f0f8', marginBottom: '4px' }}>{numbered ? `${j + 1}. ` : ''}{st.title}</div>
+          <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>{st.text}</div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const troubleCard = (key: string, icon: string, title: string, summary: string, body: ReactNode) => (
+    <div key={key} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+      <div onClick={() => toggle(`trouble-${key}`)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+          <span style={{ fontSize: '22px' }}>{icon}</span>
+          <div>
+            <div style={{ fontWeight: '600', fontSize: '15px', marginBottom: '2px' }}>{title}</div>
+            <div style={{ fontSize: '12px', color: '#7a8ea6', lineHeight: '1.4' }}>{summary}</div>
+          </div>
+        </div>
+        {expanded === `trouble-${key}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+      </div>
+      {expanded === `trouble-${key}` && (
+        <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>{body}</div>
+      )}
+    </div>
+  );
+
+  const TroubleTab = () => (
+    <div>
+      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+        Something went wrong? Take a breath — every one of these happens to every angler. Here's how to fix it without losing your gear or your patience.
+      </div>
+
+      {troubleCard('backlash', '🪺', "Bird's Nest / Backlash", 'The baitcaster spool overran and the line exploded into a tangle.', (
+        <div>
+          <p style={{ fontSize: '13px', color: '#c0c8d8', lineHeight: '1.6', marginBottom: '12px' }}>
+            It happens when the spool spins faster than the lure is pulling line off — usually from a hard cast, a cast into the wind, or the lure hitting the water while the spool is still spinning. It's fixable. Don't panic and don't yank.
+          </p>
+          <SectionHeader label="Clearing it" />
+          <StepList steps={BACKLASH_RECOVERY} />
+          <SectionHeader label="Preventing the next one" />
+          <StepList steps={BACKLASH_PREVENTION} numbered={false} />
+        </div>
+      ))}
+
+      {TROUBLE_TOPICS.map(t => troubleCard(t.key, t.icon, t.title, t.summary, (
+        <div>
+          {t.why && (
+            <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px', marginBottom: '10px', fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5' }}>
+              {t.why}
+            </div>
+          )}
+          <StepList steps={t.steps} />
+          {t.dont && t.dont.length > 0 && (
+            <div style={{ background: 'rgba(224,92,92,0.06)', border: '1px solid rgba(224,92,92,0.2)', borderRadius: '10px', padding: '10px', marginTop: '4px' }}>
+              <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#e05c5c', fontWeight: '600', marginBottom: '6px' }}>Don't</div>
+              {t.dont.map((d, j) => <div key={j} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '3px', lineHeight: '1.4' }}>✗ {d}</div>)}
+            </div>
+          )}
+        </div>
+      )))}
+
+      {troubleCard('bite', '🎣', "Fish Aren't Biting", 'No bites, short strikes, muddy water, bright sun, wind — what to change.', (
+        <div>
+          {TACTICAL_ADAPTATIONS.map(a => (
+            <div key={a.id} style={{ background: '#152a4f', borderRadius: '10px', padding: '10px', marginBottom: '8px' }}>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: '#e8f0f8', marginBottom: '6px' }}>{a.problem}</div>
+              <div style={{ fontSize: '12px', color: '#7a8ea6', lineHeight: '1.5', marginBottom: '4px' }}>{a.diagnosis}</div>
+              <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5', marginBottom: '4px' }}><strong style={{ color: '#00e5c7' }}>Do this:</strong> {a.adjustment}</div>
+              <div style={{ fontSize: '12px', color: '#c0c8d8', lineHeight: '1.5', marginBottom: '4px' }}><strong style={{ color: '#00e5c7' }}>Try:</strong> {a.swap}</div>
+              <div style={{ fontSize: '11px', color: '#7a8ea6', lineHeight: '1.5' }}>Why: {a.why}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
   // ── MAIN RENDER ───────────────────────────────────────────────────────────
   const inner = (
     <div style={{ maxWidth: '480px', margin: '0 auto', padding: inline ? '16px 16px 100px' : '0 16px 100px' }}>
@@ -918,6 +1003,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
       {activeTab === 'lures'     && <LuresTab />}
       {activeTab === 'line'      && <LineTab />}
       {activeTab === 'knots'     && <KnotsTab />}
+      {activeTab === 'trouble'   && <TroubleTab />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'stores'    && <StoresTab />}
     </div>

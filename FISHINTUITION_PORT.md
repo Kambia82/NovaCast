@@ -1,6 +1,6 @@
 # FishINtuition → NovaCast Port Plan
 
-> Status: **Audit + plan only. Nothing has been ported yet.** Written 2026-11-13.
+> Status: written 2026-11-13. **Steps 1–6 of §5 ported the same day** (see the CLAUDE.md status for files). Step 7 items are still only done on request. Nothing from §3 was ported.
 > Source snapshot: `reference/fishintuition/` (copied from `Kambia82/FishINtuition` @ `0854382`, 2026-11-11, `.git` stripped). Treat it as read-only reference material, not as code to build or ship.
 > `NOVACAST_BLUEPRINT.md` wins over this document. Every phase below still goes through blueprint §25 (inspect → diagnose → approved scope → verify) and needs its own go-ahead.
 
@@ -134,17 +134,17 @@ Room DAOs, Compose screens, the ViewModel, Gradle files, Android resources, the 
 
 Each step is a separate, approved unit of work following blueprint §25. None of them reopens Priority 1 / Priority 5 location work, which still needs its on-device field test.
 
-0. **Done (this change):** reference copy at `reference/fishintuition/`, this plan, link from `CLAUDE.md`. No feature code touched.
-1. **Troubleshooting content (Priority 4, not started).** Lowest risk, pure content, and the next open blueprint item.
+0. **Done:** reference copy at `reference/fishintuition/`, this plan, link from `CLAUDE.md`. No feature code touched.
+1. **✅ Troubleshooting content (Priority 4).** Lowest risk, pure content, and the next open blueprint item.
    - Port P1 tactical adaptations (edited per §3.7) and merge P11 backlash points into the *existing* backlash content.
    - Place it in `NovaCastReference.tsx` as a new tab using the `TABS` + data + `*Tab()` pattern. If the Reference/Tacklebox duplication is consolidated first, put it in the consolidated home.
    - FishINtuition does **not** cover blueprint §19's snagged lure, bottom fouling, line problems, or stuck in cover. Those still need original writing.
-2. **On the Bank "what next" (Priority 2 / §10).** Do the Priority 2 audit of the existing On the Bank wiring first, then add P2 Plan A/B/C, P3 beginner guidance, P4 rule merges, and P1 adaptations as an in-session "fish aren't biting?" panel. All new logic goes in `data/recommendations.ts`. Add P10 clarity copy.
+2. **✅ On the Bank "what next" (Priority 2 / §10).** Do the Priority 2 audit of the existing On the Bank wiring first, then add P2 Plan A/B/C, P3 beginner guidance, P4 rule merges, and P1 adaptations as an in-session "fish aren't biting?" panel. All new logic goes in `data/recommendations.ts`. Add P10 clarity copy.
    - *Caveat:* NovaCast's weather call is OpenWeatherMap's **current** endpoint, which returns pressure but **no trend**. Any rule keyed on "falling / rising" needs a real trend source (forecast/history endpoint) or must fall back to the user's observation. Don't assume a trend.
-3. **Tackle Box manual entry + owned-gear matching (Priority 3 / §12).** P6 schema/form (with rod/reel/line), then P5 matching feeding step 2's recommendations. localStorage first, no forced account.
-4. **Catch Log (Priority 3 / §13).** P7: optional and never nagging (§15). Local-first, pre-filled only with real known values. Firestore sync after Priority 6.
-5. **Recon source/access badges (§4/§5).** P9: small and could slot in any time after Priority 1 is field-verified. The labels must reflect the real source of each result.
-6. **Voice coach (Priority 7 / §11).** P8 intent taxonomy + editable phrases + Web Speech API, with every spoken line built from real state (step 2's output). Visual UI stays primary. Decide then whether a real LLM is involved. If so, no client-side secrets (blueprint §11).
+3. **✅ Tackle Box manual entry + owned-gear matching (Priority 3 / §12).** P6 schema/form (with rod/reel/line), then P5 matching feeding step 2's recommendations. localStorage first, no forced account.
+4. **✅ Catch Log (Priority 3 / §13).** P7: optional and never nagging (§15). Local-first, pre-filled only with real known values. Firestore sync after Priority 6.
+5. **✅ Recon source/access badges (§4/§5).** P9: small and could slot in any time after Priority 1 is field-verified. The labels must reflect the real source of each result.
+6. **✅ Voice coach (Priority 7 / §11).** P8 intent taxonomy + editable phrases + Web Speech API, with every spoken line built from real state (step 2's output). Visual UI stays primary. Decide then whether a real LLM is involved. If so, no client-side secrets (blueprint §11).
 7. **Not scheduled; only on request:** Walmart Run screen (P14, no prices), species expansion beyond the current 5 (P15), saved game plans, real moon/sun computation, knot/bait/reel detail merges (fold into the Reference/Tacklebox consolidation).
 
 **Never scheduled:** everything in §3.

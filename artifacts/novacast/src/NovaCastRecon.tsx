@@ -24,6 +24,19 @@ interface Props {
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
 
+// Honest provenance labels — assigned from where each result actually came from.
+const SOURCE_LABEL: Record<'osm' | '3dhp', string> = {
+  '3dhp': 'USGS 3DHP',
+  osm: 'OpenStreetMap',
+};
+const sourceBadge = (w: { source?: 'osm' | '3dhp' }, curated: boolean) => {
+  const parts: string[] = [];
+  if (curated) parts.push('NovaCast database');
+  if (w.source) parts.push(SOURCE_LABEL[w.source]);
+  return parts.join(' + ') || 'Map data';
+};
+const ACCESS_NOTE = 'Public access not confirmed. Check signs, property lines, and local or HOA rules before you fish.';
+
 const toRad = (d: number) => (d * Math.PI) / 180;
 const calcDist = (lat1: number, lon1: number, lat2: number, lon2: number) => {
   const R = 3959;
@@ -65,7 +78,7 @@ async function fetchNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[
       const name = el.tags.name || el.tags['name:en'] || 'Unnamed Water';
       const waterType = el.tags.water || el.tags.natural || el.tags.waterway || 'water';
       const first = nodes[el.nodes[0]];
-      if (first) list.push({ name, lat: first.lat, lon: first.lon, type: waterType, distance: calcDist(lat, lon, first.lat, first.lon) });
+      if (first) list.push({ name, lat: first.lat, lon: first.lon, type: waterType, distance: calcDist(lat, lon, first.lat, first.lon), source: 'osm' });
     }
   });
   return list.sort((a, b) => a.distance - b.distance).slice(0, 25);
@@ -96,8 +109,8 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
 }
 
 // 3DHP is the primary discovery source; Overpass is a silent fallback if the
-// 3DHP proxy errors or comes back empty. The caller never needs to know
-// which one actually produced the results.
+// 3DHP proxy errors or comes back empty. Each result carries its real
+// `source` so the UI can label where it came from (never a guessed badge).
 async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[]> {
   let results: OsmWaterBody[] = [];
   let threeDhpFailed = false;
@@ -353,6 +366,10 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
             <div className="font-semibold text-sm text-[#C8E4F0]">{selected.name}</div>
             <button onClick={() => setSelected(null)} className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
           </div>
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#A8C8D8] font-semibold uppercase tracking-wide">Source: {sourceBadge(selected, !!curatedSelected)}</span>
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.25)] text-[#E6B45A] font-semibold uppercase tracking-wide">Access unknown</span>
+          </div>
           <div className="text-xs text-[#7CCBE8] mb-3">
             {selected.distance.toFixed(1)} mi away · {selected.type}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
@@ -379,6 +396,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
               <span>Not in our verified database yet. Public map data only gives us the outline — not depth, species, or regulations. That data comes from anglers curating it directly.</span>
             </div>
           )}
+          <div className="text-[11px] text-[#4A6878] leading-relaxed mt-2">{ACCESS_NOTE}</div>
         </div>
       )}
 
@@ -393,7 +411,7 @@ export default function NovaCastRecon({ onBack, waterBodies }: Props) {
                 {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
               </div>
               <div className="text-[11px] text-[#4A6878]">
-                {w.type}
+                {w.type} · {sourceBadge(w, !!curated)}
                 {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
               </div>
             </div>
