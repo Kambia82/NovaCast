@@ -101,6 +101,7 @@ const PILL_GROUPS: PillGroup[] = [
     options: [
       { value: 'steady_high', label: 'Steady High' },
       { value: 'falling', label: 'Falling' },
+      { value: 'rising', label: 'Rising' },
       { value: 'steady_low', label: 'Steady Low' },
     ],
   },
@@ -160,6 +161,11 @@ export default function ConditionsPanel({
               <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">
                 {group.label}
               </div>
+              {group.key === 'water' && (
+                <div className="text-[11px] text-[#4A6878] leading-relaxed -mt-1 mb-2">
+                  Your call — look at the water. Weather data can't tell clarity.
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {group.options.map(opt => {
                   const active = values[group.key] === opt.value;

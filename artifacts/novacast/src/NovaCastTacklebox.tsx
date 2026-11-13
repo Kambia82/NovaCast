@@ -12,7 +12,13 @@ import {
   Sun,
   Wind,
   Eye,
+  Fish,
 } from 'lucide-react';
+import NovaCastGear from './NovaCastGear';
+import { CatchLogForm, CatchLogList } from './NovaCastCatchLog';
+import type { CatchDefaults } from './NovaCastCatchLog';
+import type { GearItem, CatchEntry } from './lib/localData';
+import { BACKLASH_PREVENTION, BACKLASH_RECOVERY } from './data/troubleshooting';
 
 // ── TYPES ──────────────────────────────────────────────────────────────
 interface ExternalTacklebox {
@@ -25,9 +31,16 @@ interface NovaCastTackleboxProps {
   onBack: () => void;
   externalTacklebox: ExternalTacklebox;
   onToggleSaved: (category: 'lures' | 'colors' | 'walmart', item: string) => void;
+  gear: GearItem[];
+  onSaveGear: (item: GearItem) => void;
+  onDeleteGear: (id: string) => void;
+  catches: CatchEntry[];
+  onSaveCatch: (entry: CatchEntry) => void;
+  onDeleteCatch: (id: string) => void;
+  catchDefaults: CatchDefaults;
 }
 
-type DualView = 'saved' | 'guide';
+type DualView = 'saved' | 'catches' | 'guide';
 type GuideTab = 'reels' | 'knots' | 'bait' | 'water';
 
 // ── FIELD GUIDE CONTENT ────────────────────────────────────────────────
@@ -77,30 +90,10 @@ const reels = [
       'Make a smooth casting motion.',
       'Feather the spool with your thumb throughout the cast and stop it before splashdown.',
     ],
-    fix: "Bird's Nest / Backlash: Stop pulling immediately. Loosen pressure, pull line gently, and work loops out one at a time.",
+    fix: "Bird's Nest / Backlash: Stop pulling immediately — yanking buries the loops. Step-by-step fix under \"Clearing a Backlash\" below.",
     extra: 'Baitcasters provide unmatched casting precision but require spool control.',
-    backlashGuide: [
-      {
-        title: 'Set Spool Tension First',
-        text: 'Tie on your lure and tighten the spool tension knob until the lure barely falls. Slowly loosen until it drops steadily without overrunning the spool.',
-      },
-      {
-        title: 'Use Brakes Aggressively While Learning',
-        text: 'Set magnetic or centrifugal brakes high during practice. Reduce them gradually as your control improves.',
-      },
-      {
-        title: 'Avoid Power Casting',
-        text: 'Most beginner backlashes happen because of excessive force. Smooth casts outperform hard casts.',
-      },
-      {
-        title: 'Master Thumb Feathering',
-        text: 'Keep your thumb lightly touching the spool during flight. Apply gentle pressure if the spool begins spinning faster than the lure is traveling.',
-      },
-      {
-        title: 'Stop Before Splashdown',
-        text: 'Press your thumb firmly onto the spool just before the lure hits the water to prevent overruns.',
-      },
-    ],
+    backlashGuide: BACKLASH_PREVENTION,
+    backlashRecovery: BACKLASH_RECOVERY,
   },
 ];
 
@@ -163,7 +156,11 @@ const CATEGORY_LABELS: Record<keyof ExternalTacklebox, string> = {
   walmart: 'Walmart Picks',
 };
 
-export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleSaved }: NovaCastTackleboxProps) {
+export default function NovaCastTacklebox({
+  onBack, externalTacklebox, onToggleSaved,
+  gear, onSaveGear, onDeleteGear, catches, onSaveCatch, onDeleteCatch, catchDefaults,
+}: NovaCastTackleboxProps) {
+  const [loggingCatch, setLoggingCatch] = useState(false);
   const [dualView, setDualView] = useState<DualView>('saved');
   const [guideTab, setGuideTab] = useState<GuideTab>('reels');
   const [openCard, setOpenCard] = useState<string | null>(null);
@@ -182,13 +179,17 @@ export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleS
 
   // ── SAVED GEAR ─────────────────────────────────────────────────────
   const renderSavedGear = () => {
+    const gearSection = <NovaCastGear gear={gear} onSave={onSaveGear} onDelete={onDeleteGear} />;
     if (totalSaved === 0) {
       return (
-        <div className="text-center py-16 px-4">
+        <div className="space-y-3 pb-6">
+        {gearSection}
+        <div className="text-center py-10 px-4">
           <Heart className="w-8 h-8 text-[#1A3346] mx-auto mb-3" />
           <div className="text-sm text-[#4A6878] leading-relaxed">
-            Nothing saved yet. Tap the heart on any lure, color, or Walmart pick in your Game Plan to save it here.
+            Nothing hearted yet. Tap the heart on any lure, color, or Walmart pick in your Game Plan to save it here.
           </div>
+        </div>
         </div>
       );
     }
@@ -197,6 +198,7 @@ export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleS
 
     return (
       <div className="space-y-3 pb-6">
+        {gearSection}
         {categories.map(category => {
           const items = externalTacklebox[category];
           if (items.length === 0) return null;
@@ -276,6 +278,19 @@ export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleS
                       {reel.backlashGuide.map((g, i) => (
                         <div key={i} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-2.5">
                           <div className="text-xs font-semibold text-[#C8E4F0] mb-1">{g.title}</div>
+                          <div className="text-[11px] text-[#4A6878] leading-relaxed">{g.text}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {reel.backlashRecovery && (
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1.5">Clearing a Backlash</div>
+                    <div className="space-y-2">
+                      {reel.backlashRecovery.map((g, i) => (
+                        <div key={i} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-2.5">
+                          <div className="text-xs font-semibold text-[#C8E4F0] mb-1">{i + 1}. {g.title}</div>
                           <div className="text-[11px] text-[#4A6878] leading-relaxed">{g.text}</div>
                         </div>
                       ))}
@@ -505,7 +520,15 @@ export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleS
           }`}
         >
           <Heart className="w-3.5 h-3.5" fill={dualView === 'saved' ? 'currentColor' : 'none'} />
-          Saved Gear{totalSaved > 0 ? ` (${totalSaved})` : ''}
+          Saved Gear{totalSaved + gear.length > 0 ? ` (${totalSaved + gear.length})` : ''}
+        </button>
+        <button
+          onClick={() => setDualView('catches')}
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+            dualView === 'catches' ? 'bg-[rgba(186,232,255,0.12)] text-[#BAE8FF]' : 'text-[#4A6878]'
+          }`}
+        >
+          <Fish className="w-3.5 h-3.5" /> Catches{catches.length > 0 ? ` (${catches.length})` : ''}
         </button>
         <button
           onClick={() => setDualView('guide')}
@@ -517,7 +540,22 @@ export default function NovaCastTacklebox({ onBack, externalTacklebox, onToggleS
         </button>
       </div>
 
-      {dualView === 'saved' ? renderSavedGear() : renderFieldGuide()}
+      {dualView === 'saved' && renderSavedGear()}
+      {dualView === 'catches' && (
+        loggingCatch ? (
+          <div className="pb-6">
+            <CatchLogForm
+              defaults={catchDefaults}
+              gear={gear}
+              onSave={c => { onSaveCatch(c); setLoggingCatch(false); }}
+              onCancel={() => setLoggingCatch(false)}
+            />
+          </div>
+        ) : (
+          <CatchLogList catches={catches} onDelete={onDeleteCatch} onAdd={() => setLoggingCatch(true)} />
+        )
+      )}
+      {dualView === 'guide' && renderFieldGuide()}
     </div>
   );
 }

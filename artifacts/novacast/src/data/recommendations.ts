@@ -1,3 +1,5 @@
+import type { GearItem } from '../lib/localData';
+
 export interface Lure {
   name: string;
   reason: string;
@@ -348,3 +350,159 @@ export const DEFAULT_SPOTS: Spot[] = [
   { name: 'Any Visible Shade / Cover', detail: 'Bass and crappie relate to overhead cover and shade. Any dock, overhanging tree, or brush pile is worth several casts.', always: true },
   { name: 'Inlet / Outflow Areas', detail: 'Where water enters or leaves the lake concentrates oxygen and baitfish. Always worth checking first.', shallow: true },
 ];
+
+// ── PLAN A / B / C, BEGINNER GUIDANCE, OWNED-GEAR MATCHING ─────────────
+// Ported from FishINtuition (FISHINTUITION_PORT.md P2–P5) and rewritten to
+// use only NovaCast's real inputs. No confidence scores, no invented
+// conditions: everything below is derived from the same strings getLures()
+// already uses.
+
+
+export interface PlanStep {
+  letter: 'A' | 'B' | 'C';
+  title: string;
+  lure: string;
+  how: string;
+  /** When to move on to the next plan. */
+  switchWhen: string;
+  owned?: string | null;
+}
+
+export interface BeginnerGuidance {
+  tieOn: string;
+  castWhere: string;
+  howToWork: string;
+}
+
+const FALLBACK_BY_SPECIES: Record<string, { lure: string; how: string }> = {
+  bass: { lure: 'Ned Rig or Weightless Wacky Senko', how: 'Cast to the shadiest, thickest cover you can reach. Let it sink on slack line and barely move it — 6-inch drags with long pauses.' },
+  smallmouth: { lure: 'Ned Rig or 3" Tube', how: 'Drag it slowly over rock and gravel. Pause often — most bites come while it sits still.' },
+  crappie: { lure: 'Live Minnow under a Slip Bobber', how: 'Set the bobber so the minnow hangs just above brush or beside a dock piling. Try a foot deeper every 10 minutes until you find them.' },
+  catfish: { lure: 'Fresh cut bait or chicken liver, new spot', how: 'Re-bait with fresh bait and move to the deepest hole, creek mouth, or current break you can reach. Catfish follow scent — give it 20–30 minutes per spot.' },
+  bluegill: { lure: 'Wax Worm or Red Worm on a tiny jig', how: 'Drop it right next to cover and barely move it. Go smaller on the hook if you\'re getting pecks but no hookups.' },
+  anything: { lure: 'Live worm under a bobber', how: 'Set the bobber 2–4 ft deep near any visible cover. Almost everything in the water eats a worm.' },
+};
+
+const LURE_KINDS = [
+  'senko', 'stick worm', 'ned', 'chatterbait', 'bladed jig', 'spinnerbait', 'buzzbait', 'crankbait', 'lipless',
+  'football jig', 'drop shot', 'shaky head', 'carolina', 'wacky', 'tube', 'frog', 'popper', 'grub', 'beetle spin',
+  'inline spinner', 'minnow', 'liver', 'cut shad', 'cut bait', 'stink bait', 'cricket', 'wax worm', 'red worm', 'nightcrawler',
+];
+
+const TIME_TO_GIVE: Record<string, string> = {
+  bass: '15–20 minutes or about 30 casts',
+  smallmouth: '15–20 minutes',
+  crappie: '10–15 minutes per depth',
+  catfish: '20–30 minutes',
+  bluegill: '10 minutes',
+  anything: '15–20 minutes',
+};
+
+/** Retrieve-speed guidance from temperature, pressure trend, and time of day. */
+export function getRetrieveSpeed(temp: string | null, pressure: string | null, time: string | null): string {
+  if (pressure === 'rising') return 'Very slow. After a front passes, fish rarely chase — crawl it and pause for 5–8 seconds between moves.';
+  if (temp === 'cold') return 'Slow. Cold water means fish won\'t move far for food — long pauses, let it sit in front of them.';
+  if (pressure === 'falling') return 'Faster than normal. Cover water and use reaction baits while fish are active — pause briefly every few cranks.';
+  if (time === 'dawn' || time === 'evening' || time === 'night') return 'Steady and medium. Fish are roaming shallow — a steady retrieve along the bank covers ground.';
+  return 'Medium, and vary it. Change speed every few casts until a bite tells you what they want — bump cover so the lure changes direction.';
+}
+
+/**
+ * Plan A (start here) → Plan B (alternate) → Plan C (fallback), each with
+ * an explicit "switch when". Lures A/B come from getLures(); C is a slower,
+ * smaller fallback for the species.
+ */
+export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearItem[] = []): PlanStep[] {
+  const f = FALLBACK_BY_SPECIES[fish] ? fish : 'anything';
+  const giveIt = TIME_TO_GIVE[f];
+  // "In your box" only when the saved item and the plan lure are the same
+  // kind of bait — never on a shared color word like "green".
+  const ownedFor = (lureName: string): string | null => {
+    const lc = lureName.toLowerCase();
+    const hit = ownedMatches.find(g => {
+      const n = g.name.toLowerCase();
+      return lc.includes(n) || LURE_KINDS.some(k => lc.includes(k) && n.includes(k));
+    });
+    return hit ? hit.name : null;
+  };
+
+  const steps: PlanStep[] = [];
+  const a = lures[0];
+  const b = lures[1];
+  if (a) {
+    steps.push({
+      letter: 'A', title: 'Start Here', lure: a.name,
+      how: a.technique || a.reason,
+      switchWhen: `No bites after ${giveIt}, or fish follow but won't commit.`,
+      owned: ownedFor(a.name),
+    });
+  }
+  if (b) {
+    steps.push({
+      letter: 'B', title: 'Switch To', lure: b.name,
+      how: b.technique || b.reason,
+      switchWhen: `Still nothing after another ${giveIt} — or the water, light, or wind changed.`,
+      owned: ownedFor(b.name),
+    });
+  }
+  const c = FALLBACK_BY_SPECIES[f];
+  steps.push({
+    letter: 'C', title: 'Slow It Down', lure: c.lure, how: c.how,
+    switchWhen: 'If even this gets nothing, the fish probably aren\'t here — move to a different kind of spot (deeper, shadier, different cover) and start again at Plan A.',
+    owned: ownedFor(c.lure),
+  });
+  return steps;
+}
+
+/** Plain-language "tie this on, cast here, work it like this" for beginners. */
+export function getBeginnerGuidance(fish: string, time: string | null, sky: string | null): BeginnerGuidance {
+  const sunnyMidday = time === 'midday' && (sky === 'sunny' || sky === 'partly');
+  switch (fish) {
+    case 'bass':
+      return {
+        tieOn: 'A 5" green pumpkin stick worm (Senko-style), Texas-rigged or wacky-rigged.',
+        castWhere: sunnyMidday
+          ? 'Shade only: under docks, overhanging trees, or the shady side of anything in the water.'
+          : 'Along the edges of cover: dock walkways, lily pad edges, fallen trees, weed lines.',
+        howToWork: 'Cast out. Don\'t touch the reel — count to 8 while it sinks. Watch your line for a twitch or a sideways move. Slowly lift the rod tip, reel up slack, and repeat.',
+      };
+    case 'smallmouth':
+      return {
+        tieOn: 'A 1/10 oz Ned rig (small mushroom head with a short soft plastic).',
+        castWhere: 'Rocky banks, gravel points, and the slack water behind boulders or current breaks.',
+        howToWork: 'Let it hit bottom. Drag it about 6 inches, then pause for a slow 5-count. Most bites happen during the pause.',
+      };
+    case 'crappie':
+    case 'bluegill':
+      return {
+        tieOn: fish === 'crappie' ? 'A small minnow or 1/16 oz curly-tail jig under a bobber.' : 'A live cricket or piece of worm on a small hook under a bobber.',
+        castWhere: 'Two or three feet from dock pilings, brush piles, or weed edges.',
+        howToWork: 'Set the bobber 2–4 ft deep. Let it sit. If nothing in a minute, twitch it or reel a couple of turns. When the bobber goes under, lift the rod smoothly — don\'t yank.',
+      };
+    case 'catfish':
+      return {
+        tieOn: 'Chicken liver or cut bait on a circle hook with a sliding sinker above it.',
+        castWhere: 'The deepest water you can reach from the bank — especially where a creek or drain flows in.',
+        howToWork: 'Cast out, reel up slack, and set the rod down or in a holder. When the rod bends and stays bent, just start reeling steadily — circle hooks set themselves.',
+      };
+    default:
+      return {
+        tieOn: 'A live worm under a bobber, or a small paddle-tail swimbait on a 1/8–1/4 oz jighead.',
+        castWhere: 'Anywhere shade, cover, or a depth change meets the bank.',
+        howToWork: 'Bobber: let it sit, lift when it goes under. Swimbait: count to 3 after it lands, then reel at a slow walking pace.',
+      };
+  }
+}
+
+/**
+ * Filter the user's own saved gear for what fits this species + water.
+ * Gear with no species/clarity set is treated as "could work" for that field.
+ * Favorites first.
+ */
+export function matchOwnedGear(gear: GearItem[], fish: string | null, water: string | null): GearItem[] {
+  return gear
+    .filter(g => g.category !== 'Rod / Reel' && g.category !== 'Line')
+    .filter(g => !fish || fish === 'anything' || g.species.length === 0 || g.species.includes(fish))
+    .filter(g => !water || g.clarity.length === 0 || g.clarity.includes(water))
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite));
+}

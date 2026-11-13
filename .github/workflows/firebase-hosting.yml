@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  # Manual re-run from the Actions tab (e.g. after fixing a Google Cloud permission).
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -66,10 +68,45 @@ jobs:
       - name: Write Firebase service account credentials
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "${{ runner.temp }}/firebase-service-account.json"
 
-      - name: Deploy Cloud Functions
+      # --force lets firebase-tools set up the Artifact Registry cleanup policy
+      # (run #38 failed with "could not set up cleanup policy" otherwise).
+      - name: Deploy Cloud Functions (nearbyWater)
+        id: deploy_nearby
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
-        run: npx firebase-tools@latest deploy --only functions --project novacast-26e4c --non-interactive
+        run: npx firebase-tools@latest deploy --only functions:nearbyWater --project novacast-26e4c --non-interactive --force
+
+      # Deployed separately: it needs the ANTHROPIC_API_KEY secret in Secret
+      # Manager, and a missing secret must not block nearbyWater. Until the
+      # secret exists this step fails (non-blocking) and the app's Voice Coach
+      # falls back to its built-in offline answers.
+      - name: Deploy Cloud Functions (AI coach — needs ANTHROPIC_API_KEY secret)
+        id: deploy_coach
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+        run: npx firebase-tools@latest deploy --only functions:coach --project novacast-26e4c --non-interactive --force
+
+      # When a functions deploy fails, the real Cloud Build error only lives in
+      # Google Cloud. Pull the most recent builds' logs into this job log so
+      # the failure can be diagnosed from GitHub. Uses the same CI service
+      # account; read-only. Never fails the job itself.
+      - name: Show Cloud Build logs for failed functions deploy
+        if: always() && (steps.deploy_nearby.outcome == 'failure' || steps.deploy_coach.outcome == 'failure')
+        continue-on-error: true
+        env:
+          CREDS: ${{ runner.temp }}/firebase-service-account.json
+        run: |
+          gcloud auth activate-service-account --key-file="$CREDS" --quiet || { echo "Could not authenticate gcloud"; exit 0; }
+          echo "=== Recent Cloud Build builds (us-central1) ==="
+          gcloud builds list --project=novacast-26e4c --region=us-central1 --limit=5 \
+            --format="table(id,status,createTime,substitutions._FUNCTION_NAME)" || true
+          for id in $(gcloud builds list --project=novacast-26e4c --region=us-central1 --limit=3 \
+                        --filter="status=FAILURE OR status=INTERNAL_ERROR OR status=TIMEOUT" --format="value(id)"); do
+            echo ""
+            echo "=== Cloud Build log: $id (last 150 lines) ==="
+            gcloud builds log "$id" --project=novacast-26e4c --region=us-central1 2>&1 | tail -n 150 || true
+          done
 
       - name: Clean up credentials file
         if: always()

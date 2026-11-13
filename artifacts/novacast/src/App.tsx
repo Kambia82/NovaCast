@@ -4,6 +4,14 @@ import NovaCastReference from './NovaCastReference';
 import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
+import NovaCastVoiceCoach from './NovaCastVoiceCoach';
+import type { CoachContext } from './NovaCastVoiceCoach';
+import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
+import type { CatchDefaults } from './NovaCastCatchLog';
+import { fetchWeatherAutoFill } from './lib/weather';
+import { loadList, saveList, GEAR_KEY, CATCHES_KEY } from './lib/localData';
+import type { GearItem, CatchEntry } from './lib/localData';
+import { TACTICAL_ADAPTATIONS } from './data/troubleshooting';
 
 import { fetchWaterBodies, fetchAdminLakes, fetchCustomLakes, deleteAdminLake as deleteAdminLakeRecord } from './services/database';
 import type { WaterBodyRecord, AdminLakeRecord, CustomLakeRecord } from './services/database';
@@ -22,13 +30,17 @@ import {
   DEFAULT_SPOTS,
   TOOLTIPS,
   KNOT_GUIDES,
+  getGamePlanABC,
+  getBeginnerGuidance,
+  getRetrieveSpeed,
+  matchOwnedGear,
 } from './data/recommendations';
 import { REGION_LABELS, TYPE_LABELS } from './data/waterBodies';
 import type { Spot, Lure, ColorRec, WalmartItem } from './data/recommendations';
 import {
   Navigation, Settings, Trash2, Droplets, Thermometer,
   Wind, Heart, MapPin, BookOpen, X, Info, Fish, ChevronLeft,
-  Clock, FileText, ShoppingCart,
+  Clock, FileText, ShoppingCart, ChevronDown, LifeBuoy,
 } from 'lucide-react';
 
 
@@ -80,6 +92,13 @@ export default function App() {
   const [tooltipOpen, setTooltipOpen] = useState<string | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherLoaded, setWeatherLoaded] = useState('');
+  // Only set when weather was actually fetched — used for catch-log pre-fill and the voice coach.
+  const [weatherSummary, setWeatherSummary] = useState('');
+  const [gear, setGear] = useState<GearItem[]>(() => loadList<GearItem>(GEAR_KEY));
+  const [catches, setCatches] = useState<CatchEntry[]>(() => loadList<CatchEntry>(CATCHES_KEY));
+  const [loggingCatch, setLoggingCatch] = useState(false);
+  const [catchSaved, setCatchSaved] = useState(false);
+  const [openAdapt, setOpenAdapt] = useState<string | null>(null);
 
   useEffect(() => {
     loadWaterBodies(); loadCustomLakes(); loadAdminLakes();
@@ -94,6 +113,13 @@ export default function App() {
   }, []);
 
   useEffect(() => { localStorage.setItem('novacast_tacklebox', JSON.stringify(tacklebox)); }, [tacklebox]);
+  useEffect(() => { saveList(GEAR_KEY, gear); }, [gear]);
+  useEffect(() => { saveList(CATCHES_KEY, catches); }, [catches]);
+
+  const saveGear = (item: GearItem) => setGear(prev => prev.some(g => g.id === item.id) ? prev.map(g => g.id === item.id ? item : g) : [...prev, item]);
+  const deleteGear = (id: string) => setGear(prev => prev.filter(g => g.id !== id));
+  const saveCatch = (entry: CatchEntry) => setCatches(prev => [...prev, entry]);
+  const deleteCatch = (id: string) => setCatches(prev => prev.filter(c => c.id !== id));
 
   const toggleTacklebox = (category: 'lures' | 'colors' | 'walmart', item: string) => {
     setTacklebox(prev => {
@@ -111,6 +137,8 @@ export default function App() {
     setView('discovery');
     setActiveTab('recommendations');
     setWeatherLoaded('');
+    setWeatherSummary('');
+    setLoggingCatch(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -123,25 +151,15 @@ export default function App() {
     setWeatherLoading(true); setWeatherLoaded('');
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
-        const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-        if (!apiKey) throw new Error('Weather API key not configured');
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&appid=${apiKey}&units=imperial`);
-        const data = await res.json();
-        if (data.cod !== 200) throw new Error(data.message);
-        const tempF = Math.round(data.main.temp), windMph = Math.round(data.wind.speed);
-        const cloudPct = data.clouds.all, wId = data.weather[0].id, pressureHpa = data.main.pressure;
-        let sky: string, temp: string, wind: string, pressure: string;
-        if (wId >= 200 && wId < 600) sky = 'rainy';
-        else if (cloudPct >= 80) sky = 'overcast';
-        else if (cloudPct >= 30) sky = 'partly';
-        else sky = 'sunny';
-        temp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
-        wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
-        pressure = pressureHpa < 1009 ? 'steady_low' : pressureHpa < 1013 ? 'falling' : 'steady_high';
-        setState(s => ({ ...s, sky, temp, wind, pressure }));
-        const skyL: Record<string,string> = { sunny: 'Sunny', partly: 'Partly Cloudy', overcast: 'Overcast', rainy: 'Rainy' };
-        const windL: Record<string,string> = { calm: 'Calm', light: 'Light Breeze', strong: 'Windy' };
-        setWeatherLoaded(`${data.name} — ${tempF}°F · ${skyL[sky]} · ${windL[wind]}`);
+        const wx = await fetchWeatherAutoFill(pos.coords.latitude, pos.coords.longitude);
+        // Pressure is only set when a real trend could be measured from the forecast.
+        // Keep the device position if we didn't already have one (used by the AI coach and catch log).
+        setState(s => ({
+          ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure,
+          locLat: s.locLat ?? pos.coords.latitude, locLon: s.locLon ?? pos.coords.longitude,
+        }));
+        setWeatherLoaded(wx.summary);
+        setWeatherSummary(wx.summary);
       } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
     }, () => { setWeatherLoaded('Location permission denied.'); setWeatherLoading(false); });
@@ -289,6 +307,51 @@ export default function App() {
     </div>
   );
 
+  // ── CATCH-LOG PRE-FILL (only values NovaCast actually has) ────────────
+  const currentLures = (): Lure[] => {
+    const { sky, water, temp, wind, pressure, fish, time } = state;
+    if (!sky && !water && !temp && !wind && !pressure) return getGeneralBestRecommendation(MONTH).lures;
+    return getLures(sky || 'partly', water || 'stained', temp || 'cool', fish || 'anything', time || 'morning', pressure || undefined);
+  };
+  const getCatchDefaults = (): CatchDefaults => {
+    const coords = getLocCoords();
+    return {
+      waterName: state.locName && state.locName !== 'Your Current Spot' ? state.locName : (state.loc || ''),
+      species: state.fish || '',
+      conditions: { time: state.time, sky: state.sky, water: state.water, temp: state.temp, wind: state.wind, pressure: state.pressure },
+      weatherSummary,
+      lat: coords.lat, lon: coords.lon,
+      suggestedLures: currentLures().map(l => l.name),
+    };
+  };
+  const openCatchLog = () => { setCatchSaved(false); setLoggingCatch(true); };
+
+  // ── AI COACH CONTEXT (only what NovaCast actually has) ────────────────
+  const buildCoachContext = (plan: { letter: string; lure: string; how: string }[]): CoachContext => {
+    const coords = getLocCoords();
+    const round = (n: number) => Math.round(n * 1000) / 1000; // ~100 m, enough for regional advice
+    const conditions: Record<string, string> = {};
+    (['time', 'sky', 'water', 'temp', 'wind', 'pressure', 'reel'] as const).forEach(k => {
+      const v = state[k];
+      if (v) conditions[k === 'temp' ? 'airTemp' : k === 'water' ? 'waterClarity' : k === 'pressure' ? 'pressureTrend' : k] = v;
+    });
+    const regs = getLocSpecialRegs();
+    return {
+      localTime: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
+      month: currentMonth,
+      locationName: state.locName && state.locName !== 'Your Current Spot' ? state.locName : undefined,
+      lat: coords.lat !== null ? round(coords.lat) : undefined,
+      lon: coords.lon !== null ? round(coords.lon) : undefined,
+      weather: weatherSummary || undefined,
+      targetSpecies: state.fish || undefined,
+      conditions,
+      lakeSpecies: getLocSpecies(),
+      lakeRegulations: regs || undefined,
+      ownedGear: gear.map(g => [g.name, g.category, g.size, g.color].filter(Boolean).join(', ')),
+      currentPlan: plan.map(p => `${p.letter}: ${p.lure} — ${p.how}`),
+    };
+  };
+
   // ── RECOMMENDATIONS TAB CONTENT ──────────────────────────────────────
   const renderRecommendations = () => {
     const { loc, locName, time, sky, water, temp, wind, pressure, fish, recentWeather } = state;
@@ -315,6 +378,13 @@ export default function App() {
       proTip = getProTip(s, w, tp, wind || 'light', f, t, loc || '', pressure || undefined);
     }
 
+    const ownedMatches = matchOwnedGear(gear, fish, water);
+    const plan = getGamePlanABC(f, lures, ownedMatches);
+    const beginner = getBeginnerGuidance(f, time, sky);
+    const retrieve = getRetrieveSpeed(temp, pressure, time);
+    const condText = describeConditions({ time, sky, water, temp, wind, pressure });
+    const voiceConditions = [condText, weatherSummary && `Weather: ${weatherSummary}`].filter(Boolean).join('. ');
+
     const rwImpacts = getRecentWeatherImpact(recentWeather);
     const spots = getSpots(getLocSpots(), time || 'morning', sky || 'partly');
     const regs = getLocSpecialRegs();
@@ -331,6 +401,21 @@ export default function App() {
           </button>
         )}
         {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
+
+        {/* Optional voice coach */}
+        <NovaCastVoiceCoach
+          locName={locName && locName !== 'Your Current Spot' ? locName : ''}
+          plan={plan}
+          beginner={beginner}
+          retrieve={retrieve}
+          conditionsSummary={voiceConditions}
+          ownedMatches={ownedMatches}
+          hasAnyGear={gear.length > 0}
+          adaptations={TACTICAL_ADAPTATIONS}
+          onLogCatch={openCatchLog}
+          aiContext={buildCoachContext(plan)}
+          onEnsureConditions={() => { if (!weatherSummary && !weatherLoading) loadWeather(); }}
+        />
 
         {/* Fish movement */}
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
@@ -376,6 +461,16 @@ export default function App() {
           ))}
         </div>
 
+        {/* Start simple — plain-language beginner guidance */}
+        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">New to This? Start Simple</div>
+          <div className="space-y-2 text-[13px] leading-relaxed text-[#A8C8D8]">
+            <div><span className="text-[#C8E4F0] font-semibold">Tie on:</span> {beginner.tieOn}</div>
+            <div><span className="text-[#C8E4F0] font-semibold">Cast to:</span> {beginner.castWhere}</div>
+            <div><span className="text-[#C8E4F0] font-semibold">Work it:</span> {beginner.howToWork}</div>
+          </div>
+        </div>
+
         {/* Lures — lure colors take spotlight on dark background */}
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
           <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Best Lures For These Conditions</div>
@@ -398,6 +493,65 @@ export default function App() {
               {l.technique && <div className="text-xs text-[#A8C8D8] leading-relaxed border-l-2 border-[rgba(168,200,216,0.15)] pl-2.5">How: {l.technique}</div>}
             </div>
           ))}
+        </div>
+
+        {/* Plan A → B → C */}
+        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1">Your Plan If It's Not Working</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed mb-3">There's no magic lure. Start with A, and switch when the "switch when" happens.</div>
+          {plan.map(p => (
+            <div key={p.letter} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-display text-base text-[#BAE8FF] w-5">{p.letter}</span>
+                <span className="text-[10px] uppercase tracking-[1.5px] text-[#4A6878] font-semibold">{p.title}</span>
+                {p.owned && <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.12)] text-[#E6B45A] font-semibold">IN YOUR BOX</span>}
+              </div>
+              <div className="font-semibold text-sm text-[#C8E4F0] mb-1">{p.lure}</div>
+              <div className="text-xs text-[#A8C8D8] leading-relaxed mb-1.5">{p.how}</div>
+              <div className="text-[11px] text-[#7CCBE8] leading-relaxed border-l-2 border-[#1A3346] pl-2.5">Switch when: {p.switchWhen}</div>
+            </div>
+          ))}
+          <div className="text-xs text-[#A8C8D8] leading-relaxed mt-3"><span className="text-[#C8E4F0] font-semibold">Retrieve speed:</span> {retrieve}</div>
+        </div>
+
+        {/* From the user's own saved gear (only if they've added any) */}
+        {gear.length > 0 && (
+          <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">From Your Tacklebox</div>
+            {ownedMatches.length === 0 ? (
+              <div className="text-xs text-[#4A6878] leading-relaxed">Nothing in My Gear is marked for {fish && fish !== 'anything' ? fish : 'this species'}{water ? ` in ${water} water` : ''}. Go with the plan above.</div>
+            ) : ownedMatches.slice(0, 4).map(g => (
+              <div key={g.id} className="bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2.5 mb-2 last:mb-0">
+                <div className="text-sm text-[#C8E4F0]">{g.name}</div>
+                <div className="text-[11px] text-[#4A6878]">{[g.category, g.size, g.color].filter(Boolean).join(' · ')}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Fish aren't biting? — in-session adjustments */}
+        <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3 flex items-center gap-1.5"><LifeBuoy className="w-3.5 h-3.5" /> Fish Aren't Biting? What Changed?</div>
+          {TACTICAL_ADAPTATIONS.map(a => {
+            const isOpen = openAdapt === a.id;
+            return (
+              <div key={a.id} className="bg-[#060b10] border border-[#1A3346] rounded-xl mb-2 last:mb-0 overflow-hidden">
+                <button onClick={() => setOpenAdapt(isOpen ? null : a.id)} className="w-full flex items-center justify-between px-3 py-2.5 text-left bg-transparent border-none cursor-pointer">
+                  <span className="text-sm text-[#C8E4F0]">{a.problem}</span>
+                  <ChevronDown className={`w-4 h-4 text-[#4A6878] shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-3 pb-3 space-y-1.5 text-xs leading-relaxed">
+                    <div className="text-[#4A6878]">{a.diagnosis}</div>
+                    <div className="text-[#A8C8D8]"><span className="text-[#7CCBE8] font-semibold">Do this:</span> {a.adjustment}</div>
+                    <div className="text-[#A8C8D8]"><span className="text-[#7CCBE8] font-semibold">Try:</span> {a.swap}</div>
+                    <div className="text-[#4A6878]">Why: {a.why}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="text-[11px] text-[#4A6878] mt-2">Snagged, backlashed, or tangled? See Learn → 🛠️ Fix It.</div>
         </div>
 
         {/* Colors — swatches pop against dark */}
@@ -440,6 +594,26 @@ export default function App() {
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl px-4 py-3.5 text-[13px] text-[#A8C8D8] leading-relaxed">
           <strong className="text-[#C8E4F0]">Pro Tip:</strong> {proTip}
         </div>
+
+        {/* Optional catch log — quiet, never pushed */}
+        <div className="text-center">
+          {catchSaved
+            ? <span className="text-xs text-[#7CCBE8]">Catch saved to your Tacklebox → Catches.</span>
+            : <button onClick={openCatchLog} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] bg-transparent border-none cursor-pointer underline underline-offset-2">Caught one? Log it (optional)</button>}
+        </div>
+
+        {loggingCatch && (
+          <div className="fixed inset-0 z-50 bg-[rgba(6,11,16,0.94)] overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
+            <div className="max-w-[480px] mx-auto pt-6 pb-20">
+              <CatchLogForm
+                defaults={getCatchDefaults()}
+                gear={gear}
+                onSave={c => { saveCatch(c); setLoggingCatch(false); setCatchSaved(true); }}
+                onCancel={() => setLoggingCatch(false)}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Redo */}
         <button onClick={resetAll} className="w-full py-3 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-2xl cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
@@ -528,7 +702,18 @@ export default function App() {
         )}
         {activeTab === 'tacklebox' && (
           <div className="-mx-4">
-            <NovaCastTacklebox onBack={() => setActiveTab('recommendations')} externalTacklebox={tacklebox} onToggleSaved={toggleTacklebox} />
+            <NovaCastTacklebox
+              onBack={() => setActiveTab('recommendations')}
+              externalTacklebox={tacklebox}
+              onToggleSaved={toggleTacklebox}
+              gear={gear}
+              onSaveGear={saveGear}
+              onDeleteGear={deleteGear}
+              catches={catches}
+              onSaveCatch={saveCatch}
+              onDeleteCatch={deleteCatch}
+              catchDefaults={getCatchDefaults()}
+            />
           </div>
         )}
       </div>
