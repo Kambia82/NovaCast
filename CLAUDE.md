@@ -12,6 +12,45 @@
 - Don't build a social/community feed. NovaCast answers "what should I do right now," not Fishbrain.
 - Don't pre-decide monetization. No feature gating without real user data (see blueprint §21-23).
 
+## Staying on focus (how to read the owner's messages)
+
+The owner thinks out loud, often by speech-to-text, and layers ideas. **Not every message is a directive.** Before acting on a message, decide what kind it is:
+
+| Kind | Typical signals | What to do |
+|---|---|---|
+| **Directive** | "do / build / fix / add / proceed / go ahead / yes / sure" in reply to an offer | Do it, within the current focus unless it explicitly names a new one. |
+| **Question** | "how does…", "what would it take…", "in theory…", "why…" | Answer it. Don't change code. Offer an action in one line if one fits. |
+| **Suggestion / idea** | "maybe…", "what if…", "it would be cool if…", "I want to eventually…" | Discuss briefly. If it isn't asked for now, add it to the Parking lot below. Don't start building it. |
+| **Clarification / correction** | "I meant…", "no, …", "also, …" about the current task | Apply it to the current task. Not a new priority. |
+| **Context** | background, how they use the app, experiences | Absorb it. Use it in the current work. No action on its own. |
+
+Rules:
+- **Don't switch priorities on your own.** Keep the Current focus below until the owner explicitly changes it. A new idea doesn't replace the current focus. Weave it in only when it's small and directly serves the current focus; otherwise park it.
+- **When unsure whether something is a directive, treat it as a question or suggestion:** answer, then offer the action in one line. Ask a short question only if guessing wrong would waste real work.
+- **Don't abandon work midway.** If the owner does redirect, finish the step in progress or state exactly where it stopped, and record it here.
+- **Blueprint priority order stands** unless the owner reorders it explicitly.
+- When work happens, end the reply by saying where the current focus stands.
+- Update "Current focus" and "Parking lot" in this file when they change.
+
+### Current focus (set 2026-11-13)
+
+**Get the server side live and field-tested** (Priorities 1, 5, 7):
+1. Merge `ccr-1ddcd890-mss2nb` into `main`.
+2. If the functions deploy fails, read the Cloud Build log that CI now prints and fix it (permission grants happen in Cloud Shell; Claude writes the commands).
+3. Owner adds the `ANTHROPIC_API_KEY` secret and grants Secret Accessor.
+4. Phone field test: Recon (the Priority 5 checklist) and the AI coach with headphones.
+
+### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
+
+- Lake data from state agencies (e.g. Missouri Dept. of Conservation stocking, surveys, size/creel limits) feeding Lake Snapshot and the coach. This is the biggest differentiator vs. general chatbots.
+- AI coach uses the angler's own catch history ("what worked for you here in similar conditions").
+- Anonymized aggregate "what's working at this water" (not a social feed; needs users and privacy rules first).
+- Consolidate Learn & Fun vs. Tacklebox Field Guide (knots/bait/reels duplicated).
+- Firebase App Check on the `coach` endpoint (stronger abuse protection than the in-memory rate limit).
+- Stream coach replies sentence by sentence to cut voice latency.
+- Catch Log photos (needs Firebase Storage + auth).
+- FishINtuition port step 7 items (Walmart Run screen, more species, saved game plans, real moon/sun times).
+
 ## Development workflow (blueprint §25)
 
 For any non-trivial change: **(1) inspect** what already exists (implemented/partial/broken/missing, existing components/services/data) → **(2) diagnose** in plain language before touching code (what's broken, what already solves part of it, smallest fix, files involved) → **(3) implement only the approved scope** → **(4) verify** with typecheck/build/tests, and say plainly when something (GPS, maps, live Firebase, weather/GIS APIs) can only be confirmed on a real device/deployment, not from a clean build.
