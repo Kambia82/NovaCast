@@ -65,6 +65,7 @@ Rules:
 - "Copy for Claude / Gemini" button: copies the current spot, weather, plan and gear so the owner can use the Claude or Gemini apps they already pay for.
 - Real moon phase / sunrise / sunset (computed, never hardcoded), saved game plans, more species.
 - **Known bug, fix waiting on the owner's "fix the moon":** the Game Plan wizard's moon phase is about two weeks off (its date math is missing the calendar correction; it showed "Full Moon" on 2026-11-13, a waxing crescent), and its "feeding windows" are fixed clock times, not calculated.
+- Project cleanup (no app changes): delete stale branches (12 on GitHub, incl. the superseded `claude/fishintuition-port-setup`), move old duplicate top-level docs (`CURRENT_ARCHITECTURE (copy)*.md`, `DATABASE_MAP (copy).md`, `REFACTOR_RECOMMENDATIONS.md`, `DESIGN_PROPOSAL.md`, `replit.md`, …) into `archive/`, and keep three living files: the blueprint, the port plan, and a short plain-English `STATUS.md`. Waiting on the owner's "clean it up".
 - Real water temperature from USGS stream/lake gauges (nationwide where gauges exist) to improve lure picks.
 - Game Plan step 6 "Find Water Near Me" still searches only the curated list; it now offers the Recon map when nothing is found. Could use Recon results directly.
 
