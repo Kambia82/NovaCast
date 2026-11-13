@@ -2,6 +2,8 @@
 
 **Read `NOVACAST_BLUEPRINT.md` first.** It is the product source of truth (direction, architecture guardrails, feature roadmap, priority order). This file is the condensed version plus a live status snapshot — update the status section as work lands, but resolve any conflict in favor of the blueprint, not this summary.
 
+**Then read `FISHINTUITION_PORT.md`.** The app is being renamed **FishINtuition**, shipped to iOS + Android via Capacitor, and is gaining features ported from the FishINtuition prototype (read-only copy in `reference/fishintuition/` — never build, run, or edit it). That file has the port map, the "never port" list, and the phase order.
+
 ## Non-negotiable guardrails
 
 - Firebase/Firestore is the backend. **Never** reintroduce Supabase — no `@supabase/supabase-js`, no `supabase.from(...)` calls, no Supabase env vars, no Supabase tables as a fallback. (`lib/supabase.ts` is unused dead code left in place; do not build on it.)
