@@ -66,6 +66,7 @@ Rules:
 - Real moon phase / sunrise / sunset (computed, never hardcoded), saved game plans, more species.
 - **Known bug, fix waiting on the owner's "fix the moon":** the Game Plan wizard's moon phase is about two weeks off (its date math is missing the calendar correction; it showed "Full Moon" on 2026-11-13, a waxing crescent), and its "feeding windows" are fixed clock times, not calculated.
 - Project cleanup (no app changes): delete stale branches (12 on GitHub, incl. the superseded `claude/fishintuition-port-setup`), move old duplicate top-level docs (`CURRENT_ARCHITECTURE (copy)*.md`, `DATABASE_MAP (copy).md`, `REFACTOR_RECOMMENDATIONS.md`, `DESIGN_PROPOSAL.md`, `replit.md`, …) into `archive/`, and keep three living files: the blueprint, the port plan, and a short plain-English `STATUS.md`. Waiting on the owner's "clean it up".
+- Free "public land" layer from PAD-US (USGS protected areas) to complement the OpenStreetMap park check; state agency data (Missouri first) for species, stocking and regulations in the Lake Snapshot.
 - Real water temperature from USGS stream/lake gauges (nationwide where gauges exist) to improve lure picks.
 - Game Plan step 6 "Find Water Near Me" still searches only the curated list; it now offers the Recon map when nothing is found. Could use Recon results directly.
 
@@ -99,6 +100,13 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - Nationwide: the wizard city search no longer appends "Missouri"; St. Louis favorites show only near St. Louis (or behind a toggle when location is unknown); the satellite fallback no longer opens St. Louis; generic copy no longer says "STL". Curated St. Louis lakes and their tips are unchanged.
   - Bugs fixed along the way: the wizard city box lost focus after every letter (only the first letter could be typed on a phone); `getCustomSpots` ignored the pond type whenever notes were empty.
   - Verified with mocked services in a headless browser (15 checks), plus the earlier regression and AI-coach suites. **Needs a phone re-test.**
+- **Recon step 2: real lakes first + "Can I fish here?" (2026-11-13, PR #6):**
+  - **First live test of the water search** (from a new `novacast` cloud environment that allows `3dhp.nationalmap.gov`, `nominatim.openstreetmap.org`, `overpass-api.de`). Near Murphy, MO there are 903 waters within 15 mi and only 48 have an official (GNIS) name. Popular lakes such as Preslar, Walker and Simpson have no USGS name; their names come from Google or OpenStreetMap. The nearest-25 list was all within 3.5 mi and mostly 0.1–1 acre ponds, so real fishing lakes a few miles out never showed.
+  - `discovery.ts` now also returns every named water and every water of about 5+ acres (`areasqkm >= 0.02`) in the full radius, plus the nearest 25 of any size, capped at 120. Live result: 120 waters in 2.8 s, ~120 KB, out to 14 mi.
+  - Recon list: unnamed ponds under 1 acre fold behind "Show N small ponds" (still drawn on the map).
+  - Tapped water → "Can I fish here?": one OpenStreetMap query checks whether the water is inside a named park, nature reserve, protected area or recreation ground (private/members flagged), and lists piers, boat ramps and marked fishing spots nearby. Labeled as community data; "posted signs always win".
+  - "See photos & reviews on Google Maps": a free link-out (name, or coordinates for unnamed water). No Google API, nothing copied.
+  - `overpass-api.de` can't be reached from the cloud sandbox even when allowed (the connection drops during setup), so the access check and OpenStreetMap names are verified with mocks only (22 Recon browser checks). **Phone test required.**
 - **Priority 8 (paywall feedback collection)** — Not started.
 
 ## Key architecture pointers

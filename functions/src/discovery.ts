@@ -135,6 +135,12 @@ function classifyType(raw: string | null | undefined): string {
   return 'Water';
 }
 
+/** How many of the closest waters (any size) to always include. */
+const NEAREST_COUNT = 25;
+/** ~5 acres. Waters at least this big are included anywhere in the radius. */
+const NOTABLE_MIN_SQKM = 0.02;
+const MAX_RESULTS = 120;
+
 export interface NearbyWaterFeature {
   name: string | null;
   isNamed: boolean;
@@ -152,14 +158,25 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   const typeField = pickField(layer.fields, [/^ftype$/i, /^f_?type$/i, /^featuretypelabel$/i, /typelabel/i, /featuretype/i, /^type$/i]);
 
   const idField = pickField(layer.fields, [/^objectid$/i, /^fid$/i, /^id3dhp$/i]);
+  const areaField = pickField(layer.fields, [/^areasqkm$/i, /area_?sq_?km/i]);
 
-  // Search outward in rings so the NEAREST water always comes back first.
-  // (One big 15-mile query returns an arbitrary 50 features in that circle,
-  // which can drop the closest ponds before we ever sort by distance.)
-  const ringsMeters = [3000, 8000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
   const seen = new Set<string>();
   const rawFeatures: any[] = [];
-  for (const ringMeters of ringsMeters) {
+  const keyOf = (f: any) => {
+    const props = f.properties ?? {};
+    return idField && props[idField] != null
+      ? String(props[idField])
+      : JSON.stringify(outerRing(f.geometry)?.[0] ?? f.id ?? Math.random());
+  };
+  const add = (batch: any[]) => {
+    for (const f of batch) {
+      const key = keyOf(f);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rawFeatures.push(f);
+    }
+  };
+  const query = async (ringMeters: number, where: string, limit: number) => {
     const qs = new URLSearchParams({
       f: 'geojson',
       geometry: `${lon},${lat}`,
@@ -169,23 +186,38 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
       spatialRel: 'esriSpatialRelIntersects',
       distance: String(ringMeters),
       units: 'esriSRUnit_Meter',
+      where,
       outFields: '*',
       returnGeometry: 'true',
       maxAllowableOffset: '0.00005', // ~5 m simplification keeps payloads small
-      resultRecordCount: '100',
+      resultRecordCount: String(limit),
     });
     const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
-    const batch: any[] = Array.isArray(geojson.features) ? geojson.features : [];
-    for (const f of batch) {
-      const props = f.properties ?? {};
-      const key = idField && props[idField] != null
-        ? String(props[idField])
-        : JSON.stringify(outerRing(f.geometry)?.[0] ?? f.id ?? Math.random());
-      if (seen.has(key)) continue;
-      seen.add(key);
-      rawFeatures.push(f);
+    return Array.isArray(geojson.features) ? geojson.features : [];
+  };
+
+  // 1) The closest water of any size, searching outward in rings so the nearest
+  //    always come back (one big query returns an arbitrary subset).
+  const ringsMeters = [3000, 8000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
+  for (const ringMeters of ringsMeters) {
+    add(await query(ringMeters, '1=1', 100));
+    if (rawFeatures.length >= NEAREST_COUNT) break;
+  }
+
+  // 2) Real fishing lakes farther out: every named water and every water of
+  //    about 5+ acres in the whole radius. Without this, dozens of tiny
+  //    unnamed ponds close by fill the list and the lakes people actually fish
+  //    a few miles away never appear. (Real test, Murphy MO: 903 waters within
+  //    15 mi, 48 named; the nearest 25 were all within 3.5 mi.)
+  const notable: string[] = [];
+  if (nameField) notable.push(`${nameField} IS NOT NULL`);
+  if (areaField) notable.push(`${areaField} >= ${NOTABLE_MIN_SQKM}`);
+  if (notable.length) {
+    try {
+      add(await query(radiusMeters, notable.join(' OR '), 200));
+    } catch {
+      // Notable lakes are an addition; the nearest results still stand.
     }
-    if (rawFeatures.length >= 25) break;
   }
 
   const features: NearbyWaterFeature[] = rawFeatures.map((f) => {
@@ -208,7 +240,7 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   })
     .filter((f) => f.geometry && f.lat !== null && f.lon !== null)
     .sort((a, b) => (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity))
-    .slice(0, 25);
+    .slice(0, MAX_RESULTS);
 
   return { features, layerId: layer.id };
 }

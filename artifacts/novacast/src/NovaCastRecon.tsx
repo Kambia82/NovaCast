@@ -81,6 +81,64 @@ function pointInGeometry(lat: number, lon: number, geom: any): boolean {
   return false;
 }
 
+/** Unnamed water under 1 acre: kept on the map, folded away in the list so real lakes aren't buried. */
+const isSmallPond = (w: { nameSource: string; areaAcres?: number | null }) =>
+  w.nameSource === 'none' && typeof w.areaAcres === 'number' && w.areaAcres < 1;
+
+/** Google's own page for the place (photos, reviews). Free link-out: no API, nothing copied into NovaCast. */
+function googlePlaceUrl(name: string | null, lat: number, lon: number): string {
+  const q = name ? name : `${lat},${lon}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
+export interface AccessInfo {
+  /** Public parks / conservation areas the water sits inside (from OpenStreetMap). */
+  areas: { name: string; kind: string; operator: string | null; isPrivate: boolean }[];
+  /** Fishing facilities close to the water. */
+  facilities: string[];
+}
+
+/**
+ * Is this water inside a mapped public park or conservation area, and are there
+ * fishing piers / boat ramps at it? One OpenStreetMap query, only when tapped.
+ * OpenStreetMap is community-mapped: helpful, not a guarantee.
+ */
+async function fetchAccessInfo(lat: number, lon: number, acres: number | null): Promise<AccessInfo | null> {
+  // Search radius for piers/ramps grows with the size of the water.
+  const r = Math.round(Math.min(2500, Math.max(250, Math.sqrt(Math.max(acres ?? 1, 1) * 4047))));
+  const near = `(around:${r},${lat},${lon})`;
+  const query = `[out:json][timeout:20];
+is_in(${lat},${lon})->.a;
+(area.a["leisure"~"^(park|nature_reserve)$"]["name"];area.a["boundary"="protected_area"]["name"];area.a["landuse"="recreation_ground"]["name"];)->.p;
+.p out tags;
+(nwr["leisure"="fishing"]${near};nwr["man_made"="pier"]${near};nwr["leisure"="slipway"]${near};)->.f;
+.f out tags;`;
+  try {
+    const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` }, 20000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const areas: AccessInfo['areas'] = [];
+    const facilitySet = new Set<string>();
+    for (const el of data.elements ?? []) {
+      const t = el.tags ?? {};
+      if (el.type === 'area') {
+        const kind = t.leisure === 'nature_reserve' ? 'Nature reserve'
+          : t.boundary === 'protected_area' ? 'Conservation / protected area'
+          : t.landuse === 'recreation_ground' ? 'Recreation area' : 'Park';
+        const isPrivate = /^(private|no|customers|members)$/.test(t.access || '');
+        if (!areas.some(a => a.name === t.name)) areas.push({ name: t.name, kind, operator: t.operator || null, isPrivate });
+      } else {
+        if (t.leisure === 'slipway') facilitySet.add('Boat ramp');
+        else if (t.man_made === 'pier') facilitySet.add(t.fishing === 'no' ? 'Pier (no fishing posted)' : 'Pier / dock');
+        else if (t.leisure === 'fishing') facilitySet.add(t.access === 'private' ? 'Fishing spot (private)' : 'Marked fishing spot');
+      }
+    }
+    return { areas, facilities: [...facilitySet] };
+  } catch {
+    return null;
+  }
+}
+
 /** Google Maps everywhere; Apple Maps on iPhone/iPad. Both open the native app when installed. */
 function directionsUrl(lat: number, lon: number, name: string): string {
   const isApple = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -257,6 +315,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const [manualLoading, setManualLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeLabel, setPlaceLabel] = useState<Record<string, string | null>>({});
+  const [showSmall, setShowSmall] = useState(false);
+  const [access, setAccess] = useState<Record<string, AccessInfo | null | 'loading'>>({});
   const selected = nearby.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
@@ -298,9 +358,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
 
   // Unnamed water: label it by the nearest road/place, working down the list
   // (closest first), one lookup per ~1.1 s to respect OpenStreetMap's limit.
-  const unnamedKey = nearby.filter(w => w.nameSource === 'none').slice(0, 15).map(w => w.id).join('|');
+  const labelQueue = nearby.filter(w => w.nameSource === 'none' && (showSmall || !isSmallPond(w))).slice(0, 15);
+  const unnamedKey = labelQueue.map(w => w.id).join('|');
   useEffect(() => {
-    const queue = nearby.filter(w => w.nameSource === 'none').slice(0, 15);
+    const queue = labelQueue;
     if (queue.length === 0) return;
     let cancelled = false;
     (async () => {
@@ -324,6 +385,15 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled) setPlaceLabel(prev => ({ ...prev, [selected.id]: l })); });
     return () => { cancelled = true; };
   }, [selected, placeLabel]);
+
+  // Public access for the tapped water (one lookup per water, cached).
+  useEffect(() => {
+    if (!selected || selected.id in access) return;
+    const id = selected.id;
+    setAccess(prev => ({ ...prev, [id]: 'loading' }));
+    fetchAccessInfo(selected.lat, selected.lon, typeof selected.areaAcres === 'number' ? selected.areaAcres : null)
+      .then(info => setAccess(prev => ({ ...prev, [id]: info })));
+  }, [selected, access]);
 
   const select = (w: OsmWaterBody) => {
     setSelectedId(w.id);
@@ -580,6 +650,38 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
               <span>Not in our verified database yet. Public map data only gives us the outline — not depth, species, or regulations. That data comes from anglers curating it directly.</span>
             </div>
           )}
+          {(() => {
+            const a = access[selected.id];
+            const publicArea = a && a !== 'loading' ? a.areas.find(x => !x.isPrivate) : undefined;
+            const privateArea = a && a !== 'loading' ? a.areas.find(x => x.isPrivate) : undefined;
+            return (
+              <div className="mt-3 bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2.5">
+                <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1">Can I fish here?</div>
+                {a === 'loading' && <div className="text-xs text-[#4A6878]">Checking public parks and conservation areas…</div>}
+                {a === undefined && <div className="text-xs text-[#4A6878]">…</div>}
+                {a === null && <div className="text-xs text-[#4A6878]">Couldn't check public access right now.</div>}
+                {a && a !== 'loading' && (
+                  <>
+                    {publicArea ? (
+                      <div className="text-xs text-[#4ADE80] leading-relaxed">
+                        Inside <span className="font-semibold">{publicArea.name}</span> ({publicArea.kind.toLowerCase()}{publicArea.operator ? `, ${publicArea.operator}` : ''}). Likely public. Check posted rules and hours.
+                      </div>
+                    ) : privateArea ? (
+                      <div className="text-xs text-[#FC8181] leading-relaxed">Inside <span className="font-semibold">{privateArea.name}</span>, which is mapped as private or members only.</div>
+                    ) : (
+                      <div className="text-xs text-[#E6B45A] leading-relaxed">Not inside any mapped public park or conservation area. Could be private. Check signs before fishing.</div>
+                    )}
+                    {a.facilities.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {a.facilities.map(f => <span key={f} className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8]">{f}</span>)}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-[#4A6878] mt-1.5">From OpenStreetMap (community-mapped). Posted signs always win.</div>
+                  </>
+                )}
+              </div>
+            );
+          })()}
           <div className="text-[11px] text-[#4A6878] leading-relaxed mt-2">{ACCESS_NOTE}</div>
 
           <div className="grid grid-cols-2 gap-2 mt-3">
@@ -606,28 +708,51 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
               <Fish className="w-4 h-4" /> Fish Here
             </button>
           </div>
+          <a
+            href={googlePlaceUrl(selected.nameSource === 'none' ? null : displayName(selected), selected.lat, selected.lon)}
+            target="_blank"
+            rel="noreferrer"
+            className="block text-center text-xs text-[#4A6878] hover:text-[#7CCBE8] mt-2.5 underline underline-offset-2"
+          >
+            See photos &amp; reviews on Google Maps
+          </a>
         </div>
       )}
 
-      <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{nearby.length} spots within ~15 miles · tap one for directions or to fish it</div>
-      {nearby.map((w) => {
-        const curated = curatedFor(w);
+      {(() => {
+        const main = nearby.filter(w => !isSmallPond(w));
+        const small = nearby.filter(w => isSmallPond(w));
+        const row = (w: OsmWaterBody) => {
+          const curated = curatedFor(w);
+          return (
+            <button key={w.id} onClick={() => select(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
+              <div>
+                <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
+                  {displayName(w)}
+                  {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
+                </div>
+                <div className="text-[11px] text-[#4A6878]">
+                  {w.kind} · {sourceBadge(w, !!curated)}
+                  {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
+                </div>
+              </div>
+              <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{w.distance.toFixed(1)} mi</div>
+            </button>
+          );
+        };
         return (
-          <button key={w.id} onClick={() => select(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
-            <div>
-              <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
-                {displayName(w)}
-                {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
-              </div>
-              <div className="text-[11px] text-[#4A6878]">
-                {w.kind} · {sourceBadge(w, !!curated)}
-                {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
-              </div>
-            </div>
-            <div className="text-xs text-[#7CCBE8]">{w.distance.toFixed(1)} mi</div>
-          </button>
+          <>
+            <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{main.length} lakes &amp; ponds within ~15 miles · tap one for directions or to fish it</div>
+            {main.map(row)}
+            {small.length > 0 && (
+              <button onClick={() => setShowSmall(v => !v)} className="w-full py-3 mb-2 rounded-xl border border-dashed border-[#1A3346] text-xs text-[#4A6878] hover:text-[#7CCBE8]">
+                {showSmall ? 'Hide' : 'Show'} {small.length} small ponds (under 1 acre)
+              </button>
+            )}
+            {showSmall && small.map(row)}
+          </>
         );
-      })}
+      })()}
     </div>
   );
 }
