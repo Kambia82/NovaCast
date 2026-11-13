@@ -1,5 +1,7 @@
 # NovaCast — Working Notes for Claude
 
+**Before porting anything from FishINtuition** (snapshot in `reference/fishintuition/`), read `FISHINTUITION_PORT.md`. It lists what to port, what must never be ported (fake GPS, invented waters, seeded fake data, fake feedback), a file-by-file map, and the order of work. Nothing has been ported yet.
+
 **Read `NOVACAST_BLUEPRINT.md` first.** It is the product source of truth (direction, architecture guardrails, feature roadmap, priority order). This file is the condensed version plus a live status snapshot — update the status section as work lands, but resolve any conflict in favor of the blueprint, not this summary.
 
 ## Non-negotiable guardrails
