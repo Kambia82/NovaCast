@@ -87,7 +87,7 @@ One phase per branch/PR. Follow the blueprint §25 workflow (inspect → diagnos
 
 | # | Phase | Status (2026-11-13) |
 |---|---|---|
-| 0 | **Finish what's in flight.** Confirm the `nearbyWater` Cloud Function deploys (see `CLAUDE.md` Priority 5), then field-test location and map on a real phone. | **In progress — current focus.** `nearbyWater` deployed in run #39 (2026-11-13). Remaining: phone field test of Recon; `coach` needs the API key secret. |
+| 0 | **Finish what's in flight.** Confirm the `nearbyWater` Cloud Function deploys (see `CLAUDE.md` Priority 5), then field-test location and map on a real phone. | **In progress — current focus.** `nearbyWater` deployed in run #39 (2026-11-13). Owner's first phone test found real water; follow-up Recon flow fixes (nearest-first, names, Directions/Fish Here, nationwide) on PR #4 await a phone re-test. `coach` needs the API key secret. |
 | 1 | **Rename user-visible branding** to FishINtuition: app title, page titles, home header, manifest/icons, copy. Leave internal `NovaCast*` component names for a later cleanup pass. | Not started. **Next after Phase 0.** |
 | 2 | **Engine + species port** (pure TS, unit-tested). | Partial: Plan A/B/C, beginner guidance, retrieve speed, owned-gear matching and tactical adaptations are in `data/recommendations.ts` / `data/troubleshooting.ts`. Not done: species catalog, `data/conditions.ts` types, unit tests (the web app has no test runner yet). |
 | 3 | **Quick wins:** Walmart Run tile, Game Plan A/B/C, manual tackle entry. | Partial: Game Plan A/B/C and manual tackle entry (My Gear) done. Walmart Run tile not done. |

@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import NovaCastWizard from './NovaCastWizard';
 import NovaCastReference from './NovaCastReference';
 import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon from './NovaCastRecon';
+import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
@@ -53,6 +54,10 @@ interface WizardState {
   time: string | null; sky: string | null; water: string | null; temp: string | null;
   wind: string | null; pressure: string | null; fish: string | null; reel: string | null;
   recentWeather: string[];
+  /** Set when the water came from Recon ("Fish Here"): Pond / Lake / Reservoir / River / Marsh. */
+  waterKind?: string | null;
+  waterAcres?: number | null;
+  waterSource?: string | null;
 }
 
 type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun';
@@ -133,7 +138,7 @@ export default function App() {
   const loadAdminLakes = async () => { const data = await fetchAdminLakes(); setAdminLakes(data); };
 
   const resetAll = () => {
-    setState({ loc: null, locName: null, locLat: null, locLon: null, time: null, sky: null, water: null, temp: null, wind: null, pressure: null, fish: null, reel: null, recentWeather: [] });
+    setState({ loc: null, locName: null, locLat: null, locLon: null, time: null, sky: null, water: null, temp: null, wind: null, pressure: null, fish: null, reel: null, recentWeather: [], waterKind: null, waterAcres: null, waterSource: null });
     setView('discovery');
     setActiveTab('recommendations');
     setWeatherLoaded('');
@@ -146,24 +151,52 @@ export default function App() {
     setState(prev => ({ ...prev, [key]: value } as WizardState));
   }, []);
 
-  const loadWeather = useCallback(() => {
-    if (!navigator.geolocation) { setWeatherLoaded('Location not available.'); return; }
-    setWeatherLoading(true); setWeatherLoaded('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+  // Weather is pulled for the selected water when we know where it is;
+  // otherwise for the device's current position.
+  const waterPosRef = useRef<{ lat: number; lon: number } | null>(null);
+  waterPosRef.current = state.locLat !== null && state.locLon !== null ? { lat: state.locLat, lon: state.locLon } : null;
+
+  const loadWeather = useCallback((at?: { lat: number; lon: number }) => {
+    const fetchFor = async (lat: number, lon: number, fromDevice: boolean) => {
       try {
-        const wx = await fetchWeatherAutoFill(pos.coords.latitude, pos.coords.longitude);
+        const wx = await fetchWeatherAutoFill(lat, lon);
         // Pressure is only set when a real trend could be measured from the forecast.
-        // Keep the device position if we didn't already have one (used by the AI coach and catch log).
         setState(s => ({
           ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure,
-          locLat: s.locLat ?? pos.coords.latitude, locLon: s.locLon ?? pos.coords.longitude,
+          // Keep the device position if we didn't already have one (used by the AI coach and catch log).
+          locLat: s.locLat ?? (fromDevice ? lat : s.locLat), locLon: s.locLon ?? (fromDevice ? lon : s.locLon),
         }));
         setWeatherLoaded(wx.summary);
         setWeatherSummary(wx.summary);
       } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
-    }, () => { setWeatherLoaded('Location permission denied.'); setWeatherLoading(false); });
+    };
+    setWeatherLoading(true); setWeatherLoaded('');
+    const target = at ?? waterPosRef.current;
+    if (target) { fetchFor(target.lat, target.lon, false); return; }
+    if (!navigator.geolocation) { setWeatherLoaded('Location not available.'); setWeatherLoading(false); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { fetchFor(pos.coords.latitude, pos.coords.longitude, true); },
+      () => { setWeatherLoaded('Location permission denied.'); setWeatherLoading(false); },
+    );
   }, []);
+
+  // Recon → "Fish Here": carry the chosen water into Game Plan / On the Bank.
+  const fishHere = useCallback((w: SelectedWater) => {
+    const hour = new Date().getHours();
+    const time = hour < 5 ? 'night' : hour < 7 ? 'dawn' : hour < 11 ? 'morning' : hour < 14 ? 'midday' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night';
+    setState(prev => ({
+      ...prev,
+      loc: w.curatedKey, locName: w.name, locLat: w.lat, locLon: w.lon,
+      time: prev.time ?? time,
+      waterKind: w.kind, waterAcres: w.areaAcres, waterSource: w.source,
+    }));
+    setWeatherSummary('');
+    setView('workspace');
+    setActiveTab('recommendations');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    loadWeather({ lat: w.lat, lon: w.lon });
+  }, [loadWeather]);
 
   // Zero-friction "On the Bank" mode: no manual conditions form.
   // Auto-detects time of day, snaps to nearest saved water body if within 5mi,
@@ -196,8 +229,9 @@ export default function App() {
         locLon: longitude,
         loc: nearest && nearest.dist < 5 ? nearest.w.key : null,
         locName: nearest && nearest.dist < 5 ? nearest.w.name : 'Your Current Spot',
+        waterKind: null, waterAcres: null, waterSource: null,
       }));
-      loadWeather();
+      loadWeather({ lat: latitude, lon: longitude });
     }, () => { loadWeather(); });
   }, [waterBodies, loadWeather]);
 
@@ -208,6 +242,11 @@ export default function App() {
     const dbBody = waterBodies.find(w => w.key === state.loc); if (dbBody?.spots && dbBody.spots.length > 0) return dbBody.spots;
     const adminBody = adminLakes.find(l => l.id === state.loc); if (adminBody?.spots && adminBody.spots.length > 0) return adminBody.spots;
     const custom = customLakes.find(l => l.id === state.loc); if (custom) return getCustomSpots(custom.type, custom.notes);
+    if (state.waterKind) {
+      // Water picked in Recon that isn't in our database: tips for that kind of water.
+      const k = state.waterKind.toLowerCase();
+      return getCustomSpots(k === 'river' ? 'river' : k === 'pond' ? 'pond' : 'lake', '');
+    }
     return DEFAULT_SPOTS;
   };
   const getLocSpecialRegs = (): string | null => {
@@ -339,7 +378,9 @@ export default function App() {
     return {
       localTime: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
       month: currentMonth,
-      locationName: state.locName && state.locName !== 'Your Current Spot' ? state.locName : undefined,
+      locationName: state.locName && state.locName !== 'Your Current Spot'
+        ? [state.locName, state.waterKind && `(${state.waterKind.toLowerCase()}${typeof state.waterAcres === 'number' && state.waterAcres > 0 ? `, about ${state.waterAcres < 10 ? state.waterAcres.toFixed(1) : Math.round(state.waterAcres)} acres` : ''})`].filter(Boolean).join(' ')
+        : undefined,
       lat: coords.lat !== null ? round(coords.lat) : undefined,
       lon: coords.lon !== null ? round(coords.lon) : undefined,
       weather: weatherSummary || undefined,
@@ -636,6 +677,14 @@ export default function App() {
             <ChevronLeft className="w-3.5 h-3.5" /> New Search
           </button>
           <div className="font-display text-[32px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow">{locName}</div>
+          {state.waterKind && (
+            <div className="text-[11px] text-[#4A6878] mt-2">
+              {state.waterKind}
+              {typeof state.waterAcres === 'number' && state.waterAcres > 0 && <> · approx. {state.waterAcres < 10 ? state.waterAcres.toFixed(1) : Math.round(state.waterAcres)} acres</>}
+              {state.waterSource && <> · Source: {state.waterSource}</>}
+              {' '}· Access unknown
+            </div>
+          )}
           {species.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
               {species.map((sp, i) => (
@@ -686,7 +735,7 @@ export default function App() {
               wind={state.wind}
               pressure={state.pressure}
               onChange={setCondition}
-              onAutoFillWeather={loadWeather}
+              onAutoFillWeather={() => loadWeather()}
               weatherLoading={weatherLoading}
               weatherLoaded={weatherLoaded}
             />
@@ -756,7 +805,7 @@ export default function App() {
       {view === 'discovery' && renderDiscovery()}
 
       {view === 'recon' && (
-        <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} />
+        <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} onFishHere={fishHere} />
       )}
 
       {view === 'walmartrun' && renderComingSoon(
@@ -772,6 +821,7 @@ export default function App() {
             setActiveTab('recommendations');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
+          onOpenRecon={(wizardState: WizardState) => { setState(wizardState); setView('recon'); }}
           waterBodies={waterBodies}
           customLakes={customLakes}
           adminLakes={adminLakes}

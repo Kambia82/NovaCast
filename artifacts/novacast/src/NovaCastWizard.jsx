@@ -11,7 +11,7 @@ import {
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
 const FISH_OPTIONS = [
-  { key: 'bass',       label: '🐟 Bass',           desc: 'Largemouth bass — most popular target in STL' },
+  { key: 'bass',       label: '🐟 Bass',           desc: 'Largemouth bass — the most popular fish in the U.S.' },
   { key: 'smallmouth', label: '🏔️ Smallmouth',     desc: 'Smallmouth bass — rivers and clear lakes' },
   { key: 'crappie',    label: '🐠 Crappie',         desc: 'Docks, brush piles, spawning shallows' },
   { key: 'catfish',    label: '🐱 Catfish',          desc: 'Channel or flathead — rivers and deep holes' },
@@ -119,7 +119,7 @@ const EMPTY = {
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function NovaCastWizard({ onComplete, waterBodies = [], customLakes = [], adminLakes = [] }) {
+export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = [], customLakes = [], adminLakes = [] }) {
   const [screen, setScreen] = useState(0);
   const [state, setState] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -134,6 +134,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
   const [cityLoading, setCityLoading] = useState(false);
   const [cityError, setCityError] = useState('');
   const [activeRegion, setActiveRegion] = useState(null);
+  const [showStlFavorites, setShowStlFavorites] = useState(false);
 
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherStatus, setWeatherStatus] = useState('');
@@ -197,7 +198,8 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const query = encodeURIComponent(cityInput.trim() + ' Missouri USA');
+      // Any U.S. city, town, or ZIP (countrycodes=us below) — not just Missouri.
+      const query = encodeURIComponent(cityInput.trim());
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1&countrycodes=us`, { headers: { Accept: 'application/json' }, signal: controller.signal });
       if (!res.ok) {
         throw new Error(res.status === 429
@@ -538,7 +540,13 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
     const currentRegion = activeRegion || regionKeys[0];
     const discoverUrl = userLat && userLon
       ? `https://www.google.com/maps/search/fishing+lake+pond/@${userLat},${userLon},12z/data=!3m1!1e3`
-      : `https://www.google.com/maps/search/fishing+lake+near+St+Louis+MO/@38.6270,-90.1994,10z/data=!3m1!1e3`;
+      : `https://www.google.com/maps/search/fishing+lake+near+me`;
+    // St. Louis favorites: shown open when the angler is near St. Louis, tucked behind a
+    // toggle when we don't know where they are, and hidden when they're clearly elsewhere.
+    const STL = { lat: 38.627, lon: -90.199 };
+    const knownLocation = userLat !== null && userLon !== null;
+    const nearStl = knownLocation && calcDistance(userLat, userLon, STL.lat, STL.lon) < 100;
+    const stlOpen = nearStl || showStlFavorites;
 
     return (
       <div>
@@ -564,7 +572,7 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
               value={cityInput}
               onChange={e => setCityInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && searchByCity()}
-              placeholder="Search by city or area (e.g. Fenton, Springfield)"
+              placeholder="Search any U.S. city, town, or ZIP"
               style={st.input}
             />
             <button onClick={searchByCity} disabled={cityLoading} style={{ padding: '10px 14px', background: '#152a4f', border: '1px solid #1e3a5f', borderRadius: '10px', color: '#00e5c7', cursor: 'pointer', flexShrink: 0 }}>
@@ -588,7 +596,12 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
 
           {gpsUsed && nearbyResults.length === 0 && (
             <div style={{ background: 'rgba(26,107,138,0.1)', border: '1px solid #1a6b8a', borderRadius: '10px', padding: '12px 14px', marginBottom: '12px' }}>
-              <div style={{ fontSize: '13px', color: '#5cc8e0', marginBottom: '6px' }}>No known spots in our database near that location — but there's definitely water out there.</div>
+              <div style={{ fontSize: '13px', color: '#5cc8e0', marginBottom: '8px' }}>No spots from our own list near there yet — but there's definitely water out there.</div>
+              {onOpenRecon && (
+                <button onClick={() => onOpenRecon(state)} style={{ width: '100%', padding: '11px', background: 'rgba(0,229,199,0.1)', border: '1.5px solid #00e5c7', borderRadius: '10px', color: '#00e5c7', fontSize: '13px', fontWeight: '600', cursor: 'pointer', marginBottom: '8px' }}>
+                  Open the Recon map — every lake, pond &amp; river near you
+                </button>
+              )}
               <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: '#00e5c7', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
                 <ExternalLink size={13} /> Find it on Google Maps satellite
               </a>
@@ -596,7 +609,12 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
           )}
 
           {/* STL favorites */}
-          {waterBodies.length > 0 && (
+          {waterBodies.length > 0 && !stlOpen && !(knownLocation && !nearStl) && (
+            <button onClick={() => setShowStlFavorites(true)} style={{ background: 'transparent', border: 'none', color: '#7a8ea6', fontSize: '12px', cursor: 'pointer', padding: '4px 0', textDecoration: 'underline' }}>
+              Fishing near St. Louis? Show our St. Louis area favorites
+            </button>
+          )}
+          {waterBodies.length > 0 && stlOpen && (
             <div>
               <div style={st.sectionLabel}>St. Louis Area Favorites</div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
@@ -641,12 +659,13 @@ export default function NovaCastWizard({ onComplete, waterBodies = [], customLak
         input:focus { border-color: #00e5c7 !important; }
       `}</style>
       <WizardNav />
-      {screen === 0 && <Screen0 />}
-      {screen === 1 && <Screen1 />}
-      {screen === 2 && <Screen2 />}
-      {screen === 3 && <Screen3 />}
-      {screen === 4 && <Screen4 />}
-      {screen === 5 && <Screen5 />}
+      {/* Screens are called as functions (not <ScreenN />) so the city input is not remounted on every keystroke. */}
+      {screen === 0 && Screen0()}
+      {screen === 1 && Screen1()}
+      {screen === 2 && Screen2()}
+      {screen === 3 && Screen3()}
+      {screen === 4 && Screen4()}
+      {screen === 5 && Screen5()}
     </div>
   );
 }
