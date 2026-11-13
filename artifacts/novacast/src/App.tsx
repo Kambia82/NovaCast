@@ -5,6 +5,7 @@ import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
+import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
 import { fetchWeatherAutoFill } from './lib/weather';
@@ -152,7 +153,11 @@ export default function App() {
       try {
         const wx = await fetchWeatherAutoFill(pos.coords.latitude, pos.coords.longitude);
         // Pressure is only set when a real trend could be measured from the forecast.
-        setState(s => ({ ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure }));
+        // Keep the device position if we didn't already have one (used by the AI coach and catch log).
+        setState(s => ({
+          ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure,
+          locLat: s.locLat ?? pos.coords.latitude, locLon: s.locLon ?? pos.coords.longitude,
+        }));
         setWeatherLoaded(wx.summary);
         setWeatherSummary(wx.summary);
       } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
@@ -321,6 +326,32 @@ export default function App() {
   };
   const openCatchLog = () => { setCatchSaved(false); setLoggingCatch(true); };
 
+  // ── AI COACH CONTEXT (only what NovaCast actually has) ────────────────
+  const buildCoachContext = (plan: { letter: string; lure: string; how: string }[]): CoachContext => {
+    const coords = getLocCoords();
+    const round = (n: number) => Math.round(n * 1000) / 1000; // ~100 m, enough for regional advice
+    const conditions: Record<string, string> = {};
+    (['time', 'sky', 'water', 'temp', 'wind', 'pressure', 'reel'] as const).forEach(k => {
+      const v = state[k];
+      if (v) conditions[k === 'temp' ? 'airTemp' : k === 'water' ? 'waterClarity' : k === 'pressure' ? 'pressureTrend' : k] = v;
+    });
+    const regs = getLocSpecialRegs();
+    return {
+      localTime: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
+      month: currentMonth,
+      locationName: state.locName && state.locName !== 'Your Current Spot' ? state.locName : undefined,
+      lat: coords.lat !== null ? round(coords.lat) : undefined,
+      lon: coords.lon !== null ? round(coords.lon) : undefined,
+      weather: weatherSummary || undefined,
+      targetSpecies: state.fish || undefined,
+      conditions,
+      lakeSpecies: getLocSpecies(),
+      lakeRegulations: regs || undefined,
+      ownedGear: gear.map(g => [g.name, g.category, g.size, g.color].filter(Boolean).join(', ')),
+      currentPlan: plan.map(p => `${p.letter}: ${p.lure} — ${p.how}`),
+    };
+  };
+
   // ── RECOMMENDATIONS TAB CONTENT ──────────────────────────────────────
   const renderRecommendations = () => {
     const { loc, locName, time, sky, water, temp, wind, pressure, fish, recentWeather } = state;
@@ -382,6 +413,8 @@ export default function App() {
           hasAnyGear={gear.length > 0}
           adaptations={TACTICAL_ADAPTATIONS}
           onLogCatch={openCatchLog}
+          aiContext={buildCoachContext(plan)}
+          onEnsureConditions={() => { if (!weatherSummary && !weatherLoading) loadWeather(); }}
         />
 
         {/* Fish movement */}

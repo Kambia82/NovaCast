@@ -66,10 +66,22 @@ jobs:
       - name: Write Firebase service account credentials
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "${{ runner.temp }}/firebase-service-account.json"
 
-      - name: Deploy Cloud Functions
+      # --force lets firebase-tools set up the Artifact Registry cleanup policy
+      # (run #38 failed with "could not set up cleanup policy" otherwise).
+      - name: Deploy Cloud Functions (nearbyWater)
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
-        run: npx firebase-tools@latest deploy --only functions --project novacast-26e4c --non-interactive
+        run: npx firebase-tools@latest deploy --only functions:nearbyWater --project novacast-26e4c --non-interactive --force
+
+      # Deployed separately: it needs the ANTHROPIC_API_KEY secret in Secret
+      # Manager, and a missing secret must not block nearbyWater. Until the
+      # secret exists this step fails (non-blocking) and the app's Voice Coach
+      # falls back to its built-in offline answers.
+      - name: Deploy Cloud Functions (AI coach — needs ANTHROPIC_API_KEY secret)
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+        run: npx firebase-tools@latest deploy --only functions:coach --project novacast-26e4c --non-interactive --force
 
       - name: Clean up credentials file
         if: always()

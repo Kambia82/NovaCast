@@ -20,6 +20,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // Only cache GETs. POSTs (e.g. the AI coach) go straight to the network —
+  // the Cache API can't store them and would throw.
+  if (event.request.method !== 'GET') return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
