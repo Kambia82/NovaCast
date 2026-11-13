@@ -1,6 +1,6 @@
 # NovaCast — Working Notes for Claude
 
-**Before porting anything from FishINtuition** (snapshot in `reference/fishintuition/`), read `FISHINTUITION_PORT.md`. It lists what to port, what must never be ported (fake GPS, invented waters, seeded fake data, fake feedback), a file-by-file map, and the order of work. Steps 1–6 of its order of work were ported 2026-11-13 (see status below); step 7 items are only done on request.
+**The app is being renamed to FishINtuition and shipped to the App Store and Google Play (Capacitor, one codebase).** The plan, decisions, never-port list, and the phase order with live status are in `FISHINTUITION_PORT.md`. Read it before any port or rename work. The prototype snapshot in `reference/fishintuition/` is read-only: never build, run, or edit it.
 
 **Read `NOVACAST_BLUEPRINT.md` first.** It is the product source of truth (direction, architecture guardrails, feature roadmap, priority order). This file is the condensed version plus a live status snapshot — update the status section as work lands, but resolve any conflict in favor of the blueprint, not this summary.
 
@@ -31,14 +31,24 @@ Rules:
 - **Blueprint priority order stands** unless the owner reorders it explicitly.
 - When work happens, end the reply by saying where the current focus stands.
 - Update "Current focus" and "Parking lot" in this file when they change.
+- **One phase per branch/PR** (phases in `FISHINTUITION_PORT.md`). Don't combine phases.
+- **Wait for the owner's go-ahead** after the inspect/diagnose step before implementing a phase.
+- **Never claim something works unless it was tested.** For anything a clean build can't prove (GPS, maps, voice, AI, native builds, live Firebase), tell the owner exactly what to check on their phone.
+- Update the status section of this file and the phase table in `FISHINTUITION_PORT.md` as work lands.
 
 ### Current focus (set 2026-11-13)
 
-**Get the server side live and field-tested** (Priorities 1, 5, 7):
-1. Merge `ccr-1ddcd890-mss2nb` into `main`.
+**Phase 0 — get the server side live and field-tested** (Priorities 1, 5, 7). Next after it: Phase 1, the FishINtuition rename.
+1. ✅ PR #3 merged to `main` (2026-11-13); deploy run #39 started.
 2. If the functions deploy fails, read the Cloud Build log that CI now prints and fix it (permission grants happen in Cloud Shell; Claude writes the commands).
-3. Owner adds the `ANTHROPIC_API_KEY` secret and grants Secret Accessor.
+3. Owner decides the AI provider; for the current Claude build, adds the `ANTHROPIC_API_KEY` secret and grants Secret Accessor.
 4. Phone field test: Recon (the Priority 5 checklist) and the AI coach with headphones.
+
+### Open decisions (owner)
+
+- **AI provider:** compare before choosing (Claude is what's built). See `FISHINTUITION_PORT.md` → Decisions.
+- **Paid AI coach:** override blueprint §21–23 and plan a paid coach, or the middle path (switchable, not gated yet, plus a daily limit for cost).
+- **Personal touches list** in `FISHINTUITION_PORT.md`: confirm or extend.
 
 ### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
 
@@ -49,7 +59,10 @@ Rules:
 - Firebase App Check on the `coach` endpoint (stronger abuse protection than the in-memory rate limit).
 - Stream coach replies sentence by sentence to cut voice latency.
 - Catch Log photos (needs Firebase Storage + auth).
-- FishINtuition port step 7 items (Walmart Run screen, more species, saved game plans, real moon/sun times).
+- Easy sharing with passersby: a short, memorable web address (e.g. a FishINtuition domain) and a QR code, usable before the store listings exist.
+- Side-by-side AI provider test: the same 10 real on-the-bank questions to Claude, Gemini, ChatGPT; compare quality, speed, cost, privacy terms.
+- "Copy for Claude / Gemini" button: copies the current spot, weather, plan and gear so the owner can use the Claude or Gemini apps they already pay for.
+- Real moon phase / sunrise / sunset (computed, never hardcoded), saved game plans, more species.
 
 ## Development workflow (blueprint §25)
 
