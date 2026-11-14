@@ -53,7 +53,7 @@ Rules:
 
 ### Owner-approved feature list (2026-11-14) — build one at a time, in this order, each with its own go-ahead and PR
 
-From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all nine. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
+From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all of them. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
 
 1. **Save a spot from Recon** to a private list (today a found pond can't be kept).
 2. **Color-coded access on the Recon map:** green = inside a mapped public park/conservation area, yellow = unknown, red only where mapped as private. Builds on the "Can I fish here?" check. Never claim exact property lines.
@@ -65,7 +65,9 @@ From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF 
 8. **Auto-refresh when the angler travels** 20+ miles.
 9. **"Rig It Right" mini-game** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
 
-Ideas from the same notes to treat with caution (only with real data, never guessed): a fishing-pressure/crowd heat map (no free data exists), exact property lines (paid, county by county), AI analysis of satellite images (cost, confidently wrong).
+10. **"Where to stand" (owner idea, 2026-11-14).** Two layers. (A) From data NovaCast already has: the lake outline + current wind + time of day → mark the windblown bank, points/coves, shaded bank, and mapped inlets/dam, each with a one-line reason. Free and deterministic; it can't see trees, docks or walkable bank, and must say so. (B) Optional "Ask the AI to look at this lake": send the satellite image to the vision model for docks, laydowns, open bank vs. brush, weed edges. Costs per use, imagery may be old; label it "from a satellite photo, check when you get there". Depends on #3 (satellite view) and the AI key. Build A before B.
+
+**Dropped by the owner (2026-11-14): the fishing-pressure/crowd heat map and exact property lines.** Don't build them.
 
 Once this list is in `main`, `attached_assets/` is no longer the only record of these ideas and can be archived in the cleanup.
 
