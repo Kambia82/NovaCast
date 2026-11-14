@@ -114,8 +114,7 @@ is_in(${lat},${lon})->.a;
 (nwr["leisure"="fishing"]${near};nwr["man_made"="pier"]${near};nwr["leisure"="slipway"]${near};)->.f;
 .f out tags;`;
   try {
-    const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` }, 20000);
-    if (!res.ok) return null;
+    const res = await overpass(query);
     const data = await res.json();
     const areas: AccessInfo['areas'] = [];
     const facilitySet = new Set<string>();
@@ -171,14 +170,43 @@ async function fetchWithTimeout(url: string, options: RequestInit, ms: number): 
   }
 }
 
+// OpenStreetMap's query servers are free and shared: each allows only a couple
+// of requests at a time per visitor and is sometimes busy. So: one request at
+// a time from this app, and fall through to a backup server when one fails.
+const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+let overpassQueue: Promise<unknown> = Promise.resolve();
+function overpass(query: string, perServerMs = 15000): Promise<Response> {
+  const run = async () => {
+    let lastErr: unknown = new Error('Map data service unavailable.');
+    for (const url of OVERPASS_SERVERS) {
+      try {
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `data=${encodeURIComponent(query)}`,
+        }, perServerMs);
+        if (res.ok) return res;
+        lastErr = new Error(res.status === 429
+          ? 'Map data service is busy right now. Try again in a moment.'
+          : `Map data service returned an error (${res.status}). Try again.`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  };
+  const result = overpassQueue.then(run, run);
+  overpassQueue = result.catch(() => undefined);
+  return result;
+}
+
 async function fetchNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[]> {
   const query = `[out:json][timeout:25];(way["natural"="water"](around:24000,${lat},${lon});way["waterway"="riverbank"](around:24000,${lat},${lon});way["water"~"lake|pond|reservoir"](around:24000,${lat},${lon});relation["natural"="water"](around:24000,${lat},${lon}););out body;>;out skel qt;`;
-  const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` }, 20000);
-  if (!res.ok) {
-    throw new Error(res.status === 429
-      ? 'Map data service is busy right now. Try again in a moment.'
-      : `Map data service returned an error (${res.status}). Try again.`);
-  }
+  const res = await overpass(query);
   const data = await res.json();
   const nodes: Record<number, { lat: number; lon: number }> = {};
   data.elements.forEach((el: any) => { if (el.type === 'node' && el.lat && el.lon) nodes[el.id] = { lat: el.lat, lon: el.lon }; });
@@ -233,8 +261,8 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
 async function fetchOsmNamedWater(lat: number, lon: number): Promise<{ name: string; lat: number; lon: number }[]> {
   const a = `(around:24000,${lat},${lon})`;
   const query = `[out:json][timeout:20];(way["natural"="water"]["name"]${a};relation["natural"="water"]["name"]${a};way["water"]["name"]${a};way["waterway"="riverbank"]["name"]${a};);out tags center;`;
-  const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(query)}` }, 20000);
-  if (!res.ok) return [];
+  let res: Response;
+  try { res = await overpass(query); } catch { return []; }
   const data = await res.json();
   return (data.elements ?? [])
     .filter((el: any) => el.center && el.tags && (el.tags.name || el.tags['name:en']))
@@ -322,6 +350,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const mapInstance = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const centeredOn = useRef<string>('');
+  const userMarker = useRef<any>(null);
+  const linkLine = useRef<any>(null);
+  const livePos = useRef<{ lat: number; lon: number } | null>(null);
+  const framedFor = useRef<string>('');
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   /** A curated NovaCast water is the same water when its point is inside the outline (or very close, for point-only results). */
@@ -405,6 +437,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     setReconState('locating'); setError('');
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      livePos.current = null;
+      setUsingDevice(true);
       setUserPos({ lat, lon });
       if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
         setError('Your device appears to be offline.');
@@ -449,6 +483,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       const geoData = await geoRes.json();
       if (!geoData.length) { setError("Couldn't find that place. Try a different search."); setManualLoading(false); return; }
       const lat = parseFloat(geoData[0].lat), lon = parseFloat(geoData[0].lon);
+      livePos.current = null;
+      setUsingDevice(false);
       setUserPos({ lat, lon });
       const results = await discoverNearbyWater(lat, lon);
       if (results.length === 0) {
@@ -475,32 +511,54 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       const L = (await import('leaflet')).default;
       if (cancelled || !mapRef.current) return;
 
+      const here = livePos.current ?? userPos;
       const posKey = `${userPos.lat},${userPos.lon}`;
       if (!mapInstance.current) {
-        centeredOn.current = posKey;
-        mapInstance.current = L.map(mapRef.current).setView([userPos.lat, userPos.lon], 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], 14);
+        L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 18,
+          maxZoom: 19,
+          className: 'recon-tiles',
         }).addTo(mapInstance.current);
-      } else if (centeredOn.current !== posKey) {
-        centeredOn.current = posKey;
-        mapInstance.current.setView([userPos.lat, userPos.lon], 12);
       }
+      const map = mapInstance.current;
 
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
 
+      // "You are here" — one marker, moved as the device moves.
       const userIcon = L.divIcon({
         className: '',
-        html: `<div style="width:14px;height:14px;border-radius:50%;background:#BAE8FF;border:2px solid #060b10;box-shadow:0 0 8px #BAE8FF;"></div>`,
-        iconSize: [14, 14],
+        html: `<div class="recon-me"><div class="recon-me-dot"></div></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
       });
-      L.marker([userPos.lat, userPos.lon], { icon: userIcon }).addTo(mapInstance.current);
+      if (userMarker.current) userMarker.current.setLatLng([here.lat, here.lon]);
+      else userMarker.current = L.marker([here.lat, here.lon], { icon: userIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+
+      // Framing: open close in on you and your nearest water; when a water is
+      // tapped, show you and that water together with a line between them.
+      if (linkLine.current) { linkLine.current.remove(); linkLine.current = null; }
+      const sel = nearby.find(w => w.id === selectedId);
+      const frameKey = `${posKey}|${selectedId ?? ''}|${nearby.length}`;
+      if (sel) {
+        linkLine.current = L.polyline([[here.lat, here.lon], [sel.lat, sel.lon]], { color: '#E6B45A', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(map);
+      }
+      if (framedFor.current !== frameKey) {
+        framedFor.current = frameKey;
+        const targets = sel ? [sel] : [...nearby].sort((a, b) => a.distance - b.distance).slice(0, 3);
+        if (targets.length) {
+          const b = L.latLngBounds([[here.lat, here.lon], ...targets.map(w => [w.lat, w.lon] as [number, number])]);
+          map.fitBounds(b, { padding: [36, 36], maxZoom: 16, animate: true });
+        } else {
+          map.setView([here.lat, here.lon], 14);
+        }
+      }
 
       nearby.forEach(w => {
-        const color = w.curatedKey ? '#7CCBE8' : '#4A6878';
         const isSelected = w.id === selectedId;
+        const color = isSelected ? '#E6B45A' : w.curatedKey ? '#BAE8FF' : '#38BDF8';
 
         // 3DHP results carry real polygon geometry — draw the actual waterbody
         // outline, not just a point. OSM fallback results stay point markers.
@@ -508,7 +566,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
           const layer = L.geoJSON(w.geometry, {
             style: {
               color, weight: isSelected ? 3 : 1.5,
-              fillColor: color, fillOpacity: isSelected ? 0.35 : 0.18,
+              fillColor: color, fillOpacity: isSelected ? 0.55 : 0.4,
             },
           }).addTo(mapInstance.current);
           layer.on('click', () => select(w));
@@ -518,7 +576,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
 
         const icon = L.divIcon({
           className: '',
-          html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #060b10;"></div>`,
+          html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #060b10;box-shadow:0 0 6px ${color};"></div>`,
           iconSize: [12, 12],
         });
         const marker = L.marker([w.lat, w.lon], { icon }).addTo(mapInstance.current);
@@ -531,8 +589,32 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   }, [reconState, userPos, nearby, selectedId]);
 
   useEffect(() => {
-    return () => { if (mapInstance.current) { mapInstance.current.remove(); mapInstance.current = null; } };
+    return () => {
+      if (mapInstance.current) { mapInstance.current.remove(); mapInstance.current = null; }
+      userMarker.current = null; linkLine.current = null;
+    };
   }, []);
+
+  // Follow the device while the map is open (e.g. driving): the "you" dot and
+  // the line to the selected water move with you. The search isn't re-run.
+  const [usingDevice, setUsingDevice] = useState(false);
+  useEffect(() => {
+    if (reconState !== 'map' || !usingDevice || !navigator.geolocation) return;
+    const id = navigator.geolocation.watchPosition((pos) => {
+      livePos.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      userMarker.current?.setLatLng([livePos.current.lat, livePos.current.lon]);
+      if (linkLine.current) {
+        const pts = linkLine.current.getLatLngs();
+        linkLine.current.setLatLngs([[livePos.current.lat, livePos.current.lon], pts[1]]);
+      }
+    }, () => { /* keep the last known position */ }, { enableHighAccuracy: true, maximumAge: 5000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [reconState, usingDevice]);
+
+  const recenter = () => {
+    const here = livePos.current ?? userPos;
+    if (here && mapInstance.current) mapInstance.current.setView([here.lat, here.lon], 15, { animate: true });
+  };
 
   const backButton = (
     <button onClick={onBack} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
@@ -607,11 +689,21 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         <button onClick={() => setReconState('gate')} className="text-xs text-[#4A6878] hover:text-[#7CCBE8]">Search elsewhere</button>
       </div>
 
-      <div ref={mapRef} className="w-full h-[320px] rounded-2xl border border-[#1A3346] overflow-hidden mb-3" />
+      <div className="relative mb-3">
+        <div ref={mapRef} className="recon-map w-full h-[400px] rounded-2xl border border-[#1A3346] overflow-hidden" />
+        <button
+          onClick={recenter}
+          aria-label="Center the map on me"
+          className="absolute left-3 bottom-3 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[rgba(6,11,16,0.85)] border border-[#1A3346] text-[#BAE8FF] text-xs font-semibold"
+        >
+          <Navigation className="w-3.5 h-3.5" /> {usingDevice ? 'Me' : 'Search point'}
+        </button>
+      </div>
 
       <div className="flex items-center gap-4 text-[10px] text-[#4A6878] mb-4 px-1">
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#7CCBE8]" /> In our database</div>
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#4A6878]" /> Map data only</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#BAE8FF]" /> You / in our database</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Water</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#E6B45A]" /> Selected</div>
       </div>
 
       {selected && (
@@ -659,7 +751,17 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
                 <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-1">Can I fish here?</div>
                 {a === 'loading' && <div className="text-xs text-[#4A6878]">Checking public parks and conservation areas…</div>}
                 {a === undefined && <div className="text-xs text-[#4A6878]">…</div>}
-                {a === null && <div className="text-xs text-[#4A6878]">Couldn't check public access right now.</div>}
+                {a === null && (
+                  <div className="text-xs text-[#4A6878]">
+                    Couldn't reach the public-land data right now.{' '}
+                    <button
+                      onClick={() => setAccess(prev => { const next = { ...prev }; delete next[selected.id]; return next; })}
+                      className="text-[#7CCBE8] underline underline-offset-2"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                )}
                 {a && a !== 'loading' && (
                   <>
                     {publicArea ? (

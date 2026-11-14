@@ -35,6 +35,7 @@ Rules:
 - **Wait for the owner's go-ahead** after the inspect/diagnose step before implementing a phase.
 - **Never claim something works unless it was tested.** For anything a clean build can't prove (GPS, maps, voice, AI, native builds, live Firebase), tell the owner exactly what to check on their phone.
 - Update the status section of this file and the phase table in `FISHINTUITION_PORT.md` as work lands.
+- **Standing merge permission (owner, 2026-11-14): "Merge your own work when it's tested, and tell me after."** For work the owner already asked for: build it, test it, open the PR, merge it yourself, confirm the deploy actually ran (trigger the workflow manually if GitHub doesn't start it), then tell the owner in plain words that it's live and exactly what to check on the phone. Don't ask the owner to "merge". **Still ask first** for anything that costs money, deletes files/branches/data, changes direction (rename, cleanup, new phase, a feature not yet given a go-ahead), or that couldn't be tested.
 
 ### Current focus (set 2026-11-13)
 
@@ -50,6 +51,26 @@ Rules:
 - **AI provider:** compare before choosing (Claude is what's built). See `FISHINTUITION_PORT.md` → Decisions.
 - **Paid AI coach:** override blueprint §21–23 and plan a paid coach, or the middle path (switchable, not gated yet, plus a daily limit for cost).
 - **Personal touches list** in `FISHINTUITION_PORT.md`: confirm or extend.
+
+### Owner-approved feature list (2026-11-14) — build one at a time, in this order, each with its own go-ahead and PR
+
+From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all of them. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
+
+1. **Save a spot from Recon** to a private list (today a found pond can't be kept).
+2. **Color-coded access on the Recon map:** green = inside a mapped public park/conservation area, yellow = unknown, red only where mapped as private. Builds on the "Can I fish here?" check. Never claim exact property lines.
+3. **Satellite view toggle** on the Recon map (free imagery), to see shoreline, trees and where to stand.
+4. **Seasonal home screen** ("It's December: bass are deep and slow, crappie are schooling").
+5. **"Ask" bar on the home screen**, and the AI coach **links to the app's own tutorials**. Needs the AI key.
+6. **Lure / live bait toggle** and "upgrade to artificial" tips.
+7. **Trip Planner for multiple anglers and multiple target fish** (e.g. one baitcaster + one spinning reel, bass and bluegill → one plan with a section per angler). Add to the wizard; don't replace it.
+8. **Auto-refresh when the angler travels** 20+ miles.
+9. **"Rig It Right" mini-game** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
+
+10. **"Where to stand" (owner idea, 2026-11-14).** Two layers. (A) From data NovaCast already has: the lake outline + current wind + time of day → mark the windblown bank, points/coves, shaded bank, and mapped inlets/dam, each with a one-line reason. Free and deterministic; it can't see trees, docks or walkable bank, and must say so. (B) Optional "Ask the AI to look at this lake": send the satellite image to the vision model for docks, laydowns, open bank vs. brush, weed edges. Costs per use, imagery may be old; label it "from a satellite photo, check when you get there". Depends on #3 (satellite view) and the AI key. Build A before B.
+
+**Dropped by the owner (2026-11-14): the fishing-pressure/crowd heat map and exact property lines.** Don't build them.
+
+Once this list is in `main`, `attached_assets/` is no longer the only record of these ideas and can be archived in the cleanup.
 
 ### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
 
@@ -107,6 +128,10 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - Tapped water → "Can I fish here?": one OpenStreetMap query checks whether the water is inside a named park, nature reserve, protected area or recreation ground (private/members flagged), and lists piers, boat ramps and marked fishing spots nearby. Labeled as community data; "posted signs always win".
   - "See photos & reviews on Google Maps": a free link-out (name, or coordinates for unnamed water). No Google API, nothing copied.
   - `overpass-api.de` can't be reached from the cloud sandbox even when allowed (the connection drops during setup), so the access check and OpenStreetMap names are verified with mocks only (22 Recon browser checks). **Phone test required.**
+- **Recon map fixes from the owner's 3rd phone test (2026-11-14, PR #7):** the phone test confirmed real lakes in the list and useful road labels ("Pond off Scheel Lane, San Luis Hills"). Three problems, fixed:
+  - Map too zoomed out → opens framed on the angler plus the 3 nearest waters; tapping a water frames angler + water with a dashed line; a "Me" button recenters; the "you" dot follows the device (`watchPosition`) while the map is open, without re-running the search.
+  - Bright paper map in a dark app → same OpenStreetMap tiles, darkened with a CSS filter (`.recon-tiles` in `index.css`), brighter water outlines, selected water in amber, taller map. Checked in a real screenshot with live tiles and live USGS data.
+  - "Couldn't check public access" → all OpenStreetMap (Overpass) calls now go through one helper: one request at a time (the names lookup and the access check were competing), with two backup servers (`overpass.kumi.systems`, `overpass.private.coffee`), plus a "Try again" link. **None of the three servers answers from the cloud sandbox, so this is still unverified live; if it keeps failing on the phone, the next step is a server-side public-land check (PAD-US) in the Cloud Function.**
 - **Priority 8 (paywall feedback collection)** — Not started.
 
 ## Key architecture pointers
