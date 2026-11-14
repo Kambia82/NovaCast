@@ -35,6 +35,7 @@ Rules:
 - **Wait for the owner's go-ahead** after the inspect/diagnose step before implementing a phase.
 - **Never claim something works unless it was tested.** For anything a clean build can't prove (GPS, maps, voice, AI, native builds, live Firebase), tell the owner exactly what to check on their phone.
 - Update the status section of this file and the phase table in `FISHINTUITION_PORT.md` as work lands.
+- **Standing merge permission (owner, 2026-11-14): "Merge your own work when it's tested, and tell me after."** For work the owner already asked for: build it, test it, open the PR, merge it yourself, confirm the deploy actually ran (trigger the workflow manually if GitHub doesn't start it), then tell the owner in plain words that it's live and exactly what to check on the phone. Don't ask the owner to "merge". **Still ask first** for anything that costs money, deletes files/branches/data, changes direction (rename, cleanup, new phase, a feature not yet given a go-ahead), or that couldn't be tested.
 
 ### Current focus (set 2026-11-13)
 
