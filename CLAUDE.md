@@ -127,6 +127,10 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - Tapped water → "Can I fish here?": one OpenStreetMap query checks whether the water is inside a named park, nature reserve, protected area or recreation ground (private/members flagged), and lists piers, boat ramps and marked fishing spots nearby. Labeled as community data; "posted signs always win".
   - "See photos & reviews on Google Maps": a free link-out (name, or coordinates for unnamed water). No Google API, nothing copied.
   - `overpass-api.de` can't be reached from the cloud sandbox even when allowed (the connection drops during setup), so the access check and OpenStreetMap names are verified with mocks only (22 Recon browser checks). **Phone test required.**
+- **Recon map fixes from the owner's 3rd phone test (2026-11-14, PR #7):** the phone test confirmed real lakes in the list and useful road labels ("Pond off Scheel Lane, San Luis Hills"). Three problems, fixed:
+  - Map too zoomed out → opens framed on the angler plus the 3 nearest waters; tapping a water frames angler + water with a dashed line; a "Me" button recenters; the "you" dot follows the device (`watchPosition`) while the map is open, without re-running the search.
+  - Bright paper map in a dark app → same OpenStreetMap tiles, darkened with a CSS filter (`.recon-tiles` in `index.css`), brighter water outlines, selected water in amber, taller map. Checked in a real screenshot with live tiles and live USGS data.
+  - "Couldn't check public access" → all OpenStreetMap (Overpass) calls now go through one helper: one request at a time (the names lookup and the access check were competing), with two backup servers (`overpass.kumi.systems`, `overpass.private.coffee`), plus a "Try again" link. **None of the three servers answers from the cloud sandbox, so this is still unverified live; if it keeps failing on the phone, the next step is a server-side public-land check (PAD-US) in the Cloud Function.**
 - **Priority 8 (paywall feedback collection)** — Not started.
 
 ## Key architecture pointers
