@@ -51,6 +51,24 @@ Rules:
 - **Paid AI coach:** override blueprint §21–23 and plan a paid coach, or the middle path (switchable, not gated yet, plus a daily limit for cost).
 - **Personal touches list** in `FISHINTUITION_PORT.md`: confirm or extend.
 
+### Owner-approved feature list (2026-11-14) — build one at a time, in this order, each with its own go-ahead and PR
+
+From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all nine. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
+
+1. **Save a spot from Recon** to a private list (today a found pond can't be kept).
+2. **Color-coded access on the Recon map:** green = inside a mapped public park/conservation area, yellow = unknown, red only where mapped as private. Builds on the "Can I fish here?" check. Never claim exact property lines.
+3. **Satellite view toggle** on the Recon map (free imagery), to see shoreline, trees and where to stand.
+4. **Seasonal home screen** ("It's December: bass are deep and slow, crappie are schooling").
+5. **"Ask" bar on the home screen**, and the AI coach **links to the app's own tutorials**. Needs the AI key.
+6. **Lure / live bait toggle** and "upgrade to artificial" tips.
+7. **Trip Planner for multiple anglers and multiple target fish** (e.g. one baitcaster + one spinning reel, bass and bluegill → one plan with a section per angler). Add to the wizard; don't replace it.
+8. **Auto-refresh when the angler travels** 20+ miles.
+9. **"Rig It Right" mini-game** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
+
+Ideas from the same notes to treat with caution (only with real data, never guessed): a fishing-pressure/crowd heat map (no free data exists), exact property lines (paid, county by county), AI analysis of satellite images (cost, confidently wrong).
+
+Once this list is in `main`, `attached_assets/` is no longer the only record of these ideas and can be archived in the cleanup.
+
 ### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
 
 - Lake data from state agencies (e.g. Missouri Dept. of Conservation stocking, surveys, size/creel limits) feeding Lake Snapshot and the coach. This is the biggest differentiator vs. general chatbots.
