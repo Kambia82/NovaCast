@@ -371,7 +371,7 @@ export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, 
       {thinking && <div className="text-[11px] text-[#7CCBE8]">Coach is thinking…</div>}
       {heard && !thinking && <div className="text-[11px] text-[#4A6878]">Heard: "{heard}"</div>}
       {aiDown && (
-        <div className="text-[11px] text-[#E6B45A] leading-relaxed">AI coach is unreachable right now — answering from NovaCast's built-in tips instead.</div>
+        <div className="text-[11px] text-[#E6B45A] leading-relaxed">AI coach is unreachable right now — answering from FishINtuition's built-in tips instead.</div>
       )}
 
       {sttSupported ? (
@@ -398,7 +398,7 @@ export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, 
         <button onClick={() => { if (typed.trim()) { ask(typed); setTyped(''); } }} disabled={!typed.trim() || thinking} aria-label="Send question" className="px-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] disabled:opacity-40"><Send className="w-4 h-4" /></button>
       </div>
       <div className="text-[10px] text-[#4A6878] leading-relaxed">
-        Your questions, approximate location, weather, and saved gear are sent to NovaCast's AI coach (powered by Claude) to answer. Quick buttons below work offline.
+        Your questions, approximate location, weather, and saved gear are sent to FishINtuition's AI coach (powered by Claude) to answer. Quick buttons below work offline.
       </div>
 
       <div className="flex flex-wrap gap-1.5">

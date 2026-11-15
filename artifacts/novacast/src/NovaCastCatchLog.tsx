@@ -181,7 +181,7 @@ export function CatchLogList({ catches, onDelete, onAdd }: { catches: CatchEntry
         <div className="text-center py-12 px-4">
           <Fish className="w-8 h-8 text-[#1A3346] mx-auto mb-3" />
           <div className="text-sm text-[#4A6878] leading-relaxed">
-            Nothing logged. That's fine — logging is optional. If you want a record, tap "Log a catch" and NovaCast fills in the conditions it already knows.
+            Nothing logged. That's fine — logging is optional. If you want a record, tap "Log a catch" and FishINtuition fills in the conditions it already knows.
           </div>
         </div>
       )}

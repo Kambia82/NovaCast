@@ -51,7 +51,7 @@ const SOURCE_LABEL: Record<'osm' | '3dhp', string> = {
 };
 const sourceBadge = (w: { source?: 'osm' | '3dhp' }, curated: boolean) => {
   const parts: string[] = [];
-  if (curated) parts.push('NovaCast database');
+  if (curated) parts.push('FishINtuition database');
   if (w.source) parts.push(SOURCE_LABEL[w.source]);
   return parts.join(' + ') || 'Map data';
 };

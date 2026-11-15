@@ -6,7 +6,7 @@
 
 ## Non-negotiable guardrails
 
-- Firebase/Firestore is the backend. **Never** reintroduce Supabase — no `@supabase/supabase-js`, no `supabase.from(...)` calls, no Supabase env vars, no Supabase tables as a fallback. (`lib/supabase.ts` is unused dead code left in place; do not build on it.)
+- Firebase/Firestore is the backend. **Never** reintroduce Supabase — no `@supabase/supabase-js`, no `supabase.from(...)` calls, no Supabase env vars, no Supabase tables as a fallback. (`lib/supabase.ts` and the Supabase package were removed in the 2026-11-15 cleanup.)
 - Don't redesign NovaCast into a new concept, collapse it back into a single-flow wizard, remove existing menus/flows, or migrate architecture — unless explicitly instructed.
 - Don't force accounts, catch logging, or history on users. Every advanced capability (login, voice coach, catch log, tackle analytics) must stay optional; the "open app → find water → fish → leave" path must keep working with zero setup.
 - Don't build a social/community feed. NovaCast answers "what should I do right now," not Fishbrain.
@@ -39,7 +39,7 @@ Rules:
 
 ### Current focus (set 2026-11-13)
 
-**Phase 0 — get the server side live and field-tested** (Priorities 1, 5, 7). Next after it: Phase 1, the FishINtuition rename.
+**Phase 0 — get the server side live and field-tested** (Priorities 1, 5, 7). **Phase 1, the FishINtuition rename of everything users see, is done (2026-11-15, owner said yes ahead of the phone tests).** Internal `NovaCast*` names stay for now.
 1. ✅ PR #3 merged to `main` (2026-11-13).
 2. ✅ **`nearbyWater` deployed** in run #39 (2026-11-13): "Successful update operation", live at `https://us-central1-novacast-26e4c.cloudfunctions.net/nearbyWater`; cleanup policy configured. `coach` failed only because the `ANTHROPIC_API_KEY` secret doesn't exist yet (expected, non-blocking). Not yet confirmed working from a phone. (The Cloud Build failures CI printed are old, Oct 21–22, for an unrelated `weather` function; the log step should be narrowed to the current run's builds.)
 3. ✅ Owner's first phone test (2026-11-13): Recon found 25 real waters at the real location with the new source/access labels. Owner feedback: too many "Unnamed", dead end after tapping a lake, too St. Louis-centric. **Fixed on PR #4 (Recon flow), awaiting phone re-test:** nearest-first search, better names, Directions + Fish Here, nationwide city search.
