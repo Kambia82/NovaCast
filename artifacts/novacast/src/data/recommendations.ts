@@ -215,7 +215,36 @@ export function getSpots(spots: Spot[], time: string, sky: string): Spot[] {
   });
 }
 
-export function getLures(sky: string, water: string, temp: string, fish: string, time: string, pressure?: string): Lure[] {
+/**
+ * Flies for a fly rod. Scored on the same conditions as lures. Catfish aren't
+ * a realistic fly target, so getLures falls back to bait for them.
+ */
+function getFlies(sky: string, water: string, temp: string, fish: string, time: string): Lure[] {
+  const isOvercast = sky === 'overcast' || sky === 'rainy';
+  const isMurky = water === 'murky' || water === 'stained';
+  const isClear = water === 'clear' || water === 'green';
+  const isCold = temp === 'cold';
+  const isWarm = temp === 'warm';
+  const isLowLight = time === 'dawn' || time === 'evening' || isOvercast;
+  const isMidday = time === 'midday' || time === 'afternoon';
+  const FLIES: Lure[] = [
+    { name: 'Woolly Bugger (Olive or Black, #8–10)', reason: isMurky ? 'Off-color water: a dark, wiggly streamer gives fish a silhouette to find.' : 'The most versatile fly there is. Looks like a leech, baitfish or crawfish.', score: (isMurky ? 3 : 0) + (isCold ? 1 : 0) + 2, for: ['trout', 'bass', 'smallmouth', 'crappie', 'anything'], talkingPoint: 'If you could only carry one fly, this would be it. It catches almost everything that swims.', technique: 'Cast across and slightly downstream (or along the bank in a pond). Let it sink a few seconds, then strip it back in short 6–12 inch pulls with pauses. Many hits come as it swings at the end of the drift.', isBold: false },
+    { name: 'Pheasant Tail Nymph under an Indicator (#14–18)', reason: isMidday || isCold ? 'Bright or cold conditions: most trout feed under the surface on nymphs.' : 'Nymphs are most of what trout eat, most of the day.', score: (isCold ? 3 : 0) + (isMidday ? 2 : 0) + (isClear ? 1 : 0) + 1, for: ['trout', 'bluegill'], talkingPoint: 'Trout eat far more insects under the water than on top. A nymph drifting naturally near the bottom is the most reliable way to catch them.', technique: 'Set the strike indicator (a small float) about 1.5 times the water depth above the fly. Cast upstream and let it drift at the speed of the current with no drag. When the indicator dips, pauses, or twitches, lift the rod.', isBold: false },
+    { name: 'Zebra Midge (Black, #18–20)', reason: isCold ? 'Cold water: tiny midges hatch all winter, and trout key on them.' : 'Small and subtle for picky trout in slow, clear water.', score: (isCold ? 4 : 0) + (isClear ? 1 : 0), for: ['trout'], talkingPoint: 'In winter, midges are often the only insect hatching. Tiny, but trout eat them all day.', technique: 'Fish it under an indicator 2–4 ft deep, or behind a bigger nymph as a dropper. Dead drift, and watch the indicator closely: the takes are soft.', isBold: false },
+    { name: 'Elk Hair Caddis or Parachute Adams (#14–16)', reason: isLowLight && !isCold ? 'Low light and mild water: watch for rises. That is dry-fly time.' : 'Dry fly for when you see trout rising to the surface.', score: (isLowLight ? 3 : 0) + (isWarm ? 1 : 0) + (isCold ? -2 : 0) + 1, for: ['trout'], talkingPoint: 'Watching a trout come up and eat your fly off the surface is the best part of fly fishing.', technique: 'Cast a few feet upstream of a rising fish or a seam. Let it float with the current, no drag. When a fish takes it, pause a split second, then lift.', isBold: false },
+    { name: 'Foam Popper / Bream Bug (#10)', reason: isWarm ? 'Warm water: bluegill and bass hit surface bugs hard.' : 'Surface bug for panfish and bass near cover.', score: (isWarm ? 4 : 0) + (isLowLight ? 1 : 0) + (isCold ? -3 : 0) + 1, for: ['bluegill', 'bass', 'anything'], talkingPoint: 'A popper on a light fly rod is the most fun you can have with a bluegill. Kids love it.', technique: 'Cast near weeds, docks, or overhanging branches. Let the rings fade, then give it a tiny pop. Wait. Most strikes come while it sits still.', isBold: false },
+    { name: 'Clouser Minnow (Chartreuse/White, #4–6)', reason: isClear ? 'Clear water: a baitfish fly that dives and darts looks real.' : 'Weighted baitfish fly for bass and smallmouth.', score: (isClear ? 2 : 0) + (!isCold ? 1 : 0) + 2, for: ['bass', 'smallmouth'], talkingPoint: 'The Clouser rides hook-up and jigs like a fleeing minnow. Bass and smallmouth crush it.', technique: 'Let it sink, then strip in quick 6-inch pulls with short pauses. Vary the speed until you get hit.', isBold: false },
+    { name: 'Crawfish Pattern (Brown/Orange, #6)', reason: 'Smallmouth eat crawfish more than anything. Crawl it on the bottom.', score: (isCold ? 2 : 0) + 3, for: ['smallmouth', 'bass'], talkingPoint: 'Smallmouth root around rocks for crawfish. A crawfish fly hopped along the bottom is hard for them to pass up.', technique: 'Cast upstream, let it sink to the bottom, and strip it back in short hops, like a crawfish darting backward.', isBold: false },
+    { name: 'Small Wet Fly or Bead-head Nymph (#12–14)', reason: 'Crappie and bluegill eat small insects and minnows near cover.', score: 2, for: ['crappie', 'bluegill', 'anything'], talkingPoint: 'Panfish on a fly rod are easy and fun. Keep it small.', technique: 'Fish it slowly near brush or docks, under a small indicator if they are deeper than 3 ft.', isBold: false },
+  ];
+  return FLIES.filter(f => f.for.includes(fish)).sort((a, b) => b.score - a.score).slice(0, 3);
+}
+
+export function getLures(sky: string, water: string, temp: string, fish: string, time: string, pressure?: string, reel?: string | null): Lure[] {
+  if (reel === 'fly' && fish !== 'catfish') {
+    const flies = getFlies(sky, water, temp, fish, time);
+    if (flies.length > 0) return flies;
+  }
   const isNight = time === 'night';
   const isDawn = time === 'dawn' || time === 'evening';
   const isMidSun = time === 'midday' && (sky === 'sunny' || sky === 'partly');
@@ -228,6 +257,7 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
   const isFalling = pressure === 'falling';
   const isRising = pressure === 'rising';
   const isHighSteady = pressure === 'steady_high';
+  const isMidday = time === 'midday' || time === 'afternoon';
 
   const ALL_LURES: Lure[] = [
     // ── BASS / ANYTHING ──────────────────────────────────────────────────
@@ -249,6 +279,11 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
     { name: 'Tube Bait (Smoke/Green, 3")', reason: isClear ? 'Clear river water + tube = perfect match. Cast upstream, let it drift naturally.' : 'Tube on the bottom = crawfish. #1 smallmouth producer.', score: (isClear ? 3 : 0) + 3, for: ['smallmouth'], talkingPoint: 'Smallmouth eat crawfish like candy. A tube bait dragged along the bottom looks exactly like a crawfish in defense posture — they smash it.', technique: 'Cast upstream at a 45-degree angle. Let it bounce along the bottom with the current. Don\'t reel — just keep the line tight enough to feel the bottom. Set the hook on any different feeling.', isBold: false },
     { name: 'Small Jig (1/8 oz, Brown/Orange)', reason: isCold || isCool ? 'Cold + rocky bottom + brown jig = irresistible to smallmouth.' : 'Drag slowly along rocky bottom. Brown/orange = crawfish.', score: (isCold || isCool ? 3 : 0) + 2, for: ['smallmouth'], talkingPoint: 'Brown and orange are crawfish colors. Smallmouth root around rocks looking for crawfish — a brown jig looks like the real thing.', technique: 'Cast to rocky areas and drag it slowly along the bottom. Small hops. If you feel it get heavy or mushy, set the hook — smallmouth often just suck it in.', isBold: false },
     { name: 'Inline Spinner (Mepps #2, Silver)', reason: isOvercast ? 'Overcast + inline spinner = active smallmouth will chase it.' : 'Cast across current, let it swing. Smallmouth attack the flash.', score: (isOvercast ? 2 : 0) + (isWarm ? 1 : 0) + 1, for: ['smallmouth'], talkingPoint: 'Inline spinners have been catching smallmouth for 80 years. The spinning blade flashes like a fleeing baitfish — smallmouth can\'t resist chasing it.', technique: 'Cast across current at a 45-degree angle. Let the current swing the spinner downstream. Reel just fast enough to keep the blade spinning. Strikes often come at the end of the swing.', isBold: true },
+    // ── TROUT ──────────────────────────────────────────────────────────
+    { name: 'Inline Spinner (Rooster Tail 1/16 oz)', reason: isClear ? 'Clear, cold-water trout chase a small flashing spinner.' : 'The classic trout lure. Flash and vibration in moving water.', score: (isClear ? 2 : 0) + (isOvercast ? 1 : 0) + 3, for: ['trout'], talkingPoint: 'More trout have been caught on small inline spinners than on almost any other lure. Simple and deadly.', technique: 'Cast across or slightly upstream. Reel just fast enough to keep the blade spinning as the current swings it. Strikes often come right as it swings below you.', isBold: true },
+    { name: 'PowerBait or Dough Bait on the Bottom', reason: 'Stocked trout grew up eating pellets. Floating dough bait off the bottom is the top stocked-trout bait.', score: (isMurky ? 1 : 0) + (isCold ? 1 : 0) + 3, for: ['trout'], talkingPoint: 'Freshly stocked trout don\'t know what natural food looks like yet. Bright, scented dough bait floating just off the bottom catches them fast.', technique: 'Slide a small egg sinker on your line, tie on a swivel, then 18 inches of light line and a small #8–12 hook. Mold a pea-size ball of PowerBait over the hook so it floats. Cast out, reel up slack, and wait for the rod tip to twitch.', isBold: false },
+    { name: 'Small Spoon (Kastmaster / Little Cleo, 1/8 oz)', reason: isMidday && isClear ? 'Bright and clear: trout hold deeper. A spoon gets down and flashes.' : 'Casts far and flutters like a wounded minnow.', score: (isMidday ? 2 : 0) + (isClear ? 1 : 0) + (isCold ? 1 : 0) + 1, for: ['trout'], talkingPoint: 'A spoon wobbles and flashes like a dying baitfish. Trout in lakes and big rivers hit it hard.', technique: 'Cast far, count it down a few seconds to get depth, then reel slowly with an occasional twitch. Try a deeper count each cast until you find them.', isBold: false },
+    { name: 'Nightcrawler, Drifted Naturally', reason: isMurky ? 'Off-color water after rain: worms wash in, and trout look for them.' : 'Natural bait that wild and stocked trout both eat.', score: (isMurky ? 3 : 0) + 2, for: ['trout'], talkingPoint: 'After a rain, worms wash into the creek. Trout know it.', technique: 'Hook half a nightcrawler once through the middle on a #8 hook with one small split shot 12 inches up. Cast upstream and let it tumble along the bottom with the current. Keep the line just tight enough to feel the tap.', isBold: false },
     // ── CRAPPIE ────────────────────────────────────────────────────────
     { name: 'Curly-tail Grub on 1/16 oz Jig', reason: 'The ultimate crappie lure. Jig vertically next to structure at 3–5 ft.', score: 4, for: ['crappie', 'anything'], talkingPoint: 'Crappie stack around brush and docks. A small jig dropped right in front of them is almost guaranteed. They can\'t resist the curly tail action.', technique: 'Drop it straight down next to a dock piling or brush. Lift it up 6 inches, let it fall. Repeat. Most hits come on the fall — when your line twitches, set the hook gently.', isBold: false },
     { name: 'Live Minnow on Bobber', reason: isCold ? 'Cold water = live minnow wins. Set bobber at 4–5 ft near structure.' : 'Set bobber at 3–5 ft near structure. Can\'t beat live bait during spawn.', score: (isCold ? 2 : 0) + 3, for: ['crappie', 'anything'], talkingPoint: 'When crappie won\'t hit anything artificial, a live minnow still works. It\'s not cheating — it\'s the smartest thing you can do as a beginner.', technique: 'Hook the minnow through the lips or behind the dorsal fin. Set your bobber at 3–5 ft. Cast near brush or docks and wait. When the bobber goes under, reel fast and lift.', isBold: false },
@@ -286,14 +321,22 @@ export function getColors(_sky: string, water: string, time: string): ColorResul
   return { colors: [{ name: 'Chartreuse', hex: '#d4f542', tooltip: 'A bright yellow-green color. Stands out in murky water like a highlighter.' }, { name: 'Green Pumpkin', hex: '#5a7a2a', tooltip: 'A natural olive-green. The most versatile soft plastic color ever made.' }], reason: 'All-purpose colors for variable conditions.' };
 }
 
-export function getWalmart(fish: string, water: string, time: string): WalmartItem[] {
+export function getWalmart(fish: string, water: string, time: string, reel?: string | null): WalmartItem[] {
   const items: WalmartItem[] = [];
+  if (reel === 'fly' && fish !== 'catfish') {
+    items.push({ name: fish === 'trout' ? 'Trout fly assortment (dries, nymphs, Woolly Buggers)' : 'Panfish/bass fly assortment (poppers, Woolly Buggers)', detail: 'Walmart\'s fly section is small; a fly shop or Bass Pro has more. Check the box for the patterns in your plan.', price: '~$10–20' });
+    items.push({ name: '5X tippet spool + 9 ft tapered leaders', detail: '5X for most trout flies; 3X–4X for poppers and streamers.', price: '~$5–8 each' });
+    items.push({ name: 'Strike indicators and small split shot', detail: 'For fishing nymphs: the indicator floats, the split shot gets the fly down.', price: '~$4–6' });
+    if (fish === 'trout') items.push({ name: 'Trout permit or stamp, if your state requires one', detail: 'Many states require it on top of a fishing license, and some trout parks sell a daily tag. Check before you go.', price: 'varies' });
+    return items;
+  }
   const isNight = time === 'night';
-  if (water === 'murky' || water === 'stained') {
+  const bassStyle = fish !== 'trout';
+  if (bassStyle && (water === 'murky' || water === 'stained')) {
     items.push({ name: 'Johnson Beetle Spin — Chartreuse', detail: 'One of the best murky-water lures ever. Works for bass, crappie, and bluegill. Spinner section.', price: '~$4–6' });
     items.push({ name: 'Strike King Spinnerbait (3/8 oz, Chart/White)', detail: 'Reliable brand stocked at most Walmarts. Get 3/8 oz size for spring bass.', price: '~$5–7' });
   }
-  if (water === 'clear') {
+  if (bassStyle && water === 'clear') {
     items.push({ name: 'Zoom Trick Worm — Green Pumpkin', detail: 'Classic soft plastic for clear water. Texas rig or shaky head. Pack of 20.', price: '~$4–5' });
   }
   if (fish === 'crappie' || fish === 'anything') {
@@ -305,6 +348,11 @@ export function getWalmart(fish: string, water: string, time: string): WalmartIt
   }
   if (fish === 'bluegill' || fish === 'anything') {
     items.push({ name: 'Live Crickets (Sporting Goods counter)', detail: 'Many Walmarts carry live crickets at the sporting goods counter — call ahead. Best bluegill bait.', price: '~$3' });
+  }
+  if (fish === 'trout') {
+    items.push({ name: 'Berkley PowerBait Trout Dough', detail: 'The top stocked-trout bait. Rainbow or chartreuse. Use small #8–12 hooks.', price: '~$5–6' });
+    items.push({ name: 'Worden\'s Rooster Tail (1/16 oz, assorted)', detail: 'Classic inline spinner for trout. Light line, 4–6 lb.', price: '~$4–5' });
+    items.push({ name: 'Trout permit or stamp, if your state requires one', detail: 'Many states require it on top of a fishing license, and some trout parks sell a daily tag. Check before you go.', price: 'varies' });
   }
   if (fish === 'smallmouth') {
     items.push({ name: 'Z-Man TRD (Ned Rig kit)', detail: 'The best finesse kit for smallmouth. Green pumpkin or natural color.', price: '~$7–10' });
@@ -381,11 +429,13 @@ const FALLBACK_BY_SPECIES: Record<string, { lure: string; how: string }> = {
   smallmouth: { lure: 'Ned Rig or 3" Tube', how: 'Drag it slowly over rock and gravel. Pause often — most bites come while it sits still.' },
   crappie: { lure: 'Live Minnow under a Slip Bobber', how: 'Set the bobber so the minnow hangs just above brush or beside a dock piling. Try a foot deeper every 10 minutes until you find them.' },
   catfish: { lure: 'Fresh cut bait or chicken liver, new spot', how: 'Re-bait with fresh bait and move to the deepest hole, creek mouth, or current break you can reach. Catfish follow scent — give it 20–30 minutes per spot.' },
+  trout: { lure: 'Single salmon egg, wax worm, or a smaller spinner', how: 'Go lighter: 4 lb line or lighter and a smaller hook. Drift it slower and deeper along the bottom of runs and pools, or try the shady side of the water.' },
   bluegill: { lure: 'Wax Worm or Red Worm on a tiny jig', how: 'Drop it right next to cover and barely move it. Go smaller on the hook if you\'re getting pecks but no hookups.' },
   anything: { lure: 'Live worm under a bobber', how: 'Set the bobber 2–4 ft deep near any visible cover. Almost everything in the water eats a worm.' },
 };
 
 const LURE_KINDS = [
+  'rooster tail', 'powerbait', 'spoon', 'woolly bugger', 'nymph', 'midge', 'caddis', 'adams', 'clouser', 'bream bug',
   'senko', 'stick worm', 'ned', 'chatterbait', 'bladed jig', 'spinnerbait', 'buzzbait', 'crankbait', 'lipless',
   'football jig', 'drop shot', 'shaky head', 'carolina', 'wacky', 'tube', 'frog', 'popper', 'grub', 'beetle spin',
   'inline spinner', 'minnow', 'liver', 'cut shad', 'cut bait', 'stink bait', 'cricket', 'wax worm', 'red worm', 'nightcrawler',
@@ -397,11 +447,23 @@ const TIME_TO_GIVE: Record<string, string> = {
   crappie: '10–15 minutes per depth',
   catfish: '20–30 minutes',
   bluegill: '10 minutes',
+  trout: '15 minutes per run or pool',
   anything: '15–20 minutes',
 };
 
 /** Retrieve-speed guidance from temperature, pressure trend, and time of day. */
-export function getRetrieveSpeed(temp: string | null, pressure: string | null, time: string | null): string {
+/** Seasonal note for trout / fly fishing when the angler skipped conditions. */
+export function getTroutSeasonTip(month: number, reel?: string | null): string {
+  const m = month; // 0 = January
+  const fly = reel === 'fly';
+  if (m <= 1 || m === 11) return fly ? 'Winter: trout feed in the warmest part of the day. Small nymphs and midges, fished slow and deep.' : 'Winter: trout are slow. Fish midday, go small, and work slow and deep.';
+  if (m <= 4) return fly ? 'Spring: insect hatches start. Watch for rising fish and carry dries plus nymphs.' : 'Spring: trout are active and many waters are freshly stocked. Spinners and PowerBait both work.';
+  if (m <= 8) return fly ? 'Summer: fish early and late while the water is cool. Terrestrials and caddis at dusk. Give trout a break when the water gets warm.' : 'Summer: fish early morning and evening, in the coldest, deepest, or fastest water you can find.';
+  return fly ? 'Fall: trout feed heavily before winter. Streamers like the Woolly Bugger shine.' : 'Fall: trout feed heavily before winter. Spinners and spoons cover water well.';
+}
+
+export function getRetrieveSpeed(temp: string | null, pressure: string | null, time: string | null, reel?: string | null): string {
+  if (reel === 'fly') return 'Nymphs and dry flies: dead drift, so the fly moves at exactly the speed of the current. Streamers: strip in 6–12 inch pulls, slower in cold water, faster when fish are chasing.';
   if (pressure === 'rising') return 'Very slow. After a front passes, fish rarely chase — crawl it and pause for 5–8 seconds between moves.';
   if (temp === 'cold') return 'Slow. Cold water means fish won\'t move far for food — long pauses, let it sit in front of them.';
   if (pressure === 'falling') return 'Faster than normal. Cover water and use reaction baits while fish are active — pause briefly every few cranks.';
@@ -414,7 +476,9 @@ export function getRetrieveSpeed(temp: string | null, pressure: string | null, t
  * an explicit "switch when". Lures A/B come from getLures(); C is a slower,
  * smaller fallback for the species.
  */
-export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearItem[] = []): PlanStep[] {
+const FLY_FALLBACK = { lure: 'Smaller nymph, fished deeper', how: 'Go one or two hook sizes smaller and add a split shot so the fly ticks the bottom. Lengthen the distance from the indicator to the fly. Fish the slower, deeper water at the head and tail of pools.' };
+
+export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearItem[] = [], reel?: string | null): PlanStep[] {
   const f = FALLBACK_BY_SPECIES[fish] ? fish : 'anything';
   const giveIt = TIME_TO_GIVE[f];
   // "In your box" only when the saved item and the plan lure are the same
@@ -447,7 +511,7 @@ export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearIt
       owned: ownedFor(b.name),
     });
   }
-  const c = FALLBACK_BY_SPECIES[f];
+  const c = reel === 'fly' && fish !== 'catfish' ? FLY_FALLBACK : FALLBACK_BY_SPECIES[f];
   steps.push({
     letter: 'C', title: 'Slow It Down', lure: c.lure, how: c.how,
     switchWhen: 'If even this gets nothing, the fish probably aren\'t here — move to a different kind of spot (deeper, shadier, different cover) and start again at Plan A.',
@@ -457,9 +521,29 @@ export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearIt
 }
 
 /** Plain-language "tie this on, cast here, work it like this" for beginners. */
-export function getBeginnerGuidance(fish: string, time: string | null, sky: string | null): BeginnerGuidance {
+export function getBeginnerGuidance(fish: string, time: string | null, sky: string | null, reel?: string | null): BeginnerGuidance {
   const sunnyMidday = time === 'midday' && (sky === 'sunny' || sky === 'partly');
+  if (reel === 'fly' && fish !== 'catfish') {
+    const surface = fish === 'bluegill' || ((fish === 'bass' || fish === 'anything') && !sunnyMidday);
+    return {
+      tieOn: fish === 'trout'
+        ? 'A size 14–16 bead-head nymph (Pheasant Tail or Hare\'s Ear) on 5X tippet, with a strike indicator 1.5 times the water depth above it.'
+        : surface ? 'A small foam popper (size 10) on a 7.5–9 ft leader.' : 'An olive or black Woolly Bugger (size 8–10).',
+      castWhere: fish === 'trout'
+        ? 'Seams where fast water meets slow, the head of pools below riffles, and along undercut banks. Approach from downstream and stay low.'
+        : 'Along weed edges, docks, and overhanging branches, a rod length or two from the bank.',
+      howToWork: fish === 'trout'
+        ? 'Cast upstream, let the fly drift at the speed of the current, and mend (flip the line upstream) so it doesn\'t drag. When the indicator dips or stops, lift the rod.'
+        : surface ? 'Let it sit until the rings fade, then a tiny pop. Wait. Strikes come on the pause.' : 'Let it sink, then strip it back in short pulls with pauses.',
+    };
+  }
   switch (fish) {
+    case 'trout':
+      return {
+        tieOn: 'A 1/16 oz inline spinner (Rooster Tail) on 4–6 lb line. At a stocked lake or trout park, PowerBait on a small hook off the bottom.',
+        castWhere: 'Moving water: the seams beside fast current, the heads of pools, and behind rocks. Lakes: near inlets and drop-offs, deeper when it\'s bright.',
+        howToWork: 'Spinner: cast across the current and reel just fast enough to feel the blade thump as it swings. PowerBait: cast out, reel up slack, and wait for the rod tip to twitch.',
+      };
     case 'bass':
       return {
         tieOn: 'A 5" green pumpkin stick worm (Senko-style), Texas-rigged or wacky-rigged.',

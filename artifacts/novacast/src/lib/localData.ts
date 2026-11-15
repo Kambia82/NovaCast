@@ -13,7 +13,7 @@ export interface GearItem {
   reel: string;
   lineType: string;          // Monofilament | Fluorocarbon | Braid | ''
   lineLb: string;
-  species: string[];         // NovaCast species keys: bass, smallmouth, crappie, catfish, bluegill
+  species: string[];         // species keys: bass, smallmouth, crappie, catfish, bluegill, trout
   clarity: string[];         // clear, stained, murky, green
   notes: string;
   favorite: boolean;
@@ -97,6 +97,7 @@ export const SPECIES_OPTIONS: { value: string; label: string }[] = [
   { value: 'crappie', label: 'Crappie' },
   { value: 'catfish', label: 'Catfish' },
   { value: 'bluegill', label: 'Bluegill' },
+  { value: 'trout', label: 'Trout' },
 ];
 
 export const CLARITY_OPTIONS: { value: string; label: string }[] = [
@@ -108,5 +109,5 @@ export const CLARITY_OPTIONS: { value: string; label: string }[] = [
 
 export const GEAR_CATEGORIES = [
   'Soft Plastic', 'Crankbait', 'Spinnerbait / Bladed', 'Jig', 'Topwater', 'Spinner / Spoon',
-  'Live / Natural Bait', 'Terminal (hooks, weights, rigs)', 'Rod / Reel', 'Line', 'Other',
+  'Fly', 'Live / Natural Bait', 'Terminal (hooks, weights, rigs)', 'Rod / Reel', 'Line', 'Other',
 ];
