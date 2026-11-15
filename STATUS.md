@@ -2,7 +2,7 @@
 
 Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
 
-## Live now (novacast-26e4c.web.app)
+## Live now (novacast-26e4c.web.app, now named FishINtuition)
 
 - **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
 - **Game Plan / On the Bank:** lure plan A → B → C with "switch when" tips, beginner guidance, "fish aren't biting?" help, weather pulled automatically.
@@ -35,4 +35,4 @@ Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live
 9. "Rig It Right" mini-game
 10. "Where to stand" on a lake
 
-Then: the FishINtuition rename and the app-store builds.
+The app now shows the FishINtuition name (done 2026-11-15). Then: the app-store builds.

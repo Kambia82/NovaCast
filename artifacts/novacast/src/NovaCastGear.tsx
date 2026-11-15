@@ -180,7 +180,7 @@ export default function NovaCastGear({ gear, onSave, onDelete }: Props) {
 
       {gear.length === 0 && !editing && (
         <div className="text-xs text-[#4A6878] leading-relaxed">
-          Optional. Add the lures, rods, and line you actually own and NovaCast will point out when something in your box fits today's plan.
+          Optional. Add the lures, rods, and line you actually own and FishINtuition will point out when something in your box fits today's plan.
         </div>
       )}
 

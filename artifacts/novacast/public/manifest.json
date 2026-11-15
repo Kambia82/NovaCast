@@ -1,7 +1,7 @@
 {
-  "name": "NovaCast",
-  "short_name": "NovaCast",
-  "description": "Fishing guide and lure recommendations",
+  "name": "FishINtuition",
+  "short_name": "FishINtuition",
+  "description": "Your fishing mentor: find water near you and get a lure plan for today's conditions",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d1b2a",

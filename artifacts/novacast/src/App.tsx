@@ -286,7 +286,7 @@ export default function App() {
     <div className="animate-fade-up pb-6">
       <div className="pt-12 pb-8 text-center">
         <div className="text-[#7CCBE8] text-2xl mb-3 tracking-widest select-none">✦</div>
-        <div className="font-display text-[52px] tracking-[5px] text-[#BAE8FF] leading-none nova-glow">Novacast</div>
+        <h1 aria-label="FishINtuition" className="font-display text-[46px] tracking-[3px] text-[#BAE8FF] leading-none nova-glow m-0 font-normal">Fish<span className="text-[#7CCBE8]">IN</span>tuition</h1>
         <div className="text-[11px] text-[#A8C8D8] tracking-[4px] uppercase mt-3 mb-1">Your Fishing Mentor</div>
         <div className="text-[11px] text-[#4A6878] tracking-[1px]">{currentMonth}</div>
       </div>

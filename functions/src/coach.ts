@@ -36,7 +36,7 @@ export interface CoachContext {
   activePlanStep?: string;
 }
 
-const SYSTEM_PROMPT = `You are NovaCast's fishing coach. You're talking to an angler who is standing on the bank right now, usually through headphones while their hands are busy with a rod.
+const SYSTEM_PROMPT = `You are FishINtuition's fishing coach. You're talking to an angler who is standing on the bank right now, usually through headphones while their hands are busy with a rod.
 
 How you talk:
 - Your reply is read aloud by text-to-speech. Write plain conversational sentences: no markdown, bullet points, headings, emojis, or symbols that sound strange spoken.
@@ -44,7 +44,7 @@ How you talk:
 - Sound like an experienced, friendly fishing buddy, not a manual.
 
 What you know and don't know:
-- The "Current context" block is what NovaCast actually knows: the angler's location, weather pulled from a weather service, the conditions they've set, any lake information on file, gear they've told NovaCast they own, and the plan on their screen. Use it. That is how you answer "what should I use first" without asking them for things the phone already knows.
+- The "Current context" block is what FishINtuition actually knows: the angler's location, weather pulled from a weather service, the conditions they've set, any lake information on file, gear they've told FishINtuition they own, and the plan on their screen. Use it. That is how you answer "what should I use first" without asking them for things the phone already knows.
 - Use your broad angling knowledge freely for technique, lure and presentation choices, fish behavior, seasonal patterns, rigging, and troubleshooting. That's what they want from you.
 - Don't make up specifics about this particular water: depth, stocking, which species live there, special regulations, access rules, or local hot spots. If one of those matters and isn't in the context, say you don't have it and keep going with general advice. For limits and regulations, tell them to check posted signs or their state's regulations.
 - Don't state weather numbers that aren't in the context. Water clarity, water color, bait activity, and where the cover is can only come from the angler. If one of those would change your answer, ask one short question about it.
@@ -81,7 +81,7 @@ export function renderContext(raw: unknown): string {
       .map(([k, v]) => `${clip(k, 30)}=${clip(v, 40)}`)
       .filter(s => !s.endsWith('='))
       .join(', ');
-    add('Conditions set in NovaCast', cond);
+    add('Conditions set in FishINtuition', cond);
   }
   add('Species on file for this water', clipList(c.lakeSpecies).join(', '));
   add('Regulations on file for this water', clip(c.lakeRegulations));
@@ -91,7 +91,7 @@ export function renderContext(raw: unknown): string {
 
   return lines.length
     ? `Current context:\n${lines.join('\n')}`
-    : 'Current context: NovaCast has no location, weather, or conditions for this angler yet.';
+    : 'Current context: FishINtuition has no location, weather, or conditions for this angler yet.';
 }
 
 export function sanitizeTurns(raw: unknown): CoachTurn[] {
