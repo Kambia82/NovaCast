@@ -4,7 +4,7 @@ Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live
 
 ## Live now (novacast-26e4c.web.app)
 
-- **Recon:** finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
+- **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
 - **Game Plan / On the Bank:** lure plan A → B → C with "switch when" tips, beginner guidance, "fish aren't biting?" help, weather pulled automatically.
 - **Tacklebox:** save your own gear; the plan points out what's already in your box.
 - **Catch Log:** optional, stored on your phone only.
@@ -24,7 +24,7 @@ Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live
 
 ## Next up (your idea list, in order)
 
-1. Save a spot from Recon (in progress)
+1. ✅ Save a spot from Recon (done 2026-11-15)
 2. Color-coded access on the map
 3. Satellite view
 4. Seasonal home screen

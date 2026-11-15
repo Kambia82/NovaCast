@@ -56,7 +56,7 @@ Rules:
 
 From the owner's June 2026 Gemini brainstorm (now `archive/brainstorm-2026-06/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all of them. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
 
-1. **Save a spot from Recon** to a private list (today a found pond can't be kept).
+1. ✅ **Save a spot from Recon** to a private list. **Built 2026-11-15** (`NovaCastSpots.tsx`, localStorage `novacast_spots`): Save/Saved star on the tapped water's card; "My Spots" list on Recon's first screen (no location needed) and above the results, nearest first once location is known; each spot has Directions, Fish Here, an optional note, and two-tap Remove; stores name, coords, kind, acres, source and the streets around it. Tested with mocks (12 checks). **Phone check needed.**
 2. **Color-coded access on the Recon map:** green = inside a mapped public park/conservation area, yellow = unknown, red only where mapped as private. Builds on the "Can I fish here?" check. Never claim exact property lines.
 3. **Satellite view toggle** on the Recon map (free imagery), to see shoreline, trees and where to stand.
 4. **Seasonal home screen** ("It's December: bass are deep and slow, crappie are schooling").

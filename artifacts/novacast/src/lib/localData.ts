@@ -51,6 +51,27 @@ export interface CatchEntry {
 
 export const GEAR_KEY = 'novacast_gear';
 export const CATCHES_KEY = 'novacast_catches';
+export const SPOTS_KEY = 'novacast_spots';
+
+/** A water the angler saved from Recon. Private: stored on this device only. */
+export interface SavedSpot {
+  id: string;
+  savedAt: string;
+  name: string;
+  note: string;
+  lat: number;
+  lon: number;
+  kind: string;
+  areaAcres: number | null;
+  /** Where the map data came from (USGS 3DHP / OpenStreetMap / NovaCast database). */
+  source: string;
+  curatedKey: string | null;
+  /** Streets around an unnamed pond, when Recon had looked them up. */
+  streets: string[];
+}
+
+/** Same water, regardless of tiny float differences between lookups. */
+export const spotKey = (lat: number, lon: number) => `${lat.toFixed(4)},${lon.toFixed(4)}`;
 
 export function loadList<T>(key: string): T[] {
   try {
