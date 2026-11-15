@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import autoprefixer from "autoprefixer";
 import tailwindcss from "tailwindcss";
 import { qrcode } from "vite-plugin-qrcode";
@@ -25,7 +24,6 @@ export default defineConfig({
   base: basePath,
   plugins: [
     react(),
-    runtimeErrorOverlay(),
     qrcode(), // prints a scannable QR code for the LAN URL on `pnpm dev` — no-op outside dev (apply: 'serve')
   ],
   css: {
