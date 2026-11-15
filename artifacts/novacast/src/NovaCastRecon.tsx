@@ -275,27 +275,85 @@ async function fetchOsmNamedWater(lat: number, lon: number): Promise<{ name: str
  * OpenStreetMap's Nominatim allows at most 1 request per second — callers space them out.
  */
 const placeCache: Record<string, string | null> = {};
+
+// OpenStreetMap's free address lookup allows 1 request per second. Every
+// lookup in this file goes through this queue so we never exceed it.
+let nominatimQueue: Promise<unknown> = Promise.resolve();
+function nominatim<T>(path: string, parse: (data: any) => T): Promise<T | null> {
+  const run = async (): Promise<T | null> => {
+    try {
+      const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/${path}`, { headers: { Accept: 'application/json' } }, 10000);
+      if (!res.ok) return null;
+      return parse(await res.json());
+    } catch {
+      return null;
+    } finally {
+      await new Promise(r => setTimeout(r, 1100));
+    }
+  };
+  const result = nominatimQueue.then(run, run);
+  nominatimQueue = result.catch(() => undefined);
+  return result;
+}
+
+// Small driveways, service lanes and paths make bad labels ("off Scheel Lane"
+// when the pond is really surrounded by four neighborhood streets).
+const MINOR_WAY = /^(service|track|path|footway|cycleway|bridleway|steps|pedestrian|driveway|alley)$/;
+
 async function fetchPlaceLabel(lat: number, lon: number): Promise<string | null> {
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   if (key in placeCache) return placeCache[key];
-  try {
-    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=17&addressdetails=1`, { headers: { Accept: 'application/json' } }, 10000);
-    if (!res.ok) return null;
-    const data = await res.json();
+  // Zoom 16 = "nearest street", which skips most driveways and service lanes.
+  const label = await nominatim(`reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`, (data) => {
     const a = data.address ?? {};
-    const road: string | null = a.road || a.pedestrian || a.residential || null;
+    const minor = data.class === 'highway' && MINOR_WAY.test(String(data.type || ''));
+    const road: string | null = minor ? null : (a.road || a.residential || null);
     const place: string | null = a.neighbourhood || a.suburb || a.hamlet || a.village || a.town || a.city || null;
     const iso: string = a['ISO3166-2-lvl4'] || '';
     const state = iso.startsWith('US-') ? iso.slice(3) : '';
-    let label: string | null = null;
-    if (road && place) label = `off ${road}, ${place}`;
-    else if (road) label = `off ${road}`;
-    else if (place) label = `near ${place}${state ? `, ${state}` : ''}`;
-    placeCache[key] = label;
-    return label;
-  } catch {
+    if (road && place) return `off ${road}, ${place}`;
+    if (road) return `off ${road}`;
+    if (place) return `near ${place}${state ? `, ${state}` : ''}`;
     return null;
+  });
+  if (label !== null || !(key in placeCache)) placeCache[key] = label;
+  return label;
+}
+
+const ABBR: [RegExp, string][] = [
+  [/\bCourt\b/, 'Ct'], [/\bDrive\b/, 'Dr'], [/\bLane\b/, 'Ln'], [/\bRoad\b/, 'Rd'], [/\bStreet\b/, 'St'],
+  [/\bAvenue\b/, 'Ave'], [/\bTerrace\b/, 'Ter'], [/\bParkway\b/, 'Pkwy'], [/\bBoulevard\b/, 'Blvd'],
+  [/\bTrail\b/, 'Trl'], [/\bCircle\b/, 'Cir'], [/\bPlace\b/, 'Pl'],
+];
+const shortStreet = (n: string) => ABBR.reduce((acc, [re, to]) => acc.replace(re, to), n);
+
+/** Outer ring of a GeoJSON Polygon / MultiPolygon as [lon, lat] points. */
+function outerRingOf(geom: any): number[][] {
+  if (!geom || !Array.isArray(geom.coordinates)) return [];
+  if (geom.type === 'Polygon') return geom.coordinates[0] ?? [];
+  if (geom.type === 'MultiPolygon') return geom.coordinates[0]?.[0] ?? [];
+  return [];
+}
+
+/**
+ * Streets around a pond: look up the address nearest to 4 points spread
+ * around its shoreline (only when the pond is tapped; ~5 seconds).
+ */
+const shoreCache: Record<string, string[]> = {};
+async function fetchShoreStreets(id: string, geom: any): Promise<string[]> {
+  if (shoreCache[id]) return shoreCache[id];
+  const ring = outerRingOf(geom);
+  const pts = ring.length > 1 ? ring.slice(0, -1) : ring;
+  if (pts.length === 0) return [];
+  const picks = Array.from(new Set([0, 1, 2, 3].map(i => Math.floor((i * pts.length) / 4)))).map(i => pts[i]);
+  const counts = new Map<string, number>();
+  for (const [lon, lat] of picks) {
+    const road = await nominatim(`reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`, (d) => (d.address?.road as string) || null);
+    if (road) counts.set(road, (counts.get(road) ?? 0) + 1);
   }
+  const streets = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => shortStreet(n)).slice(0, 4);
+  shoreCache[id] = streets;
+  return streets;
 }
 const isCached = (lat: number, lon: number) => `${lat.toFixed(4)},${lon.toFixed(4)}` in placeCache;
 
@@ -344,6 +402,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeLabel, setPlaceLabel] = useState<Record<string, string | null>>({});
   const [showSmall, setShowSmall] = useState(false);
+  /** Best-known device position (updated as GPS improves or the angler moves); distances are measured from here. */
+  const [here, setHere] = useState<{ lat: number; lon: number; acc: number } | null>(null);
+  const [shoreStreets, setShoreStreets] = useState<Record<string, string[] | 'loading'>>({});
   const [access, setAccess] = useState<Record<string, AccessInfo | null | 'loading'>>({});
   const selected = nearby.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
@@ -351,9 +412,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const markersRef = useRef<any[]>([]);
   const centeredOn = useRef<string>('');
   const userMarker = useRef<any>(null);
+  const accCircle = useRef<any>(null);
   const linkLine = useRef<any>(null);
   const livePos = useRef<{ lat: number; lon: number } | null>(null);
   const framedFor = useRef<string>('');
+  const hereRef = useRef<{ lat: number; lon: number; acc: number } | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   /** A curated NovaCast water is the same water when its point is inside the outline (or very close, for point-only results). */
@@ -381,6 +444,17 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       } catch { /* names stay as they are; nothing invented */ }
     }
   }, [matchCurated]);
+
+  hereRef.current = here;
+  const distOf = (w: OsmWaterBody) => (here ? calcDist(here.lat, here.lon, w.lat, w.lon) : w.distance);
+
+  // Streets around a tapped unnamed pond.
+  useEffect(() => {
+    if (!selected || selected.nameSource !== 'none' || !selected.geometry || selected.id in shoreStreets) return;
+    const id = selected.id;
+    setShoreStreets(prev => ({ ...prev, [id]: 'loading' }));
+    fetchShoreStreets(id, selected.geometry).then(list => setShoreStreets(prev => ({ ...prev, [id]: list })));
+  }, [selected, shoreStreets]);
 
   const displayName = (w: OsmWaterBody) => {
     if (w.nameSource !== 'none') return w.name;
@@ -435,10 +509,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const enableLocation = useCallback(() => {
     if (!navigator.geolocation) { setError('This device has no location support. Search manually instead.'); setReconState('manual'); return; }
     setReconState('locating'); setError('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    const onFix = async (pos: GeolocationPosition) => {
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
       livePos.current = null;
       setUsingDevice(true);
+      setHere({ lat, lon, acc: pos.coords.accuracy });
       setUserPos({ lat, lon });
       if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
         setError('Your device appears to be offline.');
@@ -457,10 +532,18 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
         setReconState('gate');
       }
-    }, () => {
+    };
+    const onDenied = () => {
       setError('Location was denied. You can search a place manually instead.');
       setReconState('manual');
-    });
+    };
+    // Ask for GPS precision. Without it, Android answers with a rough Wi-Fi /
+    // cell-tower guess that can be half a mile off. If GPS can't get a fix in
+    // time (e.g. indoors), fall back to the rough position rather than failing.
+    navigator.geolocation.getCurrentPosition(onFix, (err) => {
+      if (err.code === err.PERMISSION_DENIED) { onDenied(); return; }
+      navigator.geolocation.getCurrentPosition(onFix, onDenied, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }, [showResults]);
 
   const searchManual = useCallback(async () => {
@@ -485,6 +568,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       const lat = parseFloat(geoData[0].lat), lon = parseFloat(geoData[0].lon);
       livePos.current = null;
       setUsingDevice(false);
+      setHere(null);
       setUserPos({ lat, lon });
       const results = await discoverNearbyWater(lat, lon);
       if (results.length === 0) {
@@ -536,6 +620,12 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       });
       if (userMarker.current) userMarker.current.setLatLng([here.lat, here.lon]);
       else userMarker.current = L.marker([here.lat, here.lon], { icon: userIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+      // Shaded circle = how sure the phone is about your position.
+      const acc = hereRef.current?.acc ?? 0;
+      if (acc > 30) {
+        if (accCircle.current) accCircle.current.setLatLng([here.lat, here.lon]).setRadius(acc);
+        else accCircle.current = L.circle([here.lat, here.lon], { radius: acc, color: '#BAE8FF', weight: 1, opacity: 0.5, fillColor: '#BAE8FF', fillOpacity: 0.08, interactive: false }).addTo(map);
+      } else if (accCircle.current) { accCircle.current.remove(); accCircle.current = null; }
 
       // Framing: open close in on you and your nearest water; when a water is
       // tapped, show you and that water together with a line between them.
@@ -547,7 +637,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       }
       if (framedFor.current !== frameKey) {
         framedFor.current = frameKey;
-        const targets = sel ? [sel] : [...nearby].sort((a, b) => a.distance - b.distance).slice(0, 3);
+        const targets = sel ? [sel] : [...nearby].sort((a, b) => calcDist(here.lat, here.lon, a.lat, a.lon) - calcDist(here.lat, here.lon, b.lat, b.lon)).slice(0, 3);
         if (targets.length) {
           const b = L.latLngBounds([[here.lat, here.lon], ...targets.map(w => [w.lat, w.lon] as [number, number])]);
           map.fitBounds(b, { padding: [36, 36], maxZoom: 16, animate: true });
@@ -591,7 +681,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   useEffect(() => {
     return () => {
       if (mapInstance.current) { mapInstance.current.remove(); mapInstance.current = null; }
-      userMarker.current = null; linkLine.current = null;
+      userMarker.current = null; linkLine.current = null; accCircle.current = null;
     };
   }, []);
 
@@ -602,7 +692,15 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     if (reconState !== 'map' || !usingDevice || !navigator.geolocation) return;
     const id = navigator.geolocation.watchPosition((pos) => {
       livePos.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      const acc = pos.coords.accuracy;
       userMarker.current?.setLatLng([livePos.current.lat, livePos.current.lon]);
+      accCircle.current?.setLatLng([livePos.current.lat, livePos.current.lon]).setRadius(acc);
+      // Re-measure distances when the fix gets clearly better or the angler moves.
+      setHere(prev => {
+        const moved = prev ? calcDist(prev.lat, prev.lon, livePos.current!.lat, livePos.current!.lon) * 1609 : Infinity;
+        if (!prev || moved > 75 || acc < prev.acc * 0.7) return { lat: livePos.current!.lat, lon: livePos.current!.lon, acc };
+        return prev;
+      });
       if (linkLine.current) {
         const pts = linkLine.current.getLatLngs();
         linkLine.current.setLatLngs([[livePos.current.lat, livePos.current.lon], pts[1]]);
@@ -700,6 +798,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         </button>
       </div>
 
+      {usingDevice && here && here.acc > 150 && (
+        <div className="text-[11px] text-[#E6B45A] leading-relaxed mb-3 px-1">
+          Your phone only knows your location to within about {here.acc >= 300 ? `${(here.acc / 1609).toFixed(1)} mi` : `${Math.round(here.acc * 3.28 / 50) * 50} ft`} (shaded circle). For a sharper fix, turn on Precise location in your phone's location settings, or step outside. Distances update as it improves.
+        </div>
+      )}
       <div className="flex items-center gap-4 text-[10px] text-[#4A6878] mb-4 px-1">
         <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#BAE8FF]" /> You / in our database</div>
         <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Water</div>
@@ -716,8 +819,17 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#A8C8D8] font-semibold uppercase tracking-wide">Source: {sourceBadge(selected, !!curatedSelected)}</span>
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.25)] text-[#E6B45A] font-semibold uppercase tracking-wide">Access unknown</span>
           </div>
+          {selected.nameSource === 'none' && shoreStreets[selected.id] && (
+            <div className="text-[11px] text-[#A8C8D8] mb-2">
+              {shoreStreets[selected.id] === 'loading'
+                ? 'Looking up the streets around it…'
+                : (shoreStreets[selected.id] as string[]).length > 0
+                  ? <>Streets around it: <span className="text-[#C8E4F0]">{(shoreStreets[selected.id] as string[]).join(', ')}</span></>
+                  : null}
+            </div>
+          )}
           <div className="text-xs text-[#7CCBE8] mb-3">
-            {selected.distance.toFixed(1)} mi away · {selected.kind}
+            {distOf(selected).toFixed(1)} mi away · {selected.kind}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
 
@@ -822,8 +934,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       )}
 
       {(() => {
-        const main = nearby.filter(w => !isSmallPond(w));
-        const small = nearby.filter(w => isSmallPond(w));
+        const byDist = [...nearby].sort((a, b) => distOf(a) - distOf(b));
+        const main = byDist.filter(w => !isSmallPond(w));
+        const small = byDist.filter(w => isSmallPond(w));
         const row = (w: OsmWaterBody) => {
           const curated = curatedFor(w);
           return (
@@ -838,7 +951,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
                   {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
                 </div>
               </div>
-              <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{w.distance.toFixed(1)} mi</div>
+              <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{distOf(w).toFixed(1)} mi</div>
             </button>
           );
         };
