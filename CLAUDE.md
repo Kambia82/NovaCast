@@ -54,7 +54,7 @@ Rules:
 
 ### Owner-approved feature list (2026-11-14) — build one at a time, in this order, each with its own go-ahead and PR
 
-From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all of them. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
+From the owner's June 2026 Gemini brainstorm (now `archive/brainstorm-2026-06/`: a 12-page PDF of chat screenshots, one screenshot, one pasted text — all the same conversation). The owner wants all of them. Items 1–3 finish Recon (Phase 0). Whether 4–9 come before or after the rename (Phase 1) is the owner's call.
 
 1. **Save a spot from Recon** to a private list (today a found pond can't be kept).
 2. **Color-coded access on the Recon map:** green = inside a mapped public park/conservation area, yellow = unknown, red only where mapped as private. Builds on the "Can I fish here?" check. Never claim exact property lines.
@@ -70,7 +70,7 @@ From the owner's June 2026 Gemini brainstorm (`attached_assets/`: a 12-page PDF 
 
 **Dropped by the owner (2026-11-14): the fishing-pressure/crowd heat map and exact property lines.** Don't build them.
 
-Once this list is in `main`, `attached_assets/` is no longer the only record of these ideas and can be archived in the cleanup.
+The brainstorm files were archived in the 2026-11-15 cleanup.
 
 ### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
 
@@ -86,7 +86,10 @@ Once this list is in `main`, `attached_assets/` is no longer the only record of 
 - "Copy for Claude / Gemini" button: copies the current spot, weather, plan and gear so the owner can use the Claude or Gemini apps they already pay for.
 - Real moon phase / sunrise / sunset (computed, never hardcoded), saved game plans, more species.
 - **Known bug, fix waiting on the owner's "fix the moon":** the Game Plan wizard's moon phase is about two weeks off (its date math is missing the calendar correction; it showed "Full Moon" on 2026-11-13, a waxing crescent), and its "feeding windows" are fixed clock times, not calculated.
-- Project cleanup (no app changes): delete stale branches (12 on GitHub, incl. the superseded `claude/fishintuition-port-setup`), move old duplicate top-level docs (`CURRENT_ARCHITECTURE (copy)*.md`, `DATABASE_MAP (copy).md`, `REFACTOR_RECOMMENDATIONS.md`, `DESIGN_PROPOSAL.md`, `replit.md`, …) into `archive/`, and keep three living files: the blueprint, the port plan, and a short plain-English `STATUS.md`. Waiting on the owner's "clean it up".
+- **Cleanup done 2026-11-15 (owner: "clean it up"):** old top-level docs moved to `archive/old-docs/`, the brainstorm to `archive/brainstorm-2026-06/`, plain-English `STATUS.md` added (living files: blueprint, port plan, `STATUS.md`, this file). Removed unused packages from the app (`@supabase/supabase-js`, `@replit/vite-plugin-runtime-error-modal`, `@workspace/api-client-react`) and the dead `lib/supabase.ts`. **Not done:**
+  - Branch deletion: this cloud session can push only to its own branch (pushing tags or deleting branches is refused), so the owner deletes them on GitHub. Safe to delete (no work missing from `main`, or superseded docs): `agent-evaluation-baseline`, `claude/new-session-38gnel`, `claude/novacast-deployment-regression-5mfeca`, `claude/novacast-location-diagnosis-qql77p`, `claude/commit-history-check-bxj4kp`, `claude/fishintuition-port-setup`. Old but holding unique work (probably superseded, check before deleting): `claude/code-files-clarification-jdsbgg` (3D map spike), `claude/novacast-on-the-bank-fixes-q5aozi`, `claude/novacast-repo-audit-vffzgp` (a doc set). **Keep:** `integration/novacast-complete` and `preserve/laptop-2026-10-04` (see below).
+  - Leftover Replit template packages still in the workspace and unused by the app: `artifacts/api-server`, `artifacts/mockup-sandbox`, `lib/api-client-react`, `lib/api-spec`, `lib/api-zod`, `lib/db`. Removing them needs its own go-ahead.
+- **Found in the cleanup: `integration/novacast-complete` never reached `main`** (18 commits, ~9,400 lines, last 2026-10-26; it contains `preserve/laptop-2026-10-04`). It has Capacitor 8 Android and iOS shells with native GPS/voice, a weather proxy Cloud Function (removes the browser OpenWeather key), admin via role claims, user-data Firestore rules, `lib/astro.ts` (moon/sun), Lake Snapshot, auth/entitlements services, and UI changes. `main` moved on separately since, so it can't be merged as-is. Mine it during Phase 1 (rename + app-store builds) and for "fix the moon"; owner decides.
 - Free "public land" layer from PAD-US (USGS protected areas) to complement the OpenStreetMap park check; state agency data (Missouri first) for species, stocking and regulations in the Lake Snapshot.
 - Real water temperature from USGS stream/lake gauges (nationwide where gauges exist) to improve lure picks.
 - Game Plan step 6 "Find Water Near Me" still searches only the curated list; it now offers the Recon map when nothing is found. Could use Recon results directly.

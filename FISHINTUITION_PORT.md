@@ -93,7 +93,7 @@ One phase per branch/PR. Follow the blueprint §25 workflow (inspect → diagnos
 | 3 | **Quick wins:** Walmart Run tile, Game Plan A/B/C, manual tackle entry. | Partial: Game Plan A/B/C and manual tackle entry (My Gear) done. Walmart Run tile not done. |
 | 4 | **Learn consolidation + Troubleshooting** (Priority 3 cleanup + Priority 4). | Partial: Troubleshooting done (Learn → 🛠️ Fix It; one shared backlash source). Learn vs. Tacklebox Field Guide consolidation not done. |
 | 5 | **Catch Log** (optional, local-first). | Done (no photos; device-only until Auth). Not phone-tested. |
-| 6 | **Capacitor wrap:** Android first, then iOS. Native geolocation plugin; location permission strings; verify Leaflet and the Cloud Function from inside the app shell. | Not started. |
+| 6 | **Capacitor wrap:** Android first, then iOS. Native geolocation plugin; location permission strings; verify Leaflet and the Cloud Function from inside the app shell. | Not started. **Head start exists:** the unmerged `integration/novacast-complete` branch already has Capacitor 8 Android + iOS shells, native GPS/voice, location permission strings and JDK 21 setup (see `CLAUDE.md` → cleanup notes). Port from it; don't merge it whole. |
 | 7 | **Real-AI voice coach:** Cloud Function + speech plugins + intents (Priority 7). | Built (Claude, web speech). Not deployed: needs Phase 0 deploy fix + `ANTHROPIC_API_KEY` secret. Provider and paid/free still undecided. Native speech plugins come with Phase 6. |
 | 8 | **Optional Auth** (Priority 6) → Catch Log cloud sync; **Feedback** (Priority 8). | Not started. |
 | 9 | **Store submission prep** (see below). | Not started. |
