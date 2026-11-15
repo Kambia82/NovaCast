@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish } from 'lucide-react';
+import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star } from 'lucide-react';
+import { MySpots } from './NovaCastSpots';
+import { loadList, saveList, newId, spotKey, SPOTS_KEY, type SavedSpot } from './lib/localData';
 
 interface CuratedWaterBody {
   key: string;
@@ -406,6 +408,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
   const [here, setHere] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [shoreStreets, setShoreStreets] = useState<Record<string, string[] | 'loading'>>({});
   const [access, setAccess] = useState<Record<string, AccessInfo | null | 'loading'>>({});
+  // My Spots (private, this device only).
+  const [spots, setSpots] = useState<SavedSpot[]>(() => loadList<SavedSpot>(SPOTS_KEY));
+  const updateSpots = (fn: (prev: SavedSpot[]) => SavedSpot[]) => setSpots(prev => { const next = fn(prev); saveList(SPOTS_KEY, next); return next; });
   const selected = nearby.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
@@ -714,6 +719,34 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     if (here && mapInstance.current) mapInstance.current.setView([here.lat, here.lon], 15, { animate: true });
   };
 
+  const savedFor = (w: OsmWaterBody) => spots.find(sp => spotKey(sp.lat, sp.lon) === spotKey(w.lat, w.lon));
+  const toggleSave = (w: OsmWaterBody) => {
+    const existing = savedFor(w);
+    if (existing) { updateSpots(prev => prev.filter(sp => sp.id !== existing.id)); return; }
+    const streets = shoreStreets[w.id];
+    updateSpots(prev => [...prev, {
+      id: newId(), savedAt: new Date().toISOString(),
+      name: displayName(w), note: '',
+      lat: w.lat, lon: w.lon, kind: w.kind,
+      areaAcres: typeof w.areaAcres === 'number' ? w.areaAcres : null,
+      source: sourceBadge(w, !!curatedFor(w)),
+      curatedKey: w.curatedKey ?? null,
+      streets: Array.isArray(streets) ? streets : [],
+    }]);
+  };
+  const spotFrom = here ?? userPos;
+  const mySpots = (onShow?: (s: SavedSpot) => void) => (
+    <MySpots
+      spots={spots}
+      distanceOf={sp => (spotFrom ? calcDist(spotFrom.lat, spotFrom.lon, sp.lat, sp.lon) : null)}
+      directionsHref={sp => directionsUrl(sp.lat, sp.lon, sp.name)}
+      onFishHere={sp => onFishHere({ name: sp.name, lat: sp.lat, lon: sp.lon, kind: sp.kind, areaAcres: sp.areaAcres, curatedKey: sp.curatedKey, source: sp.source })}
+      onRemove={id => updateSpots(prev => prev.filter(sp => sp.id !== id))}
+      onNote={(id, note) => updateSpots(prev => prev.map(sp => (sp.id === id ? { ...sp, note } : sp)))}
+      onShow={onShow}
+    />
+  );
+
   const backButton = (
     <button onClick={onBack} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
       <ChevronLeft className="w-3.5 h-3.5" /> Back
@@ -738,6 +771,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
             Search a Place Instead
           </button>
         </div>
+        {spots.length > 0 && <div className="mt-8">{mySpots()}</div>}
       </div>
     );
   }
@@ -813,7 +847,16 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         <div ref={cardRef} className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3">
           <div className="flex items-start justify-between mb-2">
             <div className="font-semibold text-sm text-[#C8E4F0]">{displayName(selected)}</div>
-            <button onClick={() => setSelectedId(null)} aria-label="Close" className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
+            <div className="flex items-center gap-3 shrink-0 ml-2">
+              <button
+                onClick={() => toggleSave(selected)}
+                aria-label={savedFor(selected) ? 'Remove from My Spots' : 'Save to My Spots'}
+                className={`flex items-center gap-1 text-xs font-semibold ${savedFor(selected) ? 'text-[#E6B45A]' : 'text-[#7CCBE8] hover:text-[#BAE8FF]'}`}
+              >
+                <Star className="w-4 h-4" fill={savedFor(selected) ? '#E6B45A' : 'none'} /> {savedFor(selected) ? 'Saved' : 'Save'}
+              </button>
+              <button onClick={() => setSelectedId(null)} aria-label="Close" className="text-[#4A6878] hover:text-[#BAE8FF]"><X className="w-4 h-4" /></button>
+            </div>
           </div>
           <div className="flex flex-wrap gap-1.5 mb-2">
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#A8C8D8] font-semibold uppercase tracking-wide">Source: {sourceBadge(selected, !!curatedSelected)}</span>
@@ -945,6 +988,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
                 <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
                   {displayName(w)}
                   {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
+                  {savedFor(w) && <Star className="w-3 h-3 text-[#E6B45A]" fill="#E6B45A" aria-label="Saved" />}
                 </div>
                 <div className="text-[11px] text-[#4A6878]">
                   {w.kind} · {sourceBadge(w, !!curated)}
@@ -957,6 +1001,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         };
         return (
           <>
+            {mySpots(sp => { const hit = nearby.find(w => spotKey(w.lat, w.lon) === spotKey(sp.lat, sp.lon)); if (hit) select(hit); })}
             <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{main.length} lakes &amp; ponds within ~15 miles · tap one for directions or to fish it</div>
             {main.map(row)}
             {small.length > 0 && (
