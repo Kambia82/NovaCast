@@ -248,6 +248,60 @@ const LURES_BY_SPECIES = {
       whereToGet: 'Walmart, Bass Pro, any tackle shop',
     },
   ],
+  trout: [
+    {
+      name: 'Inline Spinner (Rooster Tail 1/16 oz)',
+      icon: '🌀',
+      type: 'Spinner',
+      price: '~$4–5 each',
+      difficulty: 'Beginner',
+      summary: 'A small spinner with a flashing blade and a feathered tail. The classic trout lure in creeks, rivers, and lakes.',
+      technique: 'Cast across or slightly upstream. Reel just fast enough to feel the blade thump as the current swings it. Strikes often come as it swings below you.',
+      bestConditions: 'Moving water, any season. Clear to slightly stained water.',
+      colors: 'White, yellow, or black with a silver or gold blade',
+      tip: 'Use 4–6 lb line. Heavy line kills the action and trout see it in clear water.',
+      whereToGet: 'Walmart, Bass Pro, any tackle shop',
+    },
+    {
+      name: 'PowerBait (Trout Dough Bait)',
+      icon: '🟡',
+      type: 'Dough Bait',
+      price: '~$5–6 per jar',
+      difficulty: 'Easiest',
+      summary: 'Scented, floating dough. Freshly stocked trout grew up eating pellets and go straight for it.',
+      technique: 'Egg sinker on the main line, swivel, then 18 inches of light line to a #8–12 hook. Mold a pea-size ball over the hook so it floats off the bottom. Cast out and wait for the rod tip to twitch.',
+      bestConditions: 'Stocked lakes, ponds, and trout parks. Best in cool and cold months.',
+      colors: 'Rainbow, chartreuse, and orange',
+      tip: 'Check the rules first: some trout waters are flies or artificial lures only, and dough bait isn\'t allowed there.',
+      whereToGet: 'Walmart, any tackle shop',
+    },
+    {
+      name: 'Small Spoon (Kastmaster / Little Cleo)',
+      icon: '🥄',
+      type: 'Spoon',
+      price: '~$4–6 each',
+      difficulty: 'Beginner',
+      summary: 'A curved piece of metal that wobbles and flashes like a wounded minnow. Casts a mile.',
+      technique: 'Cast far, count it down a few seconds, then reel slowly with an occasional twitch. Count longer each cast until you find the depth they are at.',
+      bestConditions: 'Lakes and big rivers, especially on bright days when trout sit deeper.',
+      colors: 'Silver or gold, with blue or red accents',
+      tip: 'Add a small swivel a foot up the line to stop your line from twisting.',
+      whereToGet: 'Walmart, Bass Pro, any tackle shop',
+    },
+    {
+      name: 'Woolly Bugger (fly)',
+      icon: '🪶',
+      type: 'Fly (streamer)',
+      price: '~$2–3 each',
+      difficulty: 'Beginner (fly rod)',
+      summary: 'The most versatile fly ever made. Looks like a leech, minnow, or crawfish. See the Fly tab for the basics.',
+      technique: 'Cast across and slightly downstream, let it sink, then strip it back in short pulls. Hits often come as it swings across the current.',
+      bestConditions: 'Any season. Great in off-color water.',
+      colors: 'Olive, black, or brown',
+      tip: 'A size 8 or 10 covers most trout water.',
+      whereToGet: 'Fly shops, Bass Pro, Cabela\'s, Amazon',
+    },
+  ],
   smallmouth: [
     {
       name: 'Tube Bait (3", Smoke or Green)',
@@ -277,6 +331,73 @@ const LURES_BY_SPECIES = {
     },
   ],
 };
+
+// Fly fishing basics (Learn & Fun → Fly). General technique, true anywhere.
+const FLY_TOPICS = [
+  {
+    icon: '🎣', title: 'The Gear: Rod, Reel, Line',
+    points: [
+      ['Rod weight', 'Fly rods are sized by "weight." A 4 or 5 weight is the all-around trout rod. Go 6–8 weight for bass and bigger flies. Bluegill are a blast on a 3–5 weight.'],
+      ['Reel', 'In fly fishing the reel mostly stores line. Match it to the rod weight. Keep the drag light for trout so a run doesn\'t snap your tippet.'],
+      ['Fly line', 'You cast the line, not the fly. Start with a weight-forward floating line that matches the rod (e.g. "WF5F" for a 5 weight). Behind it is backing; in front of it, the leader.'],
+      ['Leader and tippet', 'The leader is a tapered clear line, usually 7.5–9 ft. Tippet is the thin last section you tie the fly to. 5X is a good trout default; 3X–4X for bigger flies or bass, 6X–7X for tiny flies in clear water. Higher X = thinner.'],
+      ['Starter outfit', 'A 9 ft, 5 weight rod with a matched reel, floating line, a few 9 ft 5X leaders, a spool of 5X tippet, strike indicators, and small split shot.'],
+    ],
+  },
+  {
+    icon: '🦟', title: 'Three Kinds of Flies',
+    points: [
+      ['Dry flies', 'Float on top and imitate adult insects. Use them when you see fish rising. Examples: Parachute Adams, Elk Hair Caddis.'],
+      ['Nymphs', 'Sink and imitate young insects living on the bottom. Most of what trout eat, most of the day. Fish them under an indicator. Examples: Pheasant Tail, Hare\'s Ear, Zebra Midge.'],
+      ['Streamers', 'Imitate minnows, leeches, and crawfish. You strip them in. Examples: Woolly Bugger, Clouser Minnow.'],
+      ['Poppers and bugs', 'Foam or cork surface bugs for bluegill and bass. Pop, then pause.'],
+    ],
+  },
+  {
+    icon: '📦', title: 'A Starter Fly Box',
+    points: [
+      ['Trout', 'Parachute Adams #14–16, Elk Hair Caddis #14–16, Pheasant Tail #14–18, Hare\'s Ear #12–16, Zebra Midge #18–20, Woolly Bugger #8–10 (olive and black), San Juan Worm, and an egg pattern for stocked fish.'],
+      ['Panfish and bass', 'Foam poppers #8–10, small bead-head nymphs #12–14, Woolly Bugger, Clouser Minnow #4–6.'],
+      ['Hook sizes', 'Bigger number = smaller fly. A #18 is tiny; a #6 is big.'],
+    ],
+  },
+  {
+    icon: '🌬️', title: 'How to Cast',
+    points: [
+      ['Overhead cast', 'Start with about 20–30 ft of line out. Lift the rod smoothly and stop sharply at about 1 o\'clock behind you. Pause so the line straightens out behind you, then push forward and stop at about 10 o\'clock. The stops make the cast, not strength.'],
+      ['Roll cast', 'No room behind you? Slowly draw the rod back so line hangs in a loop beside you, then snap the rod forward and down. The line rolls out across the water.'],
+      ['Mending', 'After the cast, flip a little line upstream with the rod tip so the current doesn\'t drag the fly faster than the water. A natural drift catches fish.'],
+      ['Practice', 'Practice on a lawn with a piece of yarn instead of a hook. Ten minutes a day helps more than an hour once.'],
+    ],
+  },
+  {
+    icon: '🏞️', title: 'Reading Trout Water',
+    points: [
+      ['Seams', 'Where fast water meets slow water. Trout sit in the slow side and grab food going by. The #1 spot to cast.'],
+      ['Riffles and runs', 'Shallow, choppy riffles carry food; the deeper run just below a riffle is prime water.'],
+      ['Pools', 'Deep, slow water. Fish the head (where water enters) and the tail-out (where it speeds up again).'],
+      ['Cover', 'Undercut banks, boulders, and logs break the current and give trout shade.'],
+      ['Approach', 'Trout face upstream. Walk in from downstream, stay low, and keep your shadow off the water.'],
+    ],
+  },
+  {
+    icon: '🪢', title: 'Fly Knots',
+    points: [
+      ['Fly to tippet', 'Improved clinch knot (see the Knots tab). Wet it before you pull it tight.'],
+      ['Tippet to leader', 'Double surgeon\'s knot: overlap the two lines, tie a simple overhand knot with both together, pass them through a second time, and pull tight.'],
+      ['Leader to fly line', 'Most fly lines come with a welded loop. Use a loop-to-loop connection to attach the leader.'],
+    ],
+  },
+  {
+    icon: '🐟', title: 'Trout Rules and Handling',
+    points: [
+      ['Permits', 'Many states require a trout permit or stamp on top of a fishing license, and trout parks may sell a daily tag. Check your state\'s rules before you go.'],
+      ['Special water', 'Some streams are flies-only, artificial-lures-only, or catch-and-release, with special size and bag limits. Posted signs and your state\'s regulations book are the final word.'],
+      ['Handling', 'Wet your hands before touching a trout, keep it in the water as much as you can, and use barbless hooks (pinch the barb flat with pliers) for easy release.'],
+      ['Water temperature', 'Trout need cold water. In summer heat, fish early in the morning and give them a break when the water gets warm.'],
+    ],
+  },
+];
 
 const KNOTS = [
   {
@@ -493,6 +614,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
     { key: 'lures',     label: '🪝 Lures' },
     { key: 'line',      label: '🧵 Line' },
     { key: 'knots',     label: '🪢 Knots' },
+    { key: 'fly',       label: '🪶 Fly' },
     { key: 'trouble',   label: '🛠️ Fix It' },
     { key: 'inventory', label: '📦 Starter Kit' },
     { key: 'stores',    label: '🛒 Where to Buy' },
@@ -504,6 +626,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
     { key: 'catfish',    label: '🐱 Catfish' },
     { key: 'bluegill',   label: '🫐 Bluegill' },
     { key: 'smallmouth', label: '🏔️ Smallmouth' },
+    { key: 'trout',      label: '🌈 Trout' },
   ];
 
   const INV_TABS = [
@@ -620,6 +743,34 @@ export default function NovaCastReference({ onClose, inline = false }) {
   );
 
   // ── LINE TAB ──────────────────────────────────────────────────────────────
+  const FlyTab = () => (
+    <div>
+      <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
+        New to the fly rod? Start here. In the Game Plan, pick <strong style={{ color: '#e8f0f8' }}>Fly Rod &amp; Reel</strong> as your reel and the plan switches to flies.
+      </div>
+      {FLY_TOPICS.map((t, i) => (
+        <div key={t.title} style={{ background: '#0f1f3d', border: '1px solid #1e3a5f', borderRadius: '14px', padding: '16px', marginBottom: '10px' }}>
+          <div onClick={() => toggle(`fly-${i}`)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+              <span style={{ fontSize: '22px' }}>{t.icon}</span>
+              <div style={{ fontWeight: '600', fontSize: '15px' }}>{t.title}</div>
+            </div>
+            {expanded === `fly-${i}` ? <ChevronUp size={16} color="#7a8ea6" /> : <ChevronDown size={16} color="#7a8ea6" />}
+          </div>
+          {expanded === `fly-${i}` && (
+            <div style={{ marginTop: '14px', borderTop: '1px solid #1e3a5f', paddingTop: '14px' }}>
+              {t.points.map(([label, text]) => (
+                <div key={label} style={{ fontSize: '12px', color: '#c0c8d8', marginBottom: '8px', lineHeight: '1.55' }}>
+                  <strong style={{ color: '#e8f0f8' }}>{label}:</strong> {text}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
   const LineTab = () => (
     <div>
       <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
@@ -1003,6 +1154,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
       {activeTab === 'lures'     && <LuresTab />}
       {activeTab === 'line'      && <LineTab />}
       {activeTab === 'knots'     && <KnotsTab />}
+      {activeTab === 'fly'       && <FlyTab />}
       {activeTab === 'trouble'   && <TroubleTab />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'stores'    && <StoresTab />}

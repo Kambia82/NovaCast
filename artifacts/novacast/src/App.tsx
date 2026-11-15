@@ -33,6 +33,7 @@ import {
   KNOT_GUIDES,
   getGamePlanABC,
   getBeginnerGuidance,
+  getTroutSeasonTip,
   getRetrieveSpeed,
   matchOwnedGear,
 } from './data/recommendations';
@@ -348,9 +349,10 @@ export default function App() {
 
   // ── CATCH-LOG PRE-FILL (only values NovaCast actually has) ────────────
   const currentLures = (): Lure[] => {
-    const { sky, water, temp, wind, pressure, fish, time } = state;
-    if (!sky && !water && !temp && !wind && !pressure) return getGeneralBestRecommendation(MONTH).lures;
-    return getLures(sky || 'partly', water || 'stained', temp || 'cool', fish || 'anything', time || 'morning', pressure || undefined);
+    const { sky, water, temp, wind, pressure, fish, time, reel } = state;
+    // The seasonal shortcut is bass-oriented; trout and fly fishing get their own picks.
+    if (!sky && !water && !temp && !wind && !pressure && fish !== 'trout' && reel !== 'fly') return getGeneralBestRecommendation(MONTH).lures;
+    return getLures(sky || 'partly', water || 'stained', temp || 'cool', fish || 'anything', time || 'morning', pressure || undefined, reel);
   };
   const getCatchDefaults = (): CatchDefaults => {
     const coords = getLocCoords();
@@ -407,22 +409,25 @@ export default function App() {
 
     if (isSkipped) {
       const general = getGeneralBestRecommendation(MONTH);
-      lures = general.lures; colors = general.colors; walmart = getWalmart(f, 'stained', t); proTip = general.tip;
-      mv = { title: 'Seasonal Best — ' + currentMonth, depthPct: 40, moveText: `You skipped conditions, so here's the ${currentMonth.toLowerCase()} best bet. ${general.tip}` };
+      const ownPicks = (f === 'trout' || state.reel === 'fly') && f !== 'catfish';
+      lures = ownPicks ? getLures(s, w, tp, f, t, undefined, state.reel) : general.lures;
+      colors = general.colors; walmart = getWalmart(f, 'stained', t, state.reel);
+      proTip = ownPicks ? getTroutSeasonTip(MONTH, state.reel) : general.tip;
+      mv = { title: 'Seasonal Best — ' + currentMonth, depthPct: 40, moveText: `You skipped conditions, so here's the ${currentMonth.toLowerCase()} best bet. ${proTip}` };
     } else {
       mv = getFishMovement(t, s);
       mv = applyRecentWeatherToDepth(mv, recentWeather);
       if (pressure) { const baroImpact = getBarometricImpact(pressure); if (baroImpact) mv = { ...mv, depthPct: Math.max(5, Math.min(95, mv.depthPct + baroImpact.depthAdj)) }; }
-      lures = getLures(s, w, tp, f, t, pressure || undefined);
+      lures = getLures(s, w, tp, f, t, pressure || undefined, state.reel);
       colors = getColors(s, w, t);
-      walmart = getWalmart(f, w, t);
+      walmart = getWalmart(f, w, t, state.reel);
       proTip = getProTip(s, w, tp, wind || 'light', f, t, loc || '', pressure || undefined);
     }
 
     const ownedMatches = matchOwnedGear(gear, fish, water);
-    const plan = getGamePlanABC(f, lures, ownedMatches);
-    const beginner = getBeginnerGuidance(f, time, sky);
-    const retrieve = getRetrieveSpeed(temp, pressure, time);
+    const plan = getGamePlanABC(f, lures, ownedMatches, state.reel);
+    const beginner = getBeginnerGuidance(f, time, sky, state.reel);
+    const retrieve = getRetrieveSpeed(temp, pressure, time, state.reel);
     const condText = describeConditions({ time, sky, water, temp, wind, pressure });
     const voiceConditions = [condText, weatherSummary && `Weather: ${weatherSummary}`].filter(Boolean).join('. ');
 

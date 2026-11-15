@@ -8,6 +8,7 @@ Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live
 - **Game Plan / On the Bank:** lure plan A → B → C with "switch when" tips, beginner guidance, "fish aren't biting?" help, weather pulled automatically.
 - **Tacklebox:** save your own gear; the plan points out what's already in your box.
 - **Catch Log:** optional, stored on your phone only.
+- **Trout and fly fishing:** pick Trout as your fish and Fly Rod & Reel as your reel; the plan switches to trout lures or flies. Learn & Fun has a new Fly section.
 - **Learn & Fun:** knots, line, reels, bait and the Fix It troubleshooting guide.
 - **AI coach:** built, but switched off until you choose the AI and add its key. Until then it uses built-in answers.
 

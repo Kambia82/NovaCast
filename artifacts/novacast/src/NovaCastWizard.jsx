@@ -16,6 +16,7 @@ const FISH_OPTIONS = [
   { key: 'crappie',    label: '🐠 Crappie',         desc: 'Docks, brush piles, spawning shallows' },
   { key: 'catfish',    label: '🐱 Catfish',          desc: 'Channel or flathead — rivers and deep holes' },
   { key: 'bluegill',   label: '🫐 Bluegill',         desc: 'Great for beginners and kids — always biting' },
+  { key: 'trout',      label: '🌈 Trout',            desc: 'Rainbow, brown, brook — cold streams, rivers, and stocked lakes' },
   { key: 'anything',   label: '🤷 Whatever bites',   desc: 'Open to anything — best all-around setup' },
 ];
 
@@ -23,7 +24,7 @@ const REEL_OPTIONS = [
   { key: 'spinning',   icon: '🎣', label: 'Spinning Reel',         desc: 'Open face with a bail arm. Most common setup.',        bestFor: 'Finesse baits, lighter line, most situations' },
   { key: 'spincast',   icon: '🎯', label: 'Spincast (Closed Face)', desc: 'Push-button reel. Classic Zebco style — easiest to use.',      bestFor: 'Beginners, kids, casual fishing' },
   { key: 'baitcaster', icon: '⚙️', label: 'Baitcaster',            desc: 'Sits on top of the rod. More accurate, takes practice.',        bestFor: 'Heavier lures, flipping, pitching, power fishing' },
-  { key: 'fly',        icon: '🪶', label: 'Fly Reel',               desc: 'Used with fly line. Completely different technique.',   bestFor: 'Streams, rivers, surface presentations' },
+  { key: 'fly',        icon: '🪶', label: 'Fly Rod & Reel',         desc: 'Casts the weight of the line. Your plan will be flies, not lures.',   bestFor: 'Trout streams, panfish and bass on poppers' },
 ];
 
 const RECENT_WEATHER_OPTIONS = [

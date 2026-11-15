@@ -32,6 +32,7 @@ const PILL_GROUPS: PillGroup[] = [
       { value: 'crappie', label: 'Crappie' },
       { value: 'bluegill', label: 'Bluegill' },
       { value: 'smallmouth', label: 'Smallmouth' },
+      { value: 'trout', label: 'Trout' },
       { value: 'anything', label: 'Anything' },
     ],
   },
