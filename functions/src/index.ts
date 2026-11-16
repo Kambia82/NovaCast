@@ -1,5 +1,9 @@
 import * as functions from 'firebase-functions/v1';
-import { queryNearbyWater } from './discovery';
+import { queryNearbyWater, distanceMiles, type NearbyWaterFeature, type WaterSource } from './discovery';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+
+initializeApp();
 import Anthropic from '@anthropic-ai/sdk';
 import { askCoach } from './coach';
 
@@ -15,8 +19,66 @@ function setCors(res: functions.Response): void {
 // Server-side proxy: the NovaCast client only ever calls this function. It
 // never talks to USGS 3DHP directly, so the browser's CORS/reachability
 // characteristics against nationalmap.gov are irrelevant to the app working.
+// ── NEARBY WATER CACHE ────────────────────────────────────────────────────
+// Water doesn't move, and USGS is sometimes very slow. Results are kept per
+// ~1 km grid square: in memory for this instance, and in Firestore
+// (`nearbyWaterCache`, server-only: client rules deny it) so every instance
+// and every later visit can answer at once. Fresh for 30 days; an older copy
+// is still served if USGS can't be reached at all.
+const CACHE_FRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const memCache = new Map<string, { at: number; features: NearbyWaterFeature[]; layerId: number; source?: WaterSource }>();
+const cacheKey = (lat: number, lon: number, r: number) => `${lat.toFixed(2)}_${lon.toFixed(2)}_${Math.round(r)}`;
+
+async function readCache(key: string) {
+  const mem = memCache.get(key);
+  if (mem) return mem;
+  try {
+    const doc = await getFirestore().collection('nearbyWaterCache').doc(key).get();
+    if (!doc.exists) return null;
+    const d = doc.data() as { at: number; layerId: number; json: string; source?: WaterSource };
+    const entry = { at: d.at, layerId: d.layerId, source: d.source, features: JSON.parse(d.json) as NearbyWaterFeature[] };
+    memCache.set(key, entry);
+    return entry;
+  } catch (err) {
+    functions.logger.warn('nearbyWater cache read failed', { message: err instanceof Error ? err.message : String(err) });
+    return null;
+  }
+}
+
+async function writeCache(key: string, features: NearbyWaterFeature[], layerId: number, source: WaterSource) {
+  const entry = { at: Date.now(), features, layerId, source };
+  memCache.set(key, entry);
+  if (memCache.size > 300) memCache.delete(memCache.keys().next().value as string);
+  try {
+    // GeoJSON has nested arrays, which Firestore can't store directly: keep it as a JSON string.
+    await getFirestore().collection('nearbyWaterCache').doc(key).set({ at: entry.at, layerId, source, json: JSON.stringify(features) });
+  } catch (err) {
+    functions.logger.warn('nearbyWater cache write failed', { message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** Cached results were measured from the grid square, not this exact spot: re-measure and re-sort. */
+/** 3DHP first; if it hasn't answered in 12 s (or fails / finds nothing), the USGS NHD backup. */
+async function findWater(lat: number, lon: number, radiusMeters: number) {
+  try {
+    const primary = await Promise.race([
+      queryNearbyWater(lat, lon, radiusMeters, '3dhp'),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('3dhp_slow')), 12000)),
+    ]);
+    if (primary.features.length > 0) return primary;
+  } catch (err) {
+    functions.logger.warn('nearbyWater: 3DHP slow or failed, using NHD', { message: err instanceof Error ? err.message : String(err) });
+  }
+  return queryNearbyWater(lat, lon, radiusMeters, 'nhd');
+}
+
+const fromHere = (features: NearbyWaterFeature[], lat: number, lon: number) => features
+  .map(f => ({ ...f, distanceMi: f.lat !== null && f.lon !== null ? distanceMiles(lat, lon, f.lat, f.lon) : f.distanceMi }))
+  .sort((a, b) => (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity));
+
 export const nearbyWater = functions
   .region('us-central1')
+  .runWith({ timeoutSeconds: 120, memory: '256MB' })
   .https.onRequest(async (req, res) => {
     setCors(res);
     if (req.method === 'OPTIONS') {
@@ -36,10 +98,23 @@ export const nearbyWater = functions
       return;
     }
 
+    const key = cacheKey(lat, lon, radiusMeters);
+    const cached = await readCache(key);
+    if (cached && Date.now() - cached.at < CACHE_FRESH_MS) {
+      res.status(200).json({ features: fromHere(cached.features, lat, lon), layerId: cached.layerId, source: cached.source ?? '3dhp', cached: true });
+      return;
+    }
+
     try {
-      const { features, layerId } = await queryNearbyWater(lat, lon, radiusMeters);
-      res.status(200).json({ features, layerId });
+      const { features, layerId, source } = await findWater(lat, lon, radiusMeters);
+      if (features.length > 0) await writeCache(key, features, layerId, source);
+      res.status(200).json({ features, layerId, source });
     } catch (err) {
+      if (cached) {
+        // USGS unreachable, but we have an older copy: water rarely changes.
+        res.status(200).json({ features: fromHere(cached.features, lat, lon), layerId: cached.layerId, source: cached.source ?? '3dhp', cached: true, stale: true });
+        return;
+      }
       functions.logger.error('nearbyWater failed', { message: err instanceof Error ? err.message : String(err) });
       res.status(502).json({ error: 'service_unreachable' });
     }
