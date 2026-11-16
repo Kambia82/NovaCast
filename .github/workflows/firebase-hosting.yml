@@ -68,6 +68,22 @@ jobs:
       - name: Write Firebase service account credentials
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "${{ runner.temp }}/firebase-service-account.json"
 
+      # Easy-to-remember link: fishintuition.web.app, a second Hosting site in
+      # the same project serving the same build (firebase.fishintuition.json).
+      # The create step only does anything the first time; both steps are
+      # non-blocking so the main site always deploys.
+      - name: Create the fishintuition Hosting site (first run only)
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+        run: npx firebase-tools@latest hosting:sites:get fishintuition --project novacast-26e4c --non-interactive || npx firebase-tools@latest hosting:sites:create fishintuition --project novacast-26e4c --non-interactive
+
+      - name: Deploy to fishintuition.web.app
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+        run: npx firebase-tools@latest deploy --only hosting --config firebase.fishintuition.json --project novacast-26e4c --non-interactive
+
       # --force lets firebase-tools set up the Artifact Registry cleanup policy
       # (run #38 failed with "could not set up cleanup policy" otherwise).
       - name: Deploy Cloud Functions (nearbyWater)

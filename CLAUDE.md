@@ -152,6 +152,7 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - **Conditions box** starts closed when anything is set and closes itself after the weather fills in, showing a one-line summary to tap.
   - Tests: new browser suite (23 checks) plus smoke 15, recon 22, issues 16, spots, trout, slow, fix (3 old checks updated for the moved coach/spot tips). **Phone check needed.**
   - **Part 2 (not started, needs go-ahead after the phone test):** mark the starting bank on a map of the lake from its outline + wind (feature #10 A, pulled forward) and an "I'm here" tap-to-place-yourself for bad phone GPS.
+- **Easy link fishintuition.web.app (owner: "go ahead with the free link", 2026-11-16):** second Firebase Hosting site in the same project, same build. CI creates the site on first run if missing (`hosting:sites:get || hosting:sites:create fishintuition`) and deploys it with `firebase.fishintuition.json`; both steps are non-blocking so `novacast-26e4c.web.app` always deploys. The coach endpoint now allows the fishintuition origins. Things saved on the phone (spots, gear, catches, today's water) are per web address, so they don't carry over from the old link. A paid domain (e.g. fishintuition.com) is still the owner's call.
 - **Priority 8 (paywall feedback collection)** — Not started.
 
 ## Key architecture pointers

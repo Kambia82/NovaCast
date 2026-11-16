@@ -130,6 +130,8 @@ export const nearbyWater = functions
 const COACH_ALLOWED_ORIGINS = new Set([
   'https://novacast-26e4c.web.app',
   'https://novacast-26e4c.firebaseapp.com',
+  'https://fishintuition.web.app',
+  'https://fishintuition.firebaseapp.com',
 ]);
 const isAllowedOrigin = (origin: string) =>
   COACH_ALLOWED_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
