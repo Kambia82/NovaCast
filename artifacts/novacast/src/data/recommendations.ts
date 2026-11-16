@@ -452,6 +452,30 @@ const TIME_TO_GIVE: Record<string, string> = {
 };
 
 /** Retrieve-speed guidance from temperature, pressure trend, and time of day. */
+/** Shopping items for the lures/flies in today's Plan A → B → C, so the list follows the conditions. */
+export function planShoppingItems(plan: PlanStep[]): WalmartItem[] {
+  return plan.map(p => ({
+    name: p.lure,
+    detail: `For Plan ${p.letter} (${p.title.toLowerCase()})${p.owned ? `: you already have "${p.owned}" in your box` : ''}.`,
+    price: '',
+  }));
+}
+
+/** Basics every trip needs, adjusted for the reel and fish. No prices: they go stale. */
+export function shoppingBasics(fish: string, reel?: string | null): WalmartItem[] {
+  const light = fish === 'trout' || fish === 'bluegill' || fish === 'crappie';
+  return [
+    reel === 'fly'
+      ? { name: 'Tippet (5X) and a couple of 9 ft leaders', detail: 'The clear line between your fly line and the fly. Thinner (higher X) for small flies and clear water.', price: '' }
+      : { name: light ? '4–6 lb monofilament line' : fish === 'catfish' ? '15–20 lb monofilament line' : '8–10 lb monofilament line', detail: 'Mono is cheap, forgiving and easy to tie. Respool if your line is old, kinky or faded.', price: '' },
+    fish === 'catfish'
+      ? { name: 'Circle hooks (#2–2/0) and egg sinkers', detail: 'Circle hooks set themselves: just reel when the rod loads up.', price: '' }
+      : { name: light ? 'Small hooks (#8–#12), small bobbers, split shot' : 'Assorted hooks, bobbers and split shot', detail: 'For worms and live bait when lures aren\'t working.', price: '' },
+    { name: 'Needle-nose pliers or a hook remover', detail: 'For getting hooks out safely and pinching barbs.', price: '' },
+    { name: 'Fishing license', detail: fish === 'trout' ? 'Plus a trout permit or stamp if your state requires one. Buy online from your state or at the sporting goods counter.' : 'Buy online from your state wildlife agency or at the sporting goods counter.', price: '' },
+  ];
+}
+
 /** Seasonal note for trout / fly fishing when the angler skipped conditions. */
 export function getTroutSeasonTip(month: number, reel?: string | null): string {
   const m = month; // 0 = January

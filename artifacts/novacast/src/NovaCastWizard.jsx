@@ -1,8 +1,9 @@
 // NovaCastWizard.jsx
 // Flow: target fish → reel → time → conditions → recent weather → location (optional)
 
-import { useState, useCallback } from 'react';
-import { fetchWeatherAutoFill } from './lib/weather';
+import { useState, useCallback, useEffect } from 'react';
+import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
+import { moonPhase as getMoonPhase, daySlots, fmtRange, fmtTime } from './lib/astro';
 import {
   Navigation, Cloud, RefreshCw, Thermometer, Wind, Droplets,
   ChevronLeft, MapPin, ExternalLink, Search,
@@ -57,42 +58,6 @@ function formatDist(miles) {
   return `${Math.round(miles * 10) / 10} mi`;
 }
 
-// Moon phase calculation
-function getMoonPhase() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const day = now.getDate();
-  let c = 0, e = 0, jd = 0;
-  if (month < 3) { const y = year - 1; const m = month + 12; jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day - 1524.5; } 
-  else { jd = Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day - 1524.5; }
-  const phase = ((jd - 2451550.1) / 29.530588) % 1;
-  const p = phase < 0 ? phase + 1 : phase;
-  if (p < 0.0625 || p >= 0.9375) return { name: 'New Moon', icon: '🌑', feedRating: 5, tip: 'New moon = peak feeding. Fish are most active. Best day to be out.' };
-  if (p < 0.1875) return { name: 'Waxing Crescent', icon: '🌒', feedRating: 3, tip: 'Feeding activity building. Good fishing, especially at dawn and dusk.' };
-  if (p < 0.3125) return { name: 'First Quarter', icon: '🌓', feedRating: 3, tip: 'Decent feeding windows. Work structure thoroughly.' };
-  if (p < 0.4375) return { name: 'Waxing Gibbous', icon: '🌔', feedRating: 4, tip: 'Feeding improving as full moon approaches. Evening bite especially strong.' };
-  if (p < 0.5625) return { name: 'Full Moon', icon: '🌕', feedRating: 5, tip: 'Full moon = peak feeding, especially at night. Fish feed heavily all day.' };
-  if (p < 0.6875) return { name: 'Waning Gibbous', icon: '🌖', feedRating: 4, tip: 'Still strong feeding activity post-full moon. Great few days to fish.' };
-  if (p < 0.8125) return { name: 'Last Quarter', icon: '🌗', feedRating: 3, tip: 'Moderate feeding. Focus on dawn and dusk windows.' };
-  return { name: 'Waning Crescent', icon: '🌘', feedRating: 2, tip: 'Slower feeding period. Go finesse and slow your presentation down.' };
-}
-
-// Solunar feeding windows
-function getSolunarWindows() {
-  const now = new Date();
-  const moonPhase = getMoonPhase();
-  const hour = now.getHours();
-  // Simplified solunar — actual implementation would use moon rise/set
-  const windows = [
-    { time: '5:30 AM – 7:30 AM', type: 'Major', strength: moonPhase.feedRating >= 4 ? 'Strong' : 'Moderate' },
-    { time: '11:45 AM – 1:45 PM', type: 'Minor', strength: 'Moderate' },
-    { time: '6:00 PM – 8:00 PM', type: 'Major', strength: moonPhase.feedRating >= 4 ? 'Strong' : 'Moderate' },
-    { time: '11:30 PM – 1:30 AM', type: 'Minor', strength: 'Moderate' },
-  ];
-  return windows;
-}
-
 // Wind direction fishing tip
 function getWindDirectionTip(windSpeed) {
   if (windSpeed === 'calm') return { tip: 'Calm water — fish can see everything. Go finesse and natural colors. Work slowly.', favorable: true };
@@ -143,7 +108,10 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
 
   const moonPhase = getMoonPhase();
   const spawnStage = getSpawnStage(new Date().getMonth());
-  const solunarWindows = getSolunarWindows();
+  // Real sunrise/sunset for where the angler is (or was last), so the time
+  // buttons and "best times" match the actual low-light windows today.
+  const slotPos = state.locLat && state.locLon ? { lat: state.locLat, lon: state.locLon } : lastKnownPosition();
+  const slots = daySlots(slotPos);
 
   const TOTAL = 6;
 
@@ -243,6 +211,12 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
     }, () => { setWeatherStatus('Location permission denied.'); setWeatherLoading(false); });
   }, []);
 
+  // Conditions step: pull the weather automatically the first time it opens.
+  useEffect(() => {
+    if (screen === 3 && !weatherLoaded && !weatherLoading && !state.sky && !state.temp && !state.wind) loadWeather();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
+
   // ── STYLES ────────────────────────────────────────────────────────────────
 
   const st = {
@@ -337,7 +311,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
         <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
           <span style={{ fontSize: '20px' }}>{moonPhase.icon}</span>
           <div>
-            <div style={{ fontSize: '12px', fontWeight: '600', color: '#00e5c7', marginBottom: '2px' }}>{moonPhase.name} — Feeding {'⭐'.repeat(moonPhase.feedRating)}</div>
+            <div style={{ fontSize: '12px', fontWeight: '600', color: '#00e5c7', marginBottom: '2px' }}>{moonPhase.name} ({moonPhase.illumination}% lit){moonPhase.strong ? ' — strong feeding period' : ''}</div>
             <div style={{ fontSize: '11px', color: '#7a8ea6', lineHeight: '1.4' }}>{moonPhase.tip}</div>
           </div>
         </div>
@@ -397,28 +371,24 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
         <div style={st.stepLabel}>Step 3 of {TOTAL}</div>
         <div style={st.heading}>What Time Are You Going?</div>
 
-        {/* Solunar windows */}
+        {/* Best times: built from today's real sunrise and sunset */}
         <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.15)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '600', color: '#00e5c7', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '1px' }}>🎯 Today's Peak Feeding Windows</div>
-          {solunarWindows.map((w, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0', borderBottom: i < solunarWindows.length - 1 ? '1px solid rgba(0,229,199,0.1)' : 'none' }}>
-              <span style={{ fontSize: '12px', color: '#e8f0f8' }}>{w.time}</span>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '999px', background: w.type === 'Major' ? 'rgba(0,229,199,0.2)' : 'rgba(92,200,224,0.15)', color: w.type === 'Major' ? '#00e5c7' : '#5cc8e0', fontWeight: '600' }}>{w.type}</span>
-                <span style={{ fontSize: '10px', color: '#7a8ea6' }}>{w.strength}</span>
-              </div>
-            </div>
-          ))}
-          <div style={{ fontSize: '10px', color: '#7a8ea6', marginTop: '6px' }}>Based on moon position · {moonPhase.name}</div>
+          <div style={{ fontSize: '11px', fontWeight: '600', color: '#00e5c7', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '1px' }}>🎯 Best Times Today</div>
+          <div style={{ fontSize: '12px', color: '#e8f0f8', padding: '3px 0' }}>🌅 Dawn {fmtRange(slots.ranges.dawn)}{slots.sun ? ` · sunrise ${fmtTime(slots.sun.sunrise)}` : ''}</div>
+          <div style={{ fontSize: '12px', color: '#e8f0f8', padding: '3px 0' }}>🌇 Evening {fmtRange(slots.ranges.evening)}{slots.sun ? ` · sunset ${fmtTime(slots.sun.sunset)}` : ''}</div>
+          <div style={{ fontSize: '11px', color: '#7a8ea6', marginTop: '6px', lineHeight: '1.5' }}>
+            Most fish feed hardest in the low light around sunrise and sunset. Overcast days stretch those windows. {moonPhase.icon} {moonPhase.tip}
+            {slots.approximate && <><br />Times are approximate until we know where you're fishing.</>}
+          </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          <Pill groupKey="time" val="night"     label="🌙 Night (10pm–5am)" />
-          <Pill groupKey="time" val="dawn"      label="🌅 Dawn (5–8am)" />
-          <Pill groupKey="time" val="morning"   label="☀️ Morning (8–11am)" />
-          <Pill groupKey="time" val="midday"    label="🌞 Midday (11am–3pm)" />
-          <Pill groupKey="time" val="afternoon" label="🌤️ Afternoon (3–6pm)" />
-          <Pill groupKey="time" val="evening"   label="🌇 Evening (6–10pm)" />
+          <Pill groupKey="time" val="dawn"      label={`🌅 Dawn (${fmtRange(slots.ranges.dawn)}) ⭐`} />
+          <Pill groupKey="time" val="morning"   label={`☀️ Morning (${fmtRange(slots.ranges.morning)})`} />
+          <Pill groupKey="time" val="midday"    label={`🌞 Midday (${fmtRange(slots.ranges.midday)})`} />
+          {slots.ranges.afternoon[1] > slots.ranges.afternoon[0] && <Pill groupKey="time" val="afternoon" label={`🌤️ Afternoon (${fmtRange(slots.ranges.afternoon)})`} />}
+          <Pill groupKey="time" val="evening"   label={`🌇 Evening (${fmtRange(slots.ranges.evening)}) ⭐`} />
+          <Pill groupKey="time" val="night"     label={`🌙 Night (${fmtRange(slots.ranges.night)})`} />
         </div>
       </div>
       <ErrorMsg />
@@ -444,7 +414,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
             {weatherLoading ? 'Getting Weather...' : 'Auto-Fill from My Location'}
           </button>
           {weatherStatus && <div style={{ fontSize: '12px', color: '#00e5c7', textAlign: 'center', marginBottom: '8px' }}>{weatherStatus}</div>}
-          {weatherLoaded && <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: '#00e5c7', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: '#7a8ea6' }}>Sky, temp, and wind auto-filled. Pressure is filled only when the forecast shows a trend. Set water color yourself — weather can't tell clarity.</span></div>}
+          {weatherLoaded && <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '8px', padding: '10px', fontSize: '12px', color: '#00e5c7', marginBottom: '14px' }}>{weatherLoaded}<br /><span style={{ color: '#7a8ea6' }}>Sky, temperature, wind and pressure are filled in for you. Set water color yourself: weather can't tell clarity.</span></div>}
 
           <div style={{ marginBottom: '14px' }}>
             <div style={{ ...st.sectionLabel, display: 'flex', alignItems: 'center', gap: '6px' }}><Cloud size={13} /> Sky</div>
@@ -491,8 +461,8 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
           </div>
 
           <div>
-            <div style={st.sectionLabel}>📊 Barometric Pressure <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: '0', color: '#5cc8e0', fontSize: '11px' }}>— auto-filled above or select manually</span></div>
-            <div style={{ fontSize: '12px', color: '#7a8ea6', marginBottom: '8px' }}>Pressure changes affect fish behavior more than almost anything else.</div>
+            <div style={st.sectionLabel}>📊 Barometric Pressure <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: '0', color: '#5cc8e0', fontSize: '11px' }}>— optional, filled in from the weather</span></div>
+            <div style={{ fontSize: '12px', color: '#7a8ea6', marginBottom: '8px' }}>Air pressure changing before and after a storm changes how fish bite. You don't need to know it: we fill it in from the weather, and if it's blank the plan still works.</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <Pill groupKey="pressure" val="falling" label="📉 Falling — fish feeding hard" />
               <Pill groupKey="pressure" val="steady_low" label="🫧 Low — fish sluggish" />
