@@ -4,16 +4,7 @@
 // read at request time (and cached in memory for the life of this function
 // instance) so this keeps working if USGS renumbers or renames fields.
 
-const FEATURE_SERVER = 'https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer';
-
-interface WaterbodyLayer {
-  id: number;
-  fields: string[];
-}
-
-let cachedLayer: WaterbodyLayer | null = null;
-let cachedLayerAt = 0;
-const LAYER_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12h — cheap insurance against USGS restructuring the service without a redeploy
+export type WaterSource = '3dhp' | 'nhd';
 
 async function fetchJson(url: string, timeoutMs: number): Promise<any> {
   const controller = new AbortController();
@@ -31,25 +22,56 @@ async function fetchJson(url: string, timeoutMs: number): Promise<any> {
   }
 }
 
-export async function discoverWaterbodyLayer(): Promise<WaterbodyLayer> {
-  if (cachedLayer && Date.now() - cachedLayerAt < LAYER_CACHE_TTL_MS) return cachedLayer;
 
-  const dir = await fetchJson(`${FEATURE_SERVER}?f=json`, 10000);
+// Two USGS services with the same kind of data. 3DHP is the newer one and
+// the primary; the older National Hydrography Dataset (NHD, high resolution)
+// is the backup for when 3DHP is slow (it took 44-90 s per query on
+// 2026-11-16 while NHD answered in under a second).
+const SOURCES: Record<WaterSource, { base: string; match: (l: any) => boolean }> = {
+  '3dhp': {
+    base: 'https://3dhp.nationalmap.gov/arcgis/rest/services/usgs_3dhp_all/FeatureServer',
+    match: (l) => /waterbody/i.test(l.name) && l.geometryType === 'esriGeometryPolygon',
+  },
+  nhd: {
+    base: 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer',
+    // MapServer layer lists don't always carry geometryType; the large-scale
+    // waterbody layer is the high-resolution one (includes small ponds).
+    match: (l) => /^waterbody\s*-\s*large scale$/i.test(l.name),
+  },
+};
+
+interface WaterbodyLayer {
+  id: number;
+  fields: string[];
+}
+
+const cachedLayers: Partial<Record<WaterSource, { layer: WaterbodyLayer; at: number }>> = {};
+const LAYER_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12h: cheap insurance against USGS restructuring the service without a redeploy
+
+export async function discoverWaterbodyLayer(source: WaterSource = '3dhp'): Promise<WaterbodyLayer> {
+  const hit = cachedLayers[source];
+  if (hit && Date.now() - hit.at < LAYER_CACHE_TTL_MS) return hit.layer;
+  const { base, match: isWaterbody } = SOURCES[source];
+
+  const dir = await fetchJson(`${base}?f=json`, 10000);
   const candidates: any[] = [...(dir.layers ?? []), ...(dir.tables ?? [])];
-  const match = candidates.find(
-    (l) => typeof l.name === 'string' && /waterbody/i.test(l.name) && l.geometryType === 'esriGeometryPolygon'
-  );
+  const match = candidates.find((l) => typeof l.name === 'string' && isWaterbody(l));
   if (!match) {
     throw new Error('waterbody_layer_not_found');
   }
 
-  const meta = await fetchJson(`${FEATURE_SERVER}/${match.id}?f=json`, 10000);
+  const meta = await fetchJson(`${base}/${match.id}?f=json`, 10000);
   const fields: string[] = Array.isArray(meta.fields) ? meta.fields.map((f: any) => f.name).filter(Boolean) : [];
 
-  cachedLayer = { id: match.id, fields };
-  cachedLayerAt = Date.now();
-  return cachedLayer;
+  const layer = { id: match.id, fields };
+  cachedLayers[source] = { layer, at: Date.now() };
+  return layer;
 }
+
+/** NHD stores the feature type as a numeric code family (FTYPE). */
+const NHD_FTYPE: Record<string, string> = {
+  '390': 'LakePond', '436': 'Reservoir', '466': 'SwampMarsh', '361': 'Playa', '493': 'Estuary', '378': 'Ice Mass',
+};
 
 function pickField(fields: string[], patterns: RegExp[]): string | null {
   for (const pattern of patterns) {
@@ -60,7 +82,7 @@ function pickField(fields: string[], patterns: RegExp[]): string | null {
 }
 
 const toRad = (d: number) => (d * Math.PI) / 180;
-function distanceMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+export function distanceMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 3959;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
@@ -152,8 +174,9 @@ export interface NearbyWaterFeature {
   geometry: any;
 }
 
-export async function queryNearbyWater(lat: number, lon: number, radiusMeters: number): Promise<{ features: NearbyWaterFeature[]; layerId: number }> {
-  const layer = await discoverWaterbodyLayer();
+export async function queryNearbyWater(lat: number, lon: number, radiusMeters: number, source: WaterSource = '3dhp'): Promise<{ features: NearbyWaterFeature[]; layerId: number; source: WaterSource }> {
+  const layer = await discoverWaterbodyLayer(source);
+  const base = SOURCES[source].base;
   const nameField = pickField(layer.fields, [/^gnis_?name$/i, /^name$/i, /^gnisidlabel$/i, /name/i]);
   const typeField = pickField(layer.fields, [/^ftype$/i, /^f_?type$/i, /^featuretypelabel$/i, /typelabel/i, /featuretype/i, /^type$/i]);
 
@@ -192,12 +215,21 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
       maxAllowableOffset: '0.00005', // ~5 m simplification keeps payloads small
       resultRecordCount: String(limit),
     });
-    const geojson = await fetchJson(`${FEATURE_SERVER}/${layer.id}/query?${qs.toString()}`, 15000);
+    // USGS can be slow (34 s for a count query on 2026-11-16); give each query room.
+    const geojson = await fetchJson(`${base}/${layer.id}/query?${qs.toString()}`, 30000);
     return Array.isArray(geojson.features) ? geojson.features : [];
   };
 
   // 1) The closest water of any size, searching outward in rings so the nearest
   //    always come back (one big query returns an arbitrary subset).
+  // The "notable lakes" query (step 2) starts now, in parallel with the rings.
+  const notableWhere: string[] = [];
+  if (nameField) notableWhere.push(`${nameField} IS NOT NULL`);
+  if (areaField) notableWhere.push(`${areaField} >= ${NOTABLE_MIN_SQKM}`);
+  const notableP: Promise<any[]> = notableWhere.length
+    ? query(radiusMeters, notableWhere.join(' OR '), 200).catch(() => [])
+    : Promise.resolve([]);
+
   const ringsMeters = [3000, 8000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
   for (const ringMeters of ringsMeters) {
     add(await query(ringMeters, '1=1', 100));
@@ -209,21 +241,14 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   //    unnamed ponds close by fill the list and the lakes people actually fish
   //    a few miles away never appear. (Real test, Murphy MO: 903 waters within
   //    15 mi, 48 named; the nearest 25 were all within 3.5 mi.)
-  const notable: string[] = [];
-  if (nameField) notable.push(`${nameField} IS NOT NULL`);
-  if (areaField) notable.push(`${areaField} >= ${NOTABLE_MIN_SQKM}`);
-  if (notable.length) {
-    try {
-      add(await query(radiusMeters, notable.join(' OR '), 200));
-    } catch {
-      // Notable lakes are an addition; the nearest results still stand.
-    }
-  }
+  // Notable lakes are an addition; if that query failed, the nearest results still stand.
+  add(await notableP);
 
   const features: NearbyWaterFeature[] = rawFeatures.map((f) => {
     const props = f.properties ?? {};
     const rawName: string | null = nameField ? (props[nameField] || null) : null;
-    const typeRaw: string | null = typeField ? String(props[typeField] ?? '') : null;
+    const typeVal: string | null = typeField ? String(props[typeField] ?? '') : null;
+    const typeRaw = typeVal && NHD_FTYPE[typeVal] ? NHD_FTYPE[typeVal] : typeVal;
     const ring = outerRing(f.geometry);
     const centroid = ring ? centroidOf(ring) : null;
 
@@ -242,5 +267,5 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
     .sort((a, b) => (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity))
     .slice(0, MAX_RESULTS);
 
-  return { features, layerId: layer.id };
+  return { features, layerId: layer.id, source };
 }

@@ -14,7 +14,7 @@ interface CuratedWaterBody {
 interface OsmWaterBody {
   id: string;
   name: string; lat: number; lon: number; type: string; distance: number;
-  source?: 'osm' | '3dhp';
+  source?: WaterSrc;
   isNamed?: boolean;
   areaAcres?: number | null;
   geometry?: any;
@@ -43,13 +43,15 @@ interface Props {
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
+type WaterSrc = 'osm' | '3dhp' | 'nhd';
 
 // Honest provenance labels — assigned from where each result actually came from.
-const SOURCE_LABEL: Record<'osm' | '3dhp', string> = {
+const SOURCE_LABEL: Record<WaterSrc, string> = {
   '3dhp': 'USGS 3DHP',
+  nhd: 'USGS NHD',
   osm: 'OpenStreetMap',
 };
-const sourceBadge = (w: { source?: 'osm' | '3dhp' }, curated: boolean) => {
+const sourceBadge = (w: { source?: WaterSrc }, curated: boolean) => {
   const parts: string[] = [];
   if (curated) parts.push('FishINtuition database');
   if (w.source) parts.push(SOURCE_LABEL[w.source]);
@@ -208,7 +210,7 @@ function overpass(query: string, perServerMs = 15000): Promise<Response> {
 
 async function fetchNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[]> {
   const query = `[out:json][timeout:25];(way["natural"="water"](around:24000,${lat},${lon});way["waterway"="riverbank"](around:24000,${lat},${lon});way["water"~"lake|pond|reservoir"](around:24000,${lat},${lon});relation["natural"="water"](around:24000,${lat},${lon}););out body;>;out skel qt;`;
-  const res = await overpass(query);
+  const res = await overpass(query, 12000);
   const data = await res.json();
   const nodes: Record<number, { lat: number; lon: number }> = {};
   data.elements.forEach((el: any) => { if (el.type === 'node' && el.lat && el.lon) nodes[el.id] = { lat: el.lat, lon: el.lon }; });
@@ -237,9 +239,11 @@ async function fetchNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[
 const NEARBY_WATER_FN_URL = 'https://us-central1-novacast-26e4c.cloudfunctions.net/nearbyWater';
 
 async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]> {
-  const res = await fetchWithTimeout(`${NEARBY_WATER_FN_URL}?lat=${lat}&lon=${lon}`, {}, 15000);
-  if (!res.ok) throw new Error(`3DHP proxy returned an error (${res.status}).`);
+  // The server tries USGS 3DHP, then switches to USGS NHD if 3DHP is slow, so allow it time.
+  const res = await fetchWithTimeout(`${NEARBY_WATER_FN_URL}?lat=${lat}&lon=${lon}`, {}, 45000);
+  if (!res.ok) throw new Error(`Water-data service returned an error (${res.status}).`);
   const data = await res.json();
+  const src: WaterSrc = data.source === 'nhd' ? 'nhd' : '3dhp';
   const features: any[] = Array.isArray(data.features) ? data.features : [];
   return features
     .filter(f => typeof f.lat === 'number' && typeof f.lon === 'number')
@@ -252,7 +256,7 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
       lon: f.lon,
       type: f.featureType || 'water',
       distance: typeof f.distanceMi === 'number' ? f.distanceMi : calcDist(lat, lon, f.lat, f.lon),
-      source: '3dhp' as const,
+      source: src,
       isNamed: !!f.isNamed,
       areaAcres: typeof f.areaAcres === 'number' ? f.areaAcres : null,
       geometry: f.geometry ?? null,
@@ -372,6 +376,26 @@ function applyOsmNames(results: OsmWaterBody[], named: { name: string; lat: numb
 // 3DHP is the primary discovery source; Overpass is a silent fallback if the
 // 3DHP proxy errors or comes back empty. Each result carries its real
 // `source` so the UI can label where it came from (never a guessed badge).
+// Last few successful searches, per ~1 km square, so coming back to Recon in
+// the same area shows results at once (and still works if the services are down).
+const RECON_CACHE_KEY = 'novacast_recon_cache';
+const reconCacheKey = (lat: number, lon: number) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+function readReconCache(lat: number, lon: number): { at: number; results: OsmWaterBody[] } | null {
+  try {
+    const all = JSON.parse(localStorage.getItem(RECON_CACHE_KEY) || '{}');
+    return all[reconCacheKey(lat, lon)] ?? null;
+  } catch { return null; }
+}
+function writeReconCache(lat: number, lon: number, results: OsmWaterBody[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(RECON_CACHE_KEY) || '{}');
+    all[reconCacheKey(lat, lon)] = { at: Date.now(), results };
+    const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+    for (const k of keys.slice(3)) delete all[k];
+    localStorage.setItem(RECON_CACHE_KEY, JSON.stringify(all));
+  } catch { /* storage full or blocked: just don't cache */ }
+}
+
 async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBody[]> {
   let results: OsmWaterBody[] = [];
   let threeDhpFailed = false;
@@ -396,6 +420,11 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
 
 export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
+  /** What the loading screen says right now. */
+  const [progress, setProgress] = useState('');
+  /** Set when the list on screen came from this phone's saved copy, not a fresh search. */
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
+  const searchId = useRef(0);
   const [userPos, setUserPos] = useState<{ lat: number; lon: number } | null>(null);
   const [nearby, setNearby] = useState<OsmWaterBody[]>([]);
   const [error, setError] = useState('');
@@ -511,34 +540,64 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
 
+  /**
+   * Find water around a point. A saved copy from the last 2 weeks is shown as-is
+   * (lakes don't move; the angler can tap Refresh). Otherwise search fresh, and
+   * fall back to an older saved copy if the services can't be reached.
+   */
+  const runSearch = useCallback(async (id: number, lat: number, lon: number, force = false) => {
+    const saved = readReconCache(lat, lon);
+    if (!force && saved && saved.results.length > 0 && Date.now() - saved.at < 14 * 24 * 3600 * 1000) {
+      setCachedAt(saved.at);
+      await showResults(saved.results, lat, lon);
+      return;
+    }
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      if (saved?.results.length) { setCachedAt(saved.at); await showResults(saved.results, lat, lon); return; }
+      setError('Your device appears to be offline.'); setReconState('gate'); return;
+    }
+    setReconState('locating');
+    setProgress('Finding lakes and ponds near you…');
+    const slow = setTimeout(() => { if (id === searchId.current) setProgress('Still looking. The national map service is slow right now, so this can take up to a minute…'); }, 10000);
+    try {
+      const results = await discoverNearbyWater(lat, lon);
+      if (id !== searchId.current) return;
+      if (results.length === 0) { setError('No lakes or ponds were found within about 15 miles.'); setReconState('gate'); return; }
+      writeReconCache(lat, lon, results);
+      setCachedAt(null);
+      await showResults(results, lat, lon);
+    } catch (err) {
+      if (id !== searchId.current) return;
+      if (saved?.results.length) { setCachedAt(saved.at); await showResults(saved.results, lat, lon); return; }
+      setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
+      setReconState('gate');
+    } finally {
+      clearTimeout(slow);
+    }
+  }, [showResults]);
+
+  const refreshSearch = () => {
+    const p = here ?? userPos;
+    if (!p) return;
+    const id = ++searchId.current;
+    runSearch(id, p.lat, p.lon, true);
+  };
+
   const enableLocation = useCallback(() => {
     if (!navigator.geolocation) { setError('This device has no location support. Search manually instead.'); setReconState('manual'); return; }
-    setReconState('locating'); setError('');
+    setReconState('locating'); setError(''); setProgress('Getting your location…');
+    const id = ++searchId.current;
     const onFix = async (pos: GeolocationPosition) => {
+      if (id !== searchId.current) return; // the angler backed out or started another search
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
       livePos.current = null;
       setUsingDevice(true);
       setHere({ lat, lon, acc: pos.coords.accuracy });
       setUserPos({ lat, lon });
-      if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
-        setError('Your device appears to be offline.');
-        setReconState('gate');
-        return;
-      }
-      try {
-        const results = await discoverNearbyWater(lat, lon);
-        if (results.length === 0) {
-          setError('No nearby waterbodies were found.');
-          setReconState('gate');
-          return;
-        }
-        await showResults(results, lat, lon);
-      } catch (err) {
-        setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
-        setReconState('gate');
-      }
+      await runSearch(id, lat, lon);
     };
     const onDenied = () => {
+      if (id !== searchId.current) return;
       setError('Location was denied. You can search a place manually instead.');
       setReconState('manual');
     };
@@ -548,8 +607,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
     navigator.geolocation.getCurrentPosition(onFix, (err) => {
       if (err.code === err.PERMISSION_DENIED) { onDenied(); return; }
       navigator.geolocation.getCurrentPosition(onFix, onDenied, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-  }, [showResults]);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  }, [runSearch]);
+
+  const cancelSearch = () => { searchId.current++; setProgress(''); setReconState('manual'); };
 
   const searchManual = useCallback(async () => {
     if (!manualQuery.trim()) return;
@@ -575,20 +636,14 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       setUsingDevice(false);
       setHere(null);
       setUserPos({ lat, lon });
-      const results = await discoverNearbyWater(lat, lon);
-      if (results.length === 0) {
-        setError('No nearby waterbodies were found.');
-        setManualLoading(false);
-        return;
-      }
       setManualLoading(false);
-      await showResults(results, lat, lon);
+      await runSearch(++searchId.current, lat, lon);
       return;
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "We couldn't reach the water-data service right now. Try again in a moment.");
     }
     setManualLoading(false);
-  }, [manualQuery, showResults]);
+  }, [manualQuery, runSearch]);
 
   // Init / update Leaflet map whenever we land in 'map' state
   useEffect(() => {
@@ -778,9 +833,14 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
 
   if (reconState === 'locating') {
     return (
-      <div className="animate-fade-up pt-20 text-center">
+      <div className="animate-fade-up pt-8 pb-6">
         {backButton}
-        <div className="text-sm text-[#A8C8D8]">Finding water near you...</div>
+        <div className="text-center pt-14" role="status" aria-live="polite">
+          <div className="w-10 h-10 mx-auto mb-5 rounded-full border-2 border-[#1A3346] border-t-[#7CCBE8] animate-spin" />
+          <div className="text-sm text-[#C8E4F0] mb-2">{progress || 'Finding water near you…'}</div>
+          <div className="text-[11px] text-[#4A6878] max-w-[280px] mx-auto leading-relaxed">Searching USGS map data for lakes and ponds within about 15 miles.</div>
+          <button onClick={cancelSearch} className="mt-8 text-xs text-[#4A6878] hover:text-[#7CCBE8] underline underline-offset-2">Cancel and search a place instead</button>
+        </div>
       </div>
     );
   }
@@ -832,6 +892,12 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
         </button>
       </div>
 
+      {cachedAt && (
+        <div className="text-[11px] text-[#4A6878] mb-3 px-1">
+          Saved from your search on {new Date(cachedAt).toLocaleDateString()}.{' '}
+          <button onClick={refreshSearch} className="text-[#7CCBE8] underline underline-offset-2">Refresh</button>
+        </div>
+      )}
       {usingDevice && here && here.acc > 150 && (
         <div className="text-[11px] text-[#E6B45A] leading-relaxed mb-3 px-1">
           Your phone only knows your location to within about {here.acc >= 300 ? `${(here.acc / 1609).toFixed(1)} mi` : `${Math.round(here.acc * 3.28 / 50) * 50} ft`} (shaded circle). For a sharper fix, turn on Precise location in your phone's location settings, or step outside. Distances update as it improves.
