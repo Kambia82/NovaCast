@@ -34,6 +34,8 @@ export interface CoachContext {
   ownedGear?: string[];
   currentPlan?: string[];
   activePlanStep?: string;
+  onLine?: string;
+  whereToStart?: string;
 }
 
 const SYSTEM_PROMPT = `You are FishINtuition's fishing coach. You're talking to an angler who is standing on the bank right now, usually through headphones while their hands are busy with a rod.
@@ -88,6 +90,8 @@ export function renderContext(raw: unknown): string {
   add('Gear the angler owns', clipList(c.ownedGear).join('; '));
   add('Plan on screen', clipList(c.currentPlan).join(' | '));
   add('Plan step they are on', clip(c.activePlanStep, 160));
+  add('Lure on their line right now', clip(c.onLine, 120));
+  add('Where FishINtuition suggested starting', clip(c.whereToStart, 300));
 
   return lines.length
     ? `Current context:\n${lines.join('\n')}`

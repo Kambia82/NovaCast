@@ -1,11 +1,13 @@
 # NovaCast: Where Things Stand
 
-Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
+Plain-English summary for the owner. Updated 2026-11-16. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
 
 ## Live now (novacast-26e4c.web.app, now named FishINtuition)
 
 - **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
-- **Game Plan / On the Bank:** lure plan A → B → C with "switch when" tips, beginner guidance, "fish aren't biting?" help, weather pulled automatically.
+- **On the Bank** (at the water): remembers the water you picked in Recon today, tells you which bank to start on from the wind, asks what's on your line, then how to cast it and what to switch to. The hands-free coach is a button that opens its own screen.
+- **Game Plan** (planning ahead): the step-by-step questions, best times from real sunrise/sunset, full lure plan A → B → C, shopping list. Weather fills in automatically (free Open-Meteo service).
+- **Walmart Run:** a real checklist that changes with your fish, reel and today's plan.
 - **Tacklebox:** save your own gear; the plan points out what's already in your box.
 - **Catch Log:** optional, stored on your phone only.
 - **Trout and fly fishing:** pick Trout as your fish and Fly Rod & Reel as your reel; the plan switches to trout lures or flies. Learn & Fun has a new Fly section.
@@ -14,13 +16,13 @@ Plain-English summary for the owner. Updated 2026-11-15. The detailed notes live
 
 ## Needs your phone
 
-- Re-test Recon: your dot in the right place, and the streets listed when you tap the pond by your house.
+- Re-test Recon: turn on Precise location for Chrome first, then check your dot is in the right place.
+- Try the new On the Bank at a pond: Recon → Directions → reopen the app → "Start fishing".
 - "Can I fish here?" has never been confirmed working from a phone.
 
 ## Waiting on your decision
 
 - Which AI runs the coach (Claude or Gemini), and whether it ever becomes paid.
-- The moon phase in Game Plan is wrong. Say "fix the moon".
 - The old `integration/novacast-complete` branch holds work that never reached the live app, including the iPhone and Android app shells. Decide whether to bring parts of it in during the rename.
 
 ## Next up (your idea list, in order)

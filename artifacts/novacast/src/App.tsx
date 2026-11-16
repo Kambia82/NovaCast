@@ -10,6 +10,8 @@ import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
 import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
+import { saveTodayWater, readTodayWater, clearTodayWater, readOnLine, saveOnLine } from './lib/todayWater';
+import { getStartingBank, getCastPlan } from './data/onTheBank';
 import { daySlots, slotAt } from './lib/astro';
 import { loadList, saveList, GEAR_KEY, CATCHES_KEY } from './lib/localData';
 import type { GearItem, CatchEntry } from './lib/localData';
@@ -45,7 +47,7 @@ import type { Spot, Lure, ColorRec, WalmartItem } from './data/recommendations';
 import {
   Navigation, Settings, Trash2, Droplets, Thermometer,
   Wind, Heart, MapPin, BookOpen, X, Info, Fish, ChevronLeft,
-  Clock, FileText, ShoppingCart, ChevronDown, LifeBuoy,
+  Clock, FileText, ShoppingCart, ChevronDown, LifeBuoy, Headphones, Compass,
 } from 'lucide-react';
 
 
@@ -66,6 +68,8 @@ interface WizardState {
 
 type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun';
 type WorkspaceTab = 'recommendations' | 'learn' | 'tacklebox';
+/** 'bank' = at the water now (short steps); 'plan' = planning ahead (full detail). */
+type PlanMode = 'bank' | 'plan';
 
 const MONTH = new Date().getMonth();
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -111,6 +115,15 @@ export default function App() {
   const [loggingCatch, setLoggingCatch] = useState(false);
   const [catchSaved, setCatchSaved] = useState(false);
   const [openAdapt, setOpenAdapt] = useState<string | null>(null);
+  const [mode, setMode] = useState<PlanMode>('plan');
+  const [windFromDeg, setWindFromDeg] = useState<number | null>(null);
+  const [onLine, setOnLineState] = useState<string>(() => readOnLine());
+  const [otherLure, setOtherLure] = useState('');
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showSpotsMore, setShowSpotsMore] = useState(false);
+  const [showAdaptations, setShowAdaptations] = useState(false);
+  const setOnLine = (lure: string) => { setOnLineState(lure); saveOnLine(lure); };
 
   useEffect(() => {
     loadWaterBodies(); loadCustomLakes(); loadAdminLakes();
@@ -151,6 +164,9 @@ export default function App() {
     setWeatherLoaded('');
     setWeatherSummary('');
     setLoggingCatch(false);
+    setCoachOpen(false);
+    setShowMore(false);
+    setWindFromDeg(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -175,6 +191,7 @@ export default function App() {
         }));
         setWeatherLoaded(wx.summary);
         setWeatherSummary(wx.summary);
+        setWindFromDeg(wx.windFromDeg);
       } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
     };
@@ -190,6 +207,10 @@ export default function App() {
 
   // Recon → "Fish Here": carry the chosen water into Game Plan / On the Bank.
   const fishHere = useCallback((w: SelectedWater) => {
+    saveTodayWater(w);
+    setMode('bank');
+    setShowMore(false);
+    setCoachOpen(false);
     const time = slotAt(daySlots({ lat: w.lat, lon: w.lon }));
     setState(prev => ({
       ...prev,
@@ -208,6 +229,12 @@ export default function App() {
   // Auto-detects time of day, snaps to nearest saved water body if within 5mi,
   // auto-pulls weather, and drops straight into recommendations.
   const startOnTheBank = useCallback(() => {
+    // Picked a water in Recon today? That's where they are.
+    const today = readTodayWater();
+    if (today) { fishHere(today); return; }
+    setMode('bank');
+    setShowMore(false);
+    setCoachOpen(false);
     // Time of day from the real sunrise/sunset (refined once GPS answers).
     const time = slotAt(daySlots(lastKnownPosition()));
     setState(prev => ({ ...prev, time, locName: prev.locName || 'Your Current Spot' }));
@@ -244,7 +271,7 @@ export default function App() {
       }));
       loadWeather({ lat: latitude, lon: longitude });
     }, () => { loadWeather(); });
-  }, [waterBodies, loadWeather]);
+  }, [waterBodies, loadWeather, fishHere]);
 
   const adminLogin = () => { if (adminPw === 'castmaster2025') { setAdminAuthed(true); setAdminMsg(null); } else { setAdminPw(''); setAdminMsg({ text: 'Wrong password', type: 'error' }); } };
   const deleteAdminLake = async (id: string) => { await deleteAdminLakeRecord(id); loadAdminLakes(); };
@@ -301,6 +328,23 @@ export default function App() {
         <div className="text-[11px] text-[#A8C8D8] tracking-[4px] uppercase mt-3 mb-1">Your Fishing Mentor</div>
         <div className="text-[11px] text-[#4A6878] tracking-[1px]">{currentMonth}</div>
       </div>
+
+      {(() => {
+        const today = readTodayWater();
+        if (!today) return null;
+        return (
+          <div className="bg-[#0c1822] border border-[rgba(186,232,255,0.35)] rounded-2xl p-4 mb-3">
+            <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mb-1">Today's water</div>
+            <div className="font-display text-xl tracking-wide text-[#C8E4F0] leading-tight mb-3">At {today.name}?</div>
+            <button onClick={() => fishHere(today)} className="w-full py-3 rounded-xl bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.35)] text-[#BAE8FF] text-sm font-semibold cursor-pointer flex items-center justify-center gap-2">
+              <Fish className="w-4 h-4" /> Start fishing
+            </button>
+            <button onClick={() => { clearTodayWater(); setOnLineState(''); setState(s => ({ ...s })); }} className="w-full text-center text-[11px] text-[#4A6878] hover:text-[#7CCBE8] mt-2 bg-transparent border-none cursor-pointer">
+              Not today, forget it
+            </button>
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-2 gap-3">
         <button onClick={() => setView('recon')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
@@ -519,6 +563,272 @@ export default function App() {
     const regs = getLocSpecialRegs();
     const coords = getLocCoords();
 
+    // ── Shared between On the Bank and Game Plan ──
+    const pickedWater = !!(state.loc || state.waterKind);
+    const atWaterNow = pickedWater;
+    const startBank = getStartingBank({ windFromDeg, wind, temp, sky, time, month: MONTH });
+    const nameForSpeech = locName && locName !== 'Your Current Spot' ? locName : '';
+    const lureInfo = onLine ? lures.find(l => l.name === onLine) : undefined;
+    const cast = onLine ? getCastPlan(onLine, mv.depthPct, state.reel) : null;
+    const onLineIdx = plan.findIndex(p => p.lure === onLine);
+    const nextStep = onLine ? (onLineIdx >= 0 ? plan[onLineIdx + 1] : plan[0]) : plan[1];
+    const coachOpener = mode === 'bank'
+      ? `Coach on${nameForSpeech ? ` at ${nameForSpeech}` : ''}. ${startBank.headline}. ${onLine && cast ? `You've got ${onLine} on. ${cast.castWhere}` : `Tie on ${plan[0]?.lure ?? 'your Plan A lure'}.`} Ask me anything.`
+      : undefined;
+    const coachContext: CoachContext = {
+      ...buildCoachContext(plan),
+      onLine: onLine || undefined,
+      whereToStart: `${startBank.headline}. ${startBank.reason}`,
+    };
+
+    const coachButton = (
+      <button onClick={() => setCoachOpen(true)}
+        className="w-full text-left bg-[#0c1822] border border-[rgba(186,232,255,0.25)] rounded-2xl p-4 cursor-pointer hover:border-[rgba(186,232,255,0.45)] transition-all flex items-center gap-3">
+        <span className="shrink-0 w-10 h-10 rounded-full bg-[rgba(186,232,255,0.1)] flex items-center justify-center"><Headphones className="w-5 h-5 text-[#BAE8FF]" /></span>
+        <span>
+          <span className="block text-sm font-semibold text-[#C8E4F0]">Hands-free coach (optional)</span>
+          <span className="block text-xs text-[#4A6878] leading-relaxed">Hands busy? Just talk. It already knows {nameForSpeech ? 'this water' : 'your spot'}, the weather{onLine ? ' and what\'s on your line' : ''}.</span>
+        </span>
+      </button>
+    );
+
+    const overlays = (
+      <>
+        {coachOpen && (
+          <div className="fixed inset-0 z-50 bg-[#060b10] overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
+            <div className="max-w-[480px] mx-auto pt-4 pb-20 space-y-3">
+              <button onClick={() => setCoachOpen(false)} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
+                <ChevronLeft className="w-3.5 h-3.5" /> Back to {mode === 'bank' ? 'On the Bank' : 'Game Plan'}
+              </button>
+              <div className="font-display text-2xl tracking-[2px] text-[#BAE8FF]">Hands-Free Coach</div>
+              <NovaCastVoiceCoach
+                locName={nameForSpeech}
+                plan={plan}
+                beginner={beginner}
+                retrieve={retrieve}
+                conditionsSummary={voiceConditions}
+                ownedMatches={ownedMatches}
+                hasAnyGear={gear.length > 0}
+                adaptations={TACTICAL_ADAPTATIONS}
+                onLogCatch={openCatchLog}
+                aiContext={coachContext}
+                onEnsureConditions={() => { if (!weatherSummary && !weatherLoading) loadWeather(); }}
+                autoStart
+                opener={coachOpener}
+                onClose={() => setCoachOpen(false)}
+              />
+            </div>
+          </div>
+        )}
+        {loggingCatch && (
+          <div className="fixed inset-0 z-50 bg-[rgba(6,11,16,0.94)] overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
+            <div className="max-w-[480px] mx-auto pt-6 pb-20">
+              <CatchLogForm
+                defaults={getCatchDefaults()}
+                gear={gear}
+                onSave={c => { saveCatch(c); setLoggingCatch(false); setCatchSaved(true); }}
+                onCancel={() => setLoggingCatch(false)}
+              />
+            </div>
+          </div>
+        )}
+      </>
+    );
+
+    const card = 'bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4';
+    const stepLabel = (n: number, text: string) => (
+      <div className="flex items-center gap-2 mb-2">
+        <span className="w-5 h-5 rounded-full bg-[rgba(186,232,255,0.12)] text-[#BAE8FF] text-[11px] font-bold flex items-center justify-center shrink-0">{n}</span>
+        <span className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold">{text}</span>
+      </div>
+    );
+
+    if (mode === 'bank') {
+      const ownedLures = gear.filter(g => !/rod|line|terminal/i.test(g.category)).map(g => [g.name, g.color].filter(Boolean).join(' '));
+      const lureChoices = Array.from(new Set([
+        ...plan.map(p => p.lure),
+        ...lures.map(l => l.name),
+        ...ownedLures,
+      ])).slice(0, 9);
+      const planLetter = (name: string) => plan.find(p => p.lure === name)?.letter;
+      const pill = (active: boolean) => `px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all text-left ${active ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#A8C8D8] hover:border-[rgba(186,232,255,0.2)]'}`;
+
+      return (
+        <div className="animate-slide-in space-y-3 pb-6">
+          {!pickedWater && (
+            <button onClick={() => setView('recon')}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-sm font-semibold bg-[rgba(186,232,255,0.06)] cursor-pointer">
+              <MapPin className="w-4 h-4" /> Which lake or pond are you at? Pick it on the map
+            </button>
+          )}
+          {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
+
+          {/* 1 · Where to start */}
+          <div className={card}>
+            {stepLabel(1, 'Where to start')}
+            {weatherLoading && windFromDeg === null ? (
+              <div className="text-sm text-[#4A6878]">Checking the wind…</div>
+            ) : (
+              <>
+                <div className="font-display text-xl tracking-wide text-[#C8E4F0] leading-tight mb-1.5 flex items-center gap-2"><Compass className="w-5 h-5 text-[#7CCBE8] shrink-0" />{startBank.headline}</div>
+                <div className="text-[13px] leading-relaxed text-[#A8C8D8]">{startBank.reason}</div>
+              </>
+            )}
+            <button onClick={() => setShowSpotsMore(v => !v)} className="mt-2 text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer flex items-center gap-1 p-0">
+              {showSpotsMore ? 'Less' : 'Other good spots, and how to read the wind'} <ChevronDown className={`w-3 h-3 transition-transform ${showSpotsMore ? 'rotate-180' : ''}`} />
+            </button>
+            {showSpotsMore && (
+              <div className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#A8C8D8]">
+                {startBank.alsoTry.map((t, i) => <div key={i}>• {t}</div>)}
+                <div className="text-[#4A6878] pt-1">{startBank.howToTell}</div>
+              </div>
+            )}
+          </div>
+
+          {/* 2 · What's on your line */}
+          <div className={card}>
+            {stepLabel(2, "What's on your line?")}
+            {onLine ? (
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm text-[#C8E4F0] font-semibold">{onLine}{planLetter(onLine) && <span className="ml-2 text-[10px] text-[#4A6878] font-normal">Plan {planLetter(onLine)}</span>}</div>
+                <button onClick={() => setOnLine('')} className="text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer shrink-0">Change</button>
+              </div>
+            ) : (
+              <>
+                <div className="text-xs text-[#4A6878] mb-2">Tap what you tied on. Not sure? We'll pick.</div>
+                <button onClick={() => plan[0] && setOnLine(plan[0].lure)} className="w-full mb-2 py-2.5 rounded-xl bg-[rgba(186,232,255,0.1)] border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold cursor-pointer">
+                  Not sure, tell me what to tie on
+                </button>
+                <div className="flex flex-wrap gap-1.5">
+                  {lureChoices.map(name => (
+                    <button key={name} onClick={() => setOnLine(name)} className={pill(false)}>
+                      {planLetter(name) && <span className="text-[#7CCBE8] mr-1">{planLetter(name)}</span>}{name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1.5 mt-2">
+                  <input value={otherLure} onChange={e => setOtherLure(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); } }}
+                    placeholder="Something else? Type it" className="flex-1 bg-[#060b10] border border-[#1A3346] rounded-xl text-[#C8E4F0] text-xs px-3 py-2 outline-none placeholder-[#4A6878] focus:border-[rgba(186,232,255,0.4)]" />
+                  <button onClick={() => { if (otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); } }} disabled={!otherLure.trim()} className="px-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs disabled:opacity-40">OK</button>
+                </div>
+              </>
+            )}
+            <div className="mt-3">
+              <div className="text-[10px] uppercase tracking-[1.5px] text-[#4A6878] mb-1.5">Your reel (optional)</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[['spinning', 'Spinning'], ['baitcaster', 'Baitcaster'], ['spincast', 'Spincast'], ['fly', 'Fly']].map(([v, l]) => (
+                  <button key={v} onClick={() => setCondition('reel', state.reel === v ? null : v)} className={pill(state.reel === v)}>{l}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 3 · How to fish it */}
+          {onLine && cast && (
+            <div className={card}>
+              {stepLabel(3, 'How to fish it')}
+              <div className="text-sm text-[#C8E4F0] font-semibold mb-2">Cast: {cast.castWhere}</div>
+              <div className="space-y-1.5 text-[13px] leading-relaxed text-[#A8C8D8]">
+                {cast.steps.map((t, i) => <div key={i}>{i + 1}. {t}</div>)}
+              </div>
+              {lureInfo?.technique && <div className="text-xs text-[#7CCBE8] leading-relaxed mt-2 border-l-2 border-[#1A3346] pl-2.5">With this lure: {lureInfo.technique}</div>}
+              <div className="text-xs text-[#A8C8D8] leading-relaxed mt-2"><span className="text-[#C8E4F0] font-semibold">Speed:</span> {retrieve}</div>
+            </div>
+          )}
+
+          {/* 4 · Not biting */}
+          {onLine && (
+            <div className={card}>
+              {stepLabel(4, 'No bites?')}
+              {onLineIdx >= 0 && plan[onLineIdx] && <div className="text-xs text-[#4A6878] leading-relaxed mb-2">Switch when: {plan[onLineIdx].switchWhen}</div>}
+              {nextStep ? (
+                <>
+                  <div className="text-[13px] text-[#A8C8D8] leading-relaxed"><span className="text-[#C8E4F0] font-semibold">Then try {nextStep.lure}.</span> {nextStep.how}</div>
+                  <button onClick={() => setOnLine(nextStep.lure)} className="mt-2 px-3 py-2 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer">I switched to it</button>
+                </>
+              ) : (
+                <div className="text-[13px] text-[#A8C8D8] leading-relaxed">That was your last plan. The fish probably aren't on this bank: move to the next spot from step 1 and start over.</div>
+              )}
+              <button onClick={() => setShowAdaptations(v => !v)} className="mt-3 text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer flex items-center gap-1 p-0">
+                Something changed? (bites but no hookups, sun came out, muddy water…) <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${showAdaptations ? 'rotate-180' : ''}`} />
+              </button>
+              {showAdaptations && (
+                <div className="mt-2">
+                  {TACTICAL_ADAPTATIONS.map(a => {
+                    const isOpen = openAdapt === a.id;
+                    return (
+                      <div key={a.id} className="bg-[#060b10] border border-[#1A3346] rounded-xl mb-2 last:mb-0 overflow-hidden">
+                        <button onClick={() => setOpenAdapt(isOpen ? null : a.id)} className="w-full flex items-center justify-between px-3 py-2.5 text-left bg-transparent border-none cursor-pointer">
+                          <span className="text-sm text-[#C8E4F0]">{a.problem}</span>
+                          <ChevronDown className={`w-4 h-4 text-[#4A6878] shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                        </button>
+                        {isOpen && (
+                          <div className="px-3 pb-3 space-y-1.5 text-xs leading-relaxed">
+                            <div className="text-[#4A6878]">{a.diagnosis}</div>
+                            <div className="text-[#A8C8D8]"><span className="text-[#7CCBE8] font-semibold">Do this:</span> {a.adjustment}</div>
+                            <div className="text-[#A8C8D8]"><span className="text-[#7CCBE8] font-semibold">Try:</span> {a.swap}</div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {coachButton}
+
+          {/* Everything else, folded away */}
+          <button onClick={() => setShowMore(v => !v)} className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer flex items-center justify-center gap-1">
+            {showMore ? 'Hide details' : 'More details: fish depth, colors, all lures'} <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMore ? 'rotate-180' : ''}`} />
+          </button>
+          {showMore && (
+            <div className="space-y-3">
+              <div className={card}>
+                <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Fish Depth Right Now</div>
+                <div className="font-display text-base tracking-wide text-[#7CCBE8] mb-2">{mv.title}</div>
+                <div className="text-[13px] leading-relaxed text-[#A8C8D8]">{mv.moveText}</div>
+              </div>
+              <div className={card}>
+                <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Spots on This Kind of Water</div>
+                {spots.map((sp, i) => <div key={i} className="mb-2 last:mb-0"><div className="text-sm text-[#C8E4F0] font-semibold">{sp.name}</div><div className="text-xs text-[#4A6878] leading-relaxed">{sp.detail}</div></div>)}
+              </div>
+              <div className={card}>
+                <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">All Good Lures Today</div>
+                {lures.map((l, i) => <div key={i} className="mb-2 last:mb-0"><div className="text-sm text-[#C8E4F0] font-semibold">{l.name}</div><div className="text-xs text-[#4A6878] leading-relaxed">{l.reason}</div></div>)}
+              </div>
+              <div className={card}>
+                <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Best Colors Today</div>
+                <div className="flex flex-wrap gap-2">
+                  {colors.colors.map((c, i) => (
+                    <div key={i} className="flex items-center gap-2 bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2 text-xs">
+                      <div className="w-4 h-4 rounded-full border border-[rgba(255,255,255,0.12)]" style={{ background: c.hex }} />
+                      <span className="text-[#C8E4F0]">{c.name}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-xs text-[#4A6878] mt-2 leading-relaxed">{colors.reason}</div>
+              </div>
+              <div className={`${card} text-[13px] text-[#A8C8D8] leading-relaxed`}><strong className="text-[#C8E4F0]">Pro Tip:</strong> {proTip}</div>
+            </div>
+          )}
+
+          <div className="text-center">
+            {catchSaved
+              ? <span className="text-xs text-[#7CCBE8]">Catch saved to your Tacklebox → Catches.</span>
+              : <button onClick={openCatchLog} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] bg-transparent border-none cursor-pointer underline underline-offset-2">Caught one? Log it (optional)</button>}
+          </div>
+
+          {overlays}
+
+          <button onClick={() => { clearTodayWater(); setOnLineState(''); resetAll(); }} className="w-full py-3 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-2xl cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
+            Done fishing here
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="animate-slide-in space-y-3 pb-6">
 
@@ -537,20 +847,14 @@ export default function App() {
         )}
         {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
 
-        {/* Optional voice coach */}
-        <NovaCastVoiceCoach
-          locName={locName && locName !== 'Your Current Spot' ? locName : ''}
-          plan={plan}
-          beginner={beginner}
-          retrieve={retrieve}
-          conditionsSummary={voiceConditions}
-          ownedMatches={ownedMatches}
-          hasAnyGear={gear.length > 0}
-          adaptations={TACTICAL_ADAPTATIONS}
-          onLogCatch={openCatchLog}
-          aiContext={buildCoachContext(plan)}
-          onEnsureConditions={() => { if (!weatherSummary && !weatherLoading) loadWeather(); }}
-        />
+        {/* Hands-free coach: optional, on its own screen */}
+        {coachButton}
+        {atWaterNow && (
+          <button onClick={() => { setMode('bank'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer">
+            At the water now? Switch to On the Bank
+          </button>
+        )}
 
         {/* Fish movement */}
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
@@ -737,18 +1041,7 @@ export default function App() {
             : <button onClick={openCatchLog} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] bg-transparent border-none cursor-pointer underline underline-offset-2">Caught one? Log it (optional)</button>}
         </div>
 
-        {loggingCatch && (
-          <div className="fixed inset-0 z-50 bg-[rgba(6,11,16,0.94)] overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
-            <div className="max-w-[480px] mx-auto pt-6 pb-20">
-              <CatchLogForm
-                defaults={getCatchDefaults()}
-                gear={gear}
-                onSave={c => { saveCatch(c); setLoggingCatch(false); setCatchSaved(true); }}
-                onCancel={() => setLoggingCatch(false)}
-              />
-            </div>
-          </div>
-        )}
+        {overlays}
 
         {/* Redo */}
         <button onClick={resetAll} className="w-full py-3 bg-transparent text-[#4A6878] text-sm border border-[#1A3346] rounded-2xl cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
@@ -793,7 +1086,7 @@ export default function App() {
           <div className="flex">
             <button className={`workspace-tab ${activeTab === 'recommendations' ? 'active' : ''}`} onClick={() => setActiveTab('recommendations')}>
               <Fish className="w-[18px] h-[18px]" />
-              Game Plan
+              {mode === 'bank' ? 'On the Bank' : 'Game Plan'}
             </button>
             <button className={`workspace-tab ${activeTab === 'learn' ? 'active' : ''}`} onClick={() => setActiveTab('learn')}>
               <BookOpen className="w-[18px] h-[18px]" />
@@ -832,6 +1125,7 @@ export default function App() {
               onAutoFillWeather={() => loadWeather()}
               weatherLoading={weatherLoading}
               weatherLoaded={weatherLoaded}
+              summary={weatherSummary || describeConditions({ time: state.time, sky: state.sky, water: state.water, temp: state.temp, wind: state.wind, pressure: state.pressure })}
             />
             <div className="pt-4">
               {renderRecommendations()}
@@ -899,7 +1193,7 @@ export default function App() {
       {view === 'discovery' && renderDiscovery()}
 
       {view === 'recon' && (
-        <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} onFishHere={fishHere} />
+        <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} onFishHere={fishHere} onGoing={saveTodayWater} />
       )}
 
       {view === 'walmartrun' && renderWalmartRun()}
@@ -908,6 +1202,8 @@ export default function App() {
         <NovaCastWizard
           onComplete={(wizardState: WizardState) => {
             setState(wizardState);
+            setMode('plan');
+            setCoachOpen(false);
             setView('workspace');
             setActiveTab('recommendations');
             window.scrollTo({ top: 0, behavior: 'smooth' });

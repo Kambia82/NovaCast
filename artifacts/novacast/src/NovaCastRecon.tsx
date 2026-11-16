@@ -40,6 +40,8 @@ interface Props {
   onBack: () => void;
   waterBodies: CuratedWaterBody[];
   onFishHere: (water: SelectedWater) => void;
+  /** Angler tapped Directions: remember this as today's water. */
+  onGoing?: (water: SelectedWater) => void;
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
@@ -418,7 +420,7 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
-export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props) {
+export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   /** What the loading screen says right now. */
   const [progress, setProgress] = useState('');
@@ -796,6 +798,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
       distanceOf={sp => (spotFrom ? calcDist(spotFrom.lat, spotFrom.lon, sp.lat, sp.lon) : null)}
       directionsHref={sp => directionsUrl(sp.lat, sp.lon, sp.name)}
       onFishHere={sp => onFishHere({ name: sp.name, lat: sp.lat, lon: sp.lon, kind: sp.kind, areaAcres: sp.areaAcres, curatedKey: sp.curatedKey, source: sp.source })}
+      onDirections={sp => onGoing?.({ name: sp.name, lat: sp.lat, lon: sp.lon, kind: sp.kind, areaAcres: sp.areaAcres, curatedKey: sp.curatedKey, source: sp.source })}
       onRemove={id => updateSpots(prev => prev.filter(sp => sp.id !== id))}
       onNote={(id, note) => updateSpots(prev => prev.map(sp => (sp.id === id ? { ...sp, note } : sp)))}
       onShow={onShow}
@@ -873,6 +876,15 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
 
   // reconState === 'map'
   const curatedSelected = selected ? curatedFor(selected) : null;
+  const selectedPayload = (): SelectedWater => ({
+    name: displayName(selected!),
+    lat: selected!.lat,
+    lon: selected!.lon,
+    kind: selected!.kind,
+    areaAcres: typeof selected!.areaAcres === 'number' ? selected!.areaAcres : null,
+    curatedKey: selected!.curatedKey ?? null,
+    source: sourceBadge(selected!, !!curatedSelected),
+  });
 
   return (
     <div className="animate-fade-up pt-4 pb-6">
@@ -1012,20 +1024,13 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere }: Props
               href={directionsUrl(selected.lat, selected.lon, displayName(selected))}
               target="_blank"
               rel="noreferrer"
+              onClick={() => onGoing?.(selectedPayload())}
               className="flex items-center justify-center gap-1.5 py-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-sm font-semibold no-underline hover:border-[rgba(186,232,255,0.3)]"
             >
               <Navigation className="w-4 h-4" /> Directions
             </a>
             <button
-              onClick={() => onFishHere({
-                name: displayName(selected),
-                lat: selected.lat,
-                lon: selected.lon,
-                kind: selected.kind,
-                areaAcres: typeof selected.areaAcres === 'number' ? selected.areaAcres : null,
-                curatedKey: selected.curatedKey ?? null,
-                source: sourceBadge(selected, !!curatedSelected),
-              })}
+              onClick={() => onFishHere(selectedPayload())}
               className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.35)] text-[#BAE8FF] text-sm font-semibold cursor-pointer"
             >
               <Fish className="w-4 h-4" /> Fish Here
