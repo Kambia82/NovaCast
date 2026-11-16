@@ -9,7 +9,8 @@ import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
-import { fetchWeatherAutoFill } from './lib/weather';
+import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
+import { daySlots, slotAt } from './lib/astro';
 import { loadList, saveList, GEAR_KEY, CATCHES_KEY } from './lib/localData';
 import type { GearItem, CatchEntry } from './lib/localData';
 import { TACTICAL_ADAPTATIONS } from './data/troubleshooting';
@@ -34,6 +35,8 @@ import {
   getGamePlanABC,
   getBeginnerGuidance,
   getTroutSeasonTip,
+  planShoppingItems,
+  shoppingBasics,
   getRetrieveSpeed,
   matchOwnedGear,
 } from './data/recommendations';
@@ -92,6 +95,9 @@ export default function App() {
   const [adminPw, setAdminPw] = useState('');
   const [adminMsg, setAdminMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [adminForm, setAdminForm] = useState({ name: '', location: '', region: '', type: '', species: '', spot1: '', spot2: '', spot3: '', regs: '', notes: '' });
+  const [walmartChecked, setWalmartChecked] = useState<string[]>(() => {
+    try { const s = localStorage.getItem('novacast_walmart_checked'); return s ? JSON.parse(s) : []; } catch { return []; }
+  });
   const [tacklebox, setTacklebox] = useState<{ lures: string[]; colors: string[]; walmart: string[] }>(() => {
     try { const s = localStorage.getItem('novacast_tacklebox'); return s ? JSON.parse(s) : { lures: [], colors: [], walmart: [] }; } catch { return { lures: [], colors: [], walmart: [] }; }
   });
@@ -184,8 +190,7 @@ export default function App() {
 
   // Recon → "Fish Here": carry the chosen water into Game Plan / On the Bank.
   const fishHere = useCallback((w: SelectedWater) => {
-    const hour = new Date().getHours();
-    const time = hour < 5 ? 'night' : hour < 7 ? 'dawn' : hour < 11 ? 'morning' : hour < 14 ? 'midday' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night';
+    const time = slotAt(daySlots({ lat: w.lat, lon: w.lon }));
     setState(prev => ({
       ...prev,
       loc: w.curatedKey, locName: w.name, locLat: w.lat, locLon: w.lon,
@@ -203,8 +208,8 @@ export default function App() {
   // Auto-detects time of day, snaps to nearest saved water body if within 5mi,
   // auto-pulls weather, and drops straight into recommendations.
   const startOnTheBank = useCallback(() => {
-    const hour = new Date().getHours();
-    const time = hour < 11 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+    // Time of day from the real sunrise/sunset (refined once GPS answers).
+    const time = slotAt(daySlots(lastKnownPosition()));
     setState(prev => ({ ...prev, time, locName: prev.locName || 'Your Current Spot' }));
     setView('workspace');
     setActiveTab('recommendations');
@@ -224,12 +229,17 @@ export default function App() {
         .map(w => ({ w, dist: calcDist(latitude, longitude, w.latitude as number, w.longitude as number) }))
         .sort((a, b) => a.dist - b.dist)[0];
 
+      // Only treat a curated lake as "where you are" when you're actually at it
+      // (about a quarter mile); otherwise the workspace and Navigate button
+      // pointed at a lake miles away.
+      const atLake = nearest && nearest.dist < 0.25;
       setState(prev => ({
         ...prev,
+        time: slotAt(daySlots({ lat: latitude, lon: longitude })),
         locLat: latitude,
         locLon: longitude,
-        loc: nearest && nearest.dist < 5 ? nearest.w.key : null,
-        locName: nearest && nearest.dist < 5 ? nearest.w.name : 'Your Current Spot',
+        loc: atLake ? nearest.w.key : null,
+        locName: atLake ? nearest.w.name : 'Your Current Spot',
         waterKind: null, waterAcres: null, waterSource: null,
       }));
       loadWeather({ lat: latitude, lon: longitude });
@@ -334,6 +344,77 @@ export default function App() {
     </div>
   );
 
+  // ── WALMART RUN: a shopping list for today's plan ─────────────────────
+  const renderWalmartRun = () => {
+    const f = state.fish || 'anything';
+    const reel = state.reel;
+    const t = state.time || slotAt(daySlots(lastKnownPosition()));
+    const lures = getLures(state.sky || 'partly', state.water || 'stained', state.temp || 'cool', f, t, state.pressure || undefined, reel);
+    const plan = getGamePlanABC(f, lures, matchOwnedGear(gear, state.fish, state.water), reel);
+    const forToday = planShoppingItems(plan);
+    const extras = getWalmart(f, state.water || 'stained', t, reel).filter(w => !plan.some(p => p.lure === w.name));
+    const basics = shoppingBasics(f, reel);
+    const toggle = (name: string) => setWalmartChecked(prev => {
+      const next = prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name];
+      try { localStorage.setItem('novacast_walmart_checked', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    const pill = (active: boolean) => `px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${active ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'}`;
+    const section = (title: string, items: WalmartItem[]) => (
+      <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+        <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">{title}</div>
+        {items.map(w => {
+          const got = walmartChecked.includes(w.name);
+          return (
+            <button key={w.name} onClick={() => toggle(w.name)} className="w-full text-left flex gap-3 bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
+              <span className={`mt-0.5 w-4 h-4 shrink-0 rounded border ${got ? 'bg-[#7CCBE8] border-[#7CCBE8]' : 'border-[#4A6878]'}`} aria-hidden />
+              <span>
+                <span className={`block font-semibold text-sm ${got ? 'text-[#4A6878] line-through' : 'text-[#C8E4F0]'}`}>{w.name}</span>
+                <span className="block text-xs text-[#7CCBE8] leading-relaxed">{w.detail}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+    return (
+      <div className="animate-fade-up pt-6 pb-6 space-y-3">
+        <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
+          <ChevronLeft className="w-3.5 h-3.5" /> Back
+        </button>
+        <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF]">Walmart Run</div>
+        <div className="text-xs text-[#A8C8D8] leading-relaxed">A shopping list built from today's plan. Tap an item when it's in your cart.</div>
+        <div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Fishing for</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[['bass', 'Bass'], ['smallmouth', 'Smallmouth'], ['crappie', 'Crappie'], ['bluegill', 'Bluegill'], ['catfish', 'Catfish'], ['trout', 'Trout'], ['anything', 'Anything']].map(([v, l]) => (
+              <button key={v} onClick={() => setCondition('fish', v)} className={pill(f === v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Your reel</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[['spinning', 'Spinning'], ['spincast', 'Spincast'], ['baitcaster', 'Baitcaster'], ['fly', 'Fly']].map(([v, l]) => (
+              <button key={v} onClick={() => setCondition('reel', reel === v ? null : v)} className={pill(reel === v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <button onClick={() => loadWeather()} disabled={weatherLoading} className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold">
+          {weatherLoading ? 'Getting weather…' : state.sky ? 'Update for current weather' : 'Match it to today\'s weather'}
+        </button>
+        {weatherLoaded && <div className="text-[11px] text-[#7CCBE8] text-center">{weatherLoaded}</div>}
+        {section(reel === 'fly' ? 'Flies for today\'s plan' : 'Lures for today\'s plan', forToday)}
+        {extras.length > 0 && section('Also worth grabbing', extras)}
+        {section('Basics', basics)}
+        {walmartChecked.length > 0 && (
+          <button onClick={() => { setWalmartChecked([]); try { localStorage.removeItem('novacast_walmart_checked'); } catch { /* ignore */ } }} className="text-[11px] text-[#4A6878] hover:text-[#FC8181]">Clear checkmarks</button>
+        )}
+        <div className="text-[11px] text-[#4A6878]">Most of this is in the fishing aisle at Walmart. Stock varies by store.</div>
+      </div>
+    );
+  };
+
   // ── COMING SOON PLACEHOLDER (Walmart Run) ──────────────────────
   const renderComingSoon = (title: string, tagline: string) => (
     <div className="animate-fade-up pt-12 pb-6 text-center">
@@ -426,6 +507,8 @@ export default function App() {
 
     const ownedMatches = matchOwnedGear(gear, fish, water);
     const plan = getGamePlanABC(f, lures, ownedMatches, state.reel);
+    // Shopping list leads with today's plan, so it changes with the conditions.
+    walmart = [...planShoppingItems(plan), ...walmart.filter(w => !plan.some(p => p.lure === w.name))].slice(0, 7);
     const beginner = getBeginnerGuidance(f, time, sky, state.reel);
     const retrieve = getRetrieveSpeed(temp, pressure, time, state.reel);
     const condText = describeConditions({ time, sky, water, temp, wind, pressure });
@@ -440,10 +523,16 @@ export default function App() {
       <div className="animate-slide-in space-y-3 pb-6">
 
         {/* Maps + special regs */}
-        {coords.lat && coords.lon && (
+        {/* Directions only to a water the angler actually picked (Recon or a curated lake), never to their own GPS spot. */}
+        {(state.loc || state.waterKind) && coords.lat && coords.lon ? (
           <button onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lon}`, '_blank')}
             className="flex items-center gap-1.5 text-xs text-[#7CCBE8] hover:text-[#BAE8FF] transition-colors cursor-pointer bg-transparent border-none mb-1">
-            <Navigation className="w-3.5 h-3.5" /> Navigate to this lake
+            <Navigation className="w-3.5 h-3.5" /> Directions to {state.locName || 'this water'}
+          </button>
+        ) : (
+          <button onClick={() => setView('recon')}
+            className="flex items-center gap-1.5 text-xs text-[#7CCBE8] hover:text-[#BAE8FF] transition-colors cursor-pointer bg-transparent border-none mb-1">
+            <MapPin className="w-3.5 h-3.5" /> Which lake or pond are you at? Pick it on the map for spot tips
           </button>
         )}
         {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
@@ -630,7 +719,7 @@ export default function App() {
                 </button>
               </div>
               <div className="text-xs text-[#7CCBE8] leading-relaxed">{w.detail}</div>
-              <div className="text-[11px] text-[#A8C8D8] font-semibold mt-1">{w.price}</div>
+              {w.price && <div className="text-[11px] text-[#A8C8D8] font-semibold mt-1">{w.price}</div>}
             </div>
           ))}
           <div className="text-[11px] text-[#4A6878] mt-2">Findable in the fishing aisle at most Walmart stores.</div>
@@ -813,10 +902,7 @@ export default function App() {
         <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} onFishHere={fishHere} />
       )}
 
-      {view === 'walmartrun' && renderComingSoon(
-        'Walmart Run',
-        "A standalone shopping list pulled from your Tacklebox. Not built as its own screen yet — for now, grab your list from the Walmart card inside Game Plan."
-      )}
+      {view === 'walmartrun' && renderWalmartRun()}
 
       {view === 'wizard' && (
         <NovaCastWizard

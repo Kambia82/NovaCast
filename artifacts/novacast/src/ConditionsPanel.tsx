@@ -162,6 +162,11 @@ export default function ConditionsPanel({
               <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">
                 {group.label}
               </div>
+              {group.key === 'pressure' && (
+                <div className="text-[11px] text-[#4A6878] leading-relaxed -mt-1 mb-2">
+                  Optional. Filled in from the weather. If it's blank, leave it: the plan still works.
+                </div>
+              )}
               {group.key === 'water' && (
                 <div className="text-[11px] text-[#4A6878] leading-relaxed -mt-1 mb-2">
                   Your call — look at the water. Weather data can't tell clarity.

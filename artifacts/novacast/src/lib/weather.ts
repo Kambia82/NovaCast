@@ -1,9 +1,12 @@
 // Weather auto-fill shared by App (Game Plan / On the Bank) and the Wizard.
 //
-// Pressure TREND is only reported when we can actually measure one: we
-// compare the current reading against OpenWeatherMap's forecast ~3 hours
-// out (same free API key). If the forecast can't be fetched we leave
-// pressure unset instead of guessing "falling" from a single reading.
+// Source: Open-Meteo (api.open-meteo.com): free, no API key, nationwide.
+// (The OpenWeatherMap key the app used before was rejected with 401 "Invalid
+// API key" on 2026-11-16, so auto-fill silently never worked.)
+//
+// Pressure TREND is measured, not guessed: the current sea-level pressure is
+// compared with the reading 3 hours ago. If that history is missing, pressure
+// is left unset instead of inventing a trend.
 
 export type Sky = 'sunny' | 'partly' | 'overcast' | 'rainy';
 export type AirTemp = 'cold' | 'cool' | 'warm';
@@ -20,7 +23,7 @@ export interface WeatherAutoFill {
   wind: Wind;
   /** null when no trend could be measured — the user can set it themselves. */
   pressure: PressureTrend | null;
-  /** hPa change expected over ~3h, when known. */
+  /** hPa change over the last ~3h, when known. */
   pressureDeltaHpa: number | null;
   summary: string;
 }
@@ -37,61 +40,84 @@ const PRESSURE_LABEL: Record<PressureTrend, string> = {
 /** Change of at least this many hPa over ~3h counts as a real trend. */
 const TREND_THRESHOLD_HPA = 1;
 
-export function classifyPressureTrend(currentHpa: number, futureHpa: number): { trend: PressureTrend; delta: number } {
-  const delta = Math.round((futureHpa - currentHpa) * 10) / 10;
+/** `earlierHpa` → `laterHpa`: a drop is "falling", a rise is "rising". */
+export function classifyPressureTrend(earlierHpa: number, laterHpa: number): { trend: PressureTrend; delta: number } {
+  const delta = Math.round((laterHpa - earlierHpa) * 10) / 10;
   if (delta <= -TREND_THRESHOLD_HPA) return { trend: 'falling', delta };
   if (delta >= TREND_THRESHOLD_HPA) return { trend: 'rising', delta };
-  return { trend: currentHpa >= 1013 ? 'steady_high' : 'steady_low', delta };
+  return { trend: laterHpa >= 1013 ? 'steady_high' : 'steady_low', delta };
 }
 
-async function fetchForecastPressure(lat: number, lon: number, apiKey: string): Promise<number | null> {
+/** WMO weather code (Open-Meteo) + cloud cover → the app's sky options. */
+export function skyFrom(code: number, cloudPct: number): Sky {
+  if (code >= 51) return 'rainy'; // drizzle, rain, snow, showers, thunderstorms
+  if (code === 45 || code === 48) return 'overcast'; // fog
+  return cloudPct >= 80 ? 'overcast' : cloudPct >= 30 ? 'partly' : 'sunny';
+}
+
+const LAST_POS_KEY = 'novacast_last_pos';
+/** Last place weather was fetched for (used for sunrise/sunset before a spot is chosen). */
+export function lastKnownPosition(): { lat: number; lon: number } | null {
   try {
-    const res = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=imperial&cnt=3`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const list: { dt: number; main?: { pressure?: number } }[] = Array.isArray(data.list) ? data.list : [];
-    const target = Date.now() / 1000 + 2.5 * 3600;
-    const slot = list.find(s => s.dt >= target) ?? list[list.length - 1];
-    return typeof slot?.main?.pressure === 'number' ? slot.main.pressure : null;
-  } catch {
-    return null;
-  }
+    const p = JSON.parse(localStorage.getItem(LAST_POS_KEY) || 'null');
+    return p && typeof p.lat === 'number' && typeof p.lon === 'number' ? p : null;
+  } catch { return null; }
 }
 
 export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<WeatherAutoFill> {
-  const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-  if (!apiKey) throw new Error('Weather API key not configured');
-  const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=imperial`);
-  const data = await res.json();
-  if (data.cod !== 200) throw new Error(data.message);
+  const url = 'https://api.open-meteo.com/v1/forecast'
+    + `?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`
+    + '&current=temperature_2m,cloud_cover,wind_speed_10m,weather_code,pressure_msl'
+    + '&hourly=pressure_msl&past_hours=4&forecast_hours=1'
+    + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  let data: any;
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Weather service returned an error (${res.status}).`);
+    data = await res.json();
+  } catch (err) {
+    throw new Error(err instanceof Error && err.name === 'AbortError' ? 'The weather service took too long to answer.' : (err instanceof Error ? err.message : 'Weather unavailable.'));
+  } finally {
+    clearTimeout(timer);
+  }
+  const c = data?.current;
+  if (!c || typeof c.temperature_2m !== 'number') throw new Error('Weather unavailable for this spot.');
+  try { localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat, lon })); } catch { /* ignore */ }
 
-  const tempF = Math.round(data.main.temp);
-  const windMph = Math.round(data.wind.speed);
-  const cloudPct: number = data.clouds.all;
-  const wId: number = data.weather[0].id;
-  const pressureHpa: number = data.main.pressure;
-
-  const sky: Sky = wId >= 200 && wId < 600 ? 'rainy' : cloudPct >= 80 ? 'overcast' : cloudPct >= 30 ? 'partly' : 'sunny';
+  const tempF = Math.round(c.temperature_2m);
+  const windMph = Math.round(c.wind_speed_10m ?? 0);
+  const pressureHpa = Math.round(c.pressure_msl);
+  const sky = skyFrom(Number(c.weather_code ?? 0), Number(c.cloud_cover ?? 0));
   const temp: AirTemp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
   const wind: Wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
 
+  // Reading from ~3 hours before "now" in the hourly history.
   let pressure: PressureTrend | null = null;
   let pressureDeltaHpa: number | null = null;
-  const future = await fetchForecastPressure(lat, lon, apiKey);
-  if (future !== null) {
-    const t = classifyPressureTrend(pressureHpa, future);
+  const times: string[] = data?.hourly?.time ?? [];
+  const values: (number | null)[] = data?.hourly?.pressure_msl ?? [];
+  const nowMs = new Date(String(c.time)).getTime();
+  let earlier: number | null = null;
+  for (let i = 0; i < times.length; i++) {
+    const t = new Date(times[i]).getTime();
+    if (typeof values[i] === 'number' && nowMs - t >= 2.5 * 3600e3 && nowMs - t <= 4 * 3600e3) earlier = values[i] as number;
+  }
+  if (earlier !== null && typeof c.pressure_msl === 'number') {
+    const t = classifyPressureTrend(earlier, c.pressure_msl);
     pressure = t.trend;
     pressureDeltaHpa = t.delta;
   }
 
   const pressurePart = pressure
-    ? `${PRESSURE_LABEL[pressure]} (${pressureHpa} hPa, forecast ${pressureDeltaHpa! > 0 ? '+' : ''}${pressureDeltaHpa} over 3h)`
-    : `${pressureHpa} hPa — trend unavailable, set it yourself`;
+    ? `${PRESSURE_LABEL[pressure]} (${pressureHpa} hPa, ${pressureDeltaHpa! > 0 ? '+' : ''}${pressureDeltaHpa} over the last 3h)`
+    : `${pressureHpa} hPa`;
 
   return {
-    placeName: data.name,
+    placeName: '',
     tempF, windMph, pressureHpa,
     sky, temp, wind, pressure, pressureDeltaHpa,
-    summary: `${data.name} — ${tempF}°F · ${SKY_LABEL[sky]} · ${WIND_LABEL[wind]} · ${pressurePart}`,
+    summary: `${tempF}°F · ${SKY_LABEL[sky]} · ${WIND_LABEL[wind]} · ${pressurePart}`,
   };
 }
