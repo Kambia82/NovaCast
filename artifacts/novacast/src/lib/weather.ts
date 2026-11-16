@@ -25,6 +25,8 @@ export interface WeatherAutoFill {
   pressure: PressureTrend | null;
   /** hPa change over the last ~3h, when known. */
   pressureDeltaHpa: number | null;
+  /** Direction the wind blows FROM, in degrees (0 = north), when known. */
+  windFromDeg: number | null;
   summary: string;
 }
 
@@ -55,6 +57,13 @@ export function skyFrom(code: number, cloudPct: number): Sky {
   return cloudPct >= 80 ? 'overcast' : cloudPct >= 30 ? 'partly' : 'sunny';
 }
 
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const COMPASS_WORD: Record<string, string> = { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest' };
+/** 0–360° → "NW". */
+export const compass = (deg: number) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+/** "NW" → "northwest". */
+export const compassWord = (c: string) => COMPASS_WORD[c] ?? c;
+
 const LAST_POS_KEY = 'novacast_last_pos';
 /** Last place weather was fetched for (used for sunrise/sunset before a spot is chosen). */
 export function lastKnownPosition(): { lat: number; lon: number } | null {
@@ -67,7 +76,7 @@ export function lastKnownPosition(): { lat: number; lon: number } | null {
 export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<WeatherAutoFill> {
   const url = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`
-    + '&current=temperature_2m,cloud_cover,wind_speed_10m,weather_code,pressure_msl'
+    + '&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code,pressure_msl'
     + '&hourly=pressure_msl&past_hours=4&forecast_hours=1'
     + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto';
   const controller = new AbortController();
@@ -92,6 +101,8 @@ export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<We
   const sky = skyFrom(Number(c.weather_code ?? 0), Number(c.cloud_cover ?? 0));
   const temp: AirTemp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
   const wind: Wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
+  const windFromDeg = typeof c.wind_direction_10m === 'number' ? Math.round(c.wind_direction_10m) : null;
+  const windPart = wind !== 'calm' && windFromDeg !== null ? `${WIND_LABEL[wind]} from the ${compass(windFromDeg)} (${windMph} mph)` : WIND_LABEL[wind];
 
   // Reading from ~3 hours before "now" in the hourly history.
   let pressure: PressureTrend | null = null;
@@ -117,7 +128,7 @@ export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<We
   return {
     placeName: '',
     tempF, windMph, pressureHpa,
-    sky, temp, wind, pressure, pressureDeltaHpa,
-    summary: `${tempF}°F · ${SKY_LABEL[sky]} · ${WIND_LABEL[wind]} · ${pressurePart}`,
+    sky, temp, wind, pressure, pressureDeltaHpa, windFromDeg,
+    summary: `${tempF}°F · ${SKY_LABEL[sky]} · ${windPart} · ${pressurePart}`,
   };
 }

@@ -55,6 +55,10 @@ export interface CoachContext {
   ownedGear?: string[];
   currentPlan?: string[];
   activePlanStep?: string;
+  /** The lure the angler says is on their line right now. */
+  onLine?: string;
+  /** Where the app suggested starting on this water, and why. */
+  whereToStart?: string;
 }
 
 interface Turn { role: 'user' | 'assistant'; text: string }
@@ -109,9 +113,15 @@ interface Props {
   aiContext: CoachContext;
   /** Called when the coach starts so App can auto-pull location + weather if it hasn't yet. */
   onEnsureConditions: () => void;
+  /** Start talking as soon as it opens (its own screen, opened by a tap). */
+  autoStart?: boolean;
+  /** First thing the coach says, instead of the default Plan A line. */
+  opener?: string;
+  /** Called when the angler closes the coach. */
+  onClose?: () => void;
 }
 
-export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, conditionsSummary, ownedMatches, hasAnyGear, adaptations, onLogCatch, aiContext, onEnsureConditions }: Props) {
+export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, conditionsSummary, ownedMatches, hasAnyGear, adaptations, onLogCatch, aiContext, onEnsureConditions, autoStart, opener, onClose }: Props) {
   const [active, setActive] = useState(false);
   const [planIdx, setPlanIdx] = useState(0);
   const [lastSaid, setLastSaid] = useState('');
@@ -298,9 +308,11 @@ export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, 
     setHistory([]);
     emptyListensRef.current = 0;
     onEnsureConditions();
-    const opener = `Coach on${locName ? ` at ${locName}` : ''}. ${describePlan(0)} Ask me anything, like what should I use first, or what to change.`;
-    say(opener);
+    say(opener || `Coach on${locName ? ` at ${locName}` : ''}. ${describePlan(0)} Ask me anything, like what should I use first, or what to change.`);
   };
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => { if (autoStart) startRef.current(); }, [autoStart]);
 
   const stop = () => {
     setActive(false);
@@ -308,6 +320,7 @@ export default function NovaCastVoiceCoach({ locName, plan, beginner, retrieve, 
     if (ttsSupported) window.speechSynthesis.cancel();
     try { recRef.current?.abort(); } catch { /* ignore */ }
     setListening(false);
+    onClose?.();
   };
 
   const removePhrase = (id: IntentId, phrase: string) => {

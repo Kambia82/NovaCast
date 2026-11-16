@@ -8,11 +8,12 @@ import type { SavedSpot } from './lib/localData';
 const fmtAcres = (a: number | null) =>
   typeof a === 'number' && a > 0 ? ` · approx. ${a < 10 ? a.toFixed(1) : Math.round(a)} acres` : '';
 
-export function MySpots({ spots, distanceOf, directionsHref, onFishHere, onRemove, onNote, onShow }: {
+export function MySpots({ spots, distanceOf, directionsHref, onDirections, onFishHere, onRemove, onNote, onShow }: {
   spots: SavedSpot[];
   /** Miles from the angler, or null when Recon doesn't know where they are. */
   distanceOf: (s: SavedSpot) => number | null;
   directionsHref: (s: SavedSpot) => string;
+  onDirections?: (s: SavedSpot) => void;
   onFishHere: (s: SavedSpot) => void;
   onRemove: (id: string) => void;
   onNote: (id: string, note: string) => void;
@@ -67,7 +68,7 @@ export function MySpots({ spots, distanceOf, directionsHref, onFishHere, onRemov
             ) : null}
 
             <div className="flex items-center gap-2 mt-2.5">
-              <a href={directionsHref(s)} target="_blank" rel="noreferrer" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold no-underline">
+              <a href={directionsHref(s)} target="_blank" rel="noreferrer" onClick={() => onDirections?.(s)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold no-underline">
                 <Navigation className="w-3.5 h-3.5" /> Directions
               </a>
               <button onClick={() => onFishHere(s)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[rgba(186,232,255,0.12)] border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold">

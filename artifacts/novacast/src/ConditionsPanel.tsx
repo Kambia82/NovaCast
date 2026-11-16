@@ -1,5 +1,5 @@
 import { Droplets, Thermometer, Wind, Fish, Navigation, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface ConditionsPanelProps {
   fish: string | null;
@@ -14,6 +14,10 @@ interface ConditionsPanelProps {
   onAutoFillWeather: () => void;
   weatherLoading: boolean;
   weatherLoaded: string;
+  /** Start open? Default: open only when nothing is set yet. */
+  defaultExpanded?: boolean;
+  /** Summary line shown when the panel is closed (e.g. the weather). */
+  summary?: string;
 }
 
 type PillGroup = {
@@ -110,13 +114,19 @@ const PILL_GROUPS: PillGroup[] = [
 
 export default function ConditionsPanel({
   fish, reel, time, sky, water, temp, wind, pressure,
-  onChange, onAutoFillWeather, weatherLoading, weatherLoaded,
+  onChange, onAutoFillWeather, weatherLoading, weatherLoaded, defaultExpanded, summary,
 }: ConditionsPanelProps) {
-  const [expanded, setExpanded] = useState(true);
-
   const values: Record<string, string | null> = {
     fish, reel, time, sky, water, temp, wind, pressure,
   };
+  const [expanded, setExpanded] = useState(defaultExpanded ?? !Object.values(values).some(Boolean));
+
+  // Close itself once the weather fills in, so the plan is right there.
+  const wasLoading = useRef(weatherLoading);
+  useEffect(() => {
+    if (wasLoading.current && !weatherLoading && weatherLoaded && !/couldn't|denied|not available/i.test(weatherLoaded)) setExpanded(false);
+    wasLoading.current = weatherLoading;
+  }, [weatherLoading, weatherLoaded]);
 
   const filledCount = Object.values(values).filter(Boolean).length;
 
@@ -137,8 +147,16 @@ export default function ConditionsPanel({
             </span>
           )}
         </div>
-        <ChevronDown className={`w-4 h-4 text-[#4A6878] transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!expanded && <span className="text-[11px] text-[#4A6878]">Change</span>}
+          <ChevronDown className={`w-4 h-4 text-[#4A6878] transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </div>
       </button>
+      {!expanded && (weatherLoading || summary || weatherLoaded) && (
+        <button onClick={() => setExpanded(true)} className="w-full text-left px-4 pb-3 -mt-1 text-[11px] text-[#7CCBE8] leading-relaxed bg-transparent border-none cursor-pointer">
+          {weatherLoading ? 'Getting the weather…' : summary || weatherLoaded}
+        </button>
+      )}
 
       {expanded && (
         <div className="px-4 pb-4 space-y-4 border-t border-[#1A3346] pt-3">
