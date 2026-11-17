@@ -144,6 +144,39 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
       .slice(0, 20);
   };
 
+  // Real lakes and ponds from the national water map (same server search as Recon),
+  // added after any curated spots. Unnamed ponds under an acre are left out.
+  const fetchUsgsWater = async (lat, lon) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const res = await fetch(`https://us-central1-novacast-26e4c.cloudfunctions.net/nearbyWater?lat=${lat}&lon=${lon}`, { signal: controller.signal });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.features || [])
+        .filter(f => typeof f.lat === 'number' && typeof f.lon === 'number' && (f.name || (f.areaAcres || 0) >= 1))
+        .slice(0, 15)
+        .map(f => {
+          const t = (f.featureType || '').toLowerCase();
+          const kind = /river|stream/.test(t) ? 'River' : /reservoir/.test(t) ? 'Reservoir' : /swamp|marsh/.test(t) ? 'Marsh' : (typeof f.areaAcres === 'number' && f.areaAcres > 0 && f.areaAcres < 10) ? 'Pond' : 'Lake';
+          const acres = typeof f.areaAcres === 'number' ? (f.areaAcres < 10 ? f.areaAcres.toFixed(1) : Math.round(f.areaAcres)) : null;
+          return {
+            key: `usgs_${f.lat.toFixed(5)}_${f.lon.toFixed(5)}`, usgs: true,
+            name: f.name || `${kind} (no official name)`,
+            location: `${kind}${acres ? ` · about ${acres} acres` : ''} · USGS map`,
+            lat: f.lat, lon: f.lon, species: [], type: kind.toLowerCase(), kind, areaAcres: f.areaAcres ?? null,
+            distance: calcDistance(lat, lon, f.lat, f.lon),
+          };
+        });
+    } catch { return []; } finally { clearTimeout(timer); }
+  };
+  const withUsgs = async (lat, lon, curated) => {
+    const usgs = await fetchUsgsWater(lat, lon);
+    const near = curated.filter(c => c.distance <= 25);
+    const extra = usgs.filter(u => u.distance <= 30 && !near.some(c => calcDistance(c.lat, c.lon, u.lat, u.lon) < 0.3));
+    return [...near, ...extra].sort((a, b) => a.distance - b.distance).slice(0, 20);
+  };
+
   const findNearMe = useCallback(() => {
     if (!navigator.geolocation) { setGpsError('Location not supported on this device.'); return; }
     setGpsLoading(true); setGpsError(''); setGpsUsed(false); setNearbyResults([]);
@@ -151,13 +184,14 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
       (pos) => {
         const { latitude, longitude } = pos.coords;
         setUserLat(latitude); setUserLon(longitude);
-        const results = buildNearbyList(latitude, longitude);
-        setNearbyResults(results);
-        setGpsUsed(true);
-        setGpsLoading(false);
+        withUsgs(latitude, longitude, buildNearbyList(latitude, longitude)).then(results => {
+          setNearbyResults(results);
+          setGpsUsed(true);
+          setGpsLoading(false);
+        });
       },
       () => { setGpsError('Location permission denied. Try city search instead.'); setGpsLoading(false); },
-      { timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   }, [waterBodies, adminLakes]);
 
@@ -180,7 +214,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
       const lat = parseFloat(data[0].lat);
       const lon = parseFloat(data[0].lon);
       setUserLat(lat); setUserLon(lon);
-      const results = buildNearbyList(lat, lon);
+      const results = await withUsgs(lat, lon, buildNearbyList(lat, lon));
       setNearbyResults(results);
       setGpsUsed(true);
     } catch (err) {
@@ -259,7 +293,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
   );
 
   const WaterCard = ({ w }) => {
-    const isSelected = state.loc === w.key;
+    const isSelected = w.usgs ? (state.locLat === w.lat && state.locLon === w.lon) : state.loc === w.key;
     const satUrl = w.lat && w.lon
       ? `https://www.google.com/maps/@${w.lat},${w.lon},15z/data=!3m1!1e3`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.name + ' ' + (w.location || ''))}`;
@@ -270,7 +304,10 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
     return (
       <div style={{ borderRadius: '12px', padding: '12px 14px', marginBottom: '8px', border: `1.5px solid ${isSelected ? '#00e5c7' : '#1e3a5f'}`, background: isSelected ? 'rgba(0,229,199,0.06)' : '#152a4f', transition: 'all 0.15s' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-          <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => { set('loc', w.key); set('locName', w.name); set('locLat', w.lat); set('locLon', w.lon); }}>
+          <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => {
+            if (w.usgs) setState(s => ({ ...s, loc: null, locName: w.name, locLat: w.lat, locLon: w.lon, waterKind: w.kind, waterAcres: w.areaAcres, waterSource: 'USGS' }));
+            else { set('loc', w.key); set('locName', w.name); set('locLat', w.lat); set('locLon', w.lon); }
+          }}>
             <div style={{ fontWeight: '600', fontSize: '14px', color: '#e8f0f8', marginBottom: '2px' }}>{w.name}</div>
             <div style={{ fontSize: '11px', color: '#7a8ea6' }}>
               {w.location && <span><MapPin size={10} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '3px' }} />{w.location}</span>}
@@ -528,7 +565,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
 
           {/* GPS */}
           <button onClick={findNearMe} disabled={gpsLoading} style={{ width: '100%', padding: '13px', background: 'rgba(0,229,199,0.1)', border: '1.5px solid #00e5c7', borderRadius: '12px', color: '#00e5c7', fontSize: '14px', fontWeight: '600', cursor: 'pointer', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            {gpsLoading ? <><RefreshCw size={16} style={{ animation: 'spin 1s linear infinite' }} /> Searching...</> : <><Navigation size={16} /> Find Water Near Me</>}
+            {gpsLoading ? <><RefreshCw size={16} style={{ animation: 'spin 1s linear infinite' }} /> Searching the national water map…</> : <><Navigation size={16} /> Find Water Near Me</>}
           </button>
           {gpsError && <div style={{ color: '#e05c5c', fontSize: '12px', marginBottom: '8px' }}>{gpsError}</div>}
 
@@ -560,7 +597,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
           {/* Nearby results */}
           {gpsUsed && nearbyResults.length > 0 && (
             <div style={{ marginBottom: '12px' }}>
-              <div style={st.sectionLabel}>{nearbyResults.length} spots near you</div>
+              <div style={st.sectionLabel}>{nearbyResults.length} lakes and ponds near you · tap one to pick it</div>
               {nearbyResults.map((w, i) => <WaterCard key={i} w={w} />)}
             </div>
           )}
@@ -570,7 +607,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
               <div style={{ fontSize: '13px', color: '#5cc8e0', marginBottom: '8px' }}>No spots from our own list near there yet — but there's definitely water out there.</div>
               {onOpenRecon && (
                 <button onClick={() => onOpenRecon(state)} style={{ width: '100%', padding: '11px', background: 'rgba(0,229,199,0.1)', border: '1.5px solid #00e5c7', borderRadius: '10px', color: '#00e5c7', fontSize: '13px', fontWeight: '600', cursor: 'pointer', marginBottom: '8px' }}>
-                  Open the Recon map — every lake, pond &amp; river near you
+                  Open the Recon map — every lake and pond near you
                 </button>
               )}
               <a href={discoverUrl} target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: '#00e5c7', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>

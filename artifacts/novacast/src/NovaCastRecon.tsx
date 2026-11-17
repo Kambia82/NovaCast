@@ -120,8 +120,8 @@ is_in(${lat},${lon})->.a;
 (nwr["leisure"="fishing"]${near};nwr["man_made"="pier"]${near};nwr["leisure"="slipway"]${near};)->.f;
 .f out tags;`;
   try {
-    const res = await overpass(query);
-    const data = await res.json();
+    // Server first (more reliable from a phone); the phone's own request is the backup.
+    const data = await osmViaServer('access', lat, lon, r) ?? await (await overpass(query)).json();
     const areas: AccessInfo['areas'] = [];
     const facilitySet = new Set<string>();
     for (const el of data.elements ?? []) {
@@ -179,6 +179,20 @@ async function fetchWithTimeout(url: string, options: RequestInit, ms: number): 
 // OpenStreetMap's query servers are free and shared: each allows only a couple
 // of requests at a time per visitor and is sometimes busy. So: one request at
 // a time from this app, and fall through to a backup server when one fails.
+const OSM_FN_URL = 'https://us-central1-novacast-26e4c.cloudfunctions.net/osmLookup';
+/** OpenStreetMap lookup through FishINtuition's server. null if it can't answer. */
+async function osmViaServer(kind: 'access' | 'names', lat: number, lon: number, r?: number): Promise<{ elements: any[] } | null> {
+  try {
+    const url = `${OSM_FN_URL}?kind=${kind}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}${r ? `&r=${r}` : ''}`;
+    const res = await fetchWithTimeout(url, {}, 60000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data?.elements) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -269,9 +283,10 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
 async function fetchOsmNamedWater(lat: number, lon: number): Promise<{ name: string; lat: number; lon: number }[]> {
   const a = `(around:24000,${lat},${lon})`;
   const query = `[out:json][timeout:20];(way["natural"="water"]["name"]${a};relation["natural"="water"]["name"]${a};way["water"]["name"]${a};way["waterway"="riverbank"]["name"]${a};);out tags center;`;
-  let res: Response;
-  try { res = await overpass(query); } catch { return []; }
-  const data = await res.json();
+  let data: any = await osmViaServer('names', lat, lon);
+  if (!data) {
+    try { data = await (await overpass(query)).json(); } catch { return []; }
+  }
   return (data.elements ?? [])
     .filter((el: any) => el.center && el.tags && (el.tags.name || el.tags['name:en']))
     .map((el: any) => ({ name: el.tags.name || el.tags['name:en'], lat: el.center.lat, lon: el.center.lon }));
@@ -312,7 +327,7 @@ async function fetchPlaceLabel(lat: number, lon: number): Promise<string | null>
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   if (key in placeCache) return placeCache[key];
   // Zoom 16 = "nearest street", which skips most driveways and service lanes.
-  const label = await nominatim(`reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`, (data) => {
+  const lookup = () => nominatim(`reverse?format=json&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`, (data) => {
     const a = data.address ?? {};
     const minor = data.class === 'highway' && MINOR_WAY.test(String(data.type || ''));
     const road: string | null = minor ? null : (a.road || a.residential || null);
@@ -322,9 +337,14 @@ async function fetchPlaceLabel(lat: number, lon: number): Promise<string | null>
     if (road && place) return `off ${road}, ${place}`;
     if (road) return `off ${road}`;
     if (place) return `near ${place}${state ? `, ${state}` : ''}`;
-    return null;
+    return ''; // looked it up: nothing usable nearby
   });
-  if (label !== null || !(key in placeCache)) placeCache[key] = label;
+  // null = the lookup itself failed (busy or offline): try once more, and don't remember the failure.
+  let found = await lookup();
+  if (found === null) found = await lookup();
+  if (found === null) return null;
+  const label = found || null;
+  placeCache[key] = label;
   return label;
 }
 
@@ -512,7 +532,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         const cached = isCached(w.lat, w.lon);
         const label = await fetchPlaceLabel(w.lat, w.lon);
         if (cancelled) return;
-        setPlaceLabel(prev => (w.id in prev ? prev : { ...prev, [w.id]: label }));
+        if (label !== null) setPlaceLabel(prev => (w.id in prev ? prev : { ...prev, [w.id]: label }));
         if (!cached) await new Promise(r => setTimeout(r, 1100));
       }
     })();
@@ -524,7 +544,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   useEffect(() => {
     if (!selected || selected.nameSource !== 'none' || selected.id in placeLabel) return;
     let cancelled = false;
-    fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled) setPlaceLabel(prev => ({ ...prev, [selected.id]: l })); });
+    fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled && l !== null) setPlaceLabel(prev => ({ ...prev, [selected.id]: l })); });
     return () => { cancelled = true; };
   }, [selected, placeLabel]);
 

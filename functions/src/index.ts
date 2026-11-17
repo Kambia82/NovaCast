@@ -6,6 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 initializeApp();
 import Anthropic from '@anthropic-ai/sdk';
 import { askCoach } from './coach';
+import { buildQuery, runOverpass, type OsmKind } from './osm';
 
 const DEFAULT_RADIUS_METERS = 24140; // ~15 miles, matches the existing Overpass radius
 const MAX_RADIUS_METERS = 40000; // hard cap so a bad/abusive request can't force a huge query
@@ -116,6 +117,41 @@ export const nearbyWater = functions
         return;
       }
       functions.logger.error('nearbyWater failed', { message: err instanceof Error ? err.message : String(err) });
+      res.status(502).json({ error: 'service_unreachable' });
+    }
+  });
+
+// ── OPENSTREETMAP LOOKUPS ─────────────────────────────────────────────────
+// "Can I fish here?" (parks / conservation areas around a water, piers, ramps)
+// and OpenStreetMap names for USGS water. Fixed query shapes only. Cached in
+// memory per ~100 m spot for 7 days.
+const osmCache = new Map<string, { at: number; elements: unknown[] }>();
+const OSM_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const osmLookup = functions
+  .region('us-central1')
+  .runWith({ timeoutSeconds: 120, memory: '256MB' })
+  .https.onRequest(async (req, res) => {
+    setCors(res);
+    if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+    const kind = String(req.query.kind ?? '') as OsmKind;
+    const lat = parseFloat(String(req.query.lat ?? ''));
+    const lon = parseFloat(String(req.query.lon ?? ''));
+    const r = Math.min(2500, Math.max(100, parseFloat(String(req.query.r ?? '500')) || 500));
+    if ((kind !== 'access' && kind !== 'names') || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      res.status(400).json({ error: 'invalid_request' });
+      return;
+    }
+    const key = kind === 'access' ? `a_${lat.toFixed(3)}_${lon.toFixed(3)}_${Math.round(r / 100)}` : `n_${lat.toFixed(2)}_${lon.toFixed(2)}`;
+    const hit = osmCache.get(key);
+    if (hit && Date.now() - hit.at < OSM_FRESH_MS) { res.status(200).json({ elements: hit.elements, cached: true }); return; }
+    try {
+      const { elements } = await runOverpass(buildQuery(kind, lat, lon, r));
+      if (osmCache.size > 2000) osmCache.clear();
+      osmCache.set(key, { at: Date.now(), elements });
+      res.status(200).json({ elements });
+    } catch (err) {
+      functions.logger.warn('osmLookup failed', { kind, message: err instanceof Error ? err.message : String(err) });
       res.status(502).json({ error: 'service_unreachable' });
     }
   });
