@@ -105,6 +105,8 @@ export const nearbyWater = functions
 
     const key = cacheKey(lat, lon, radiusMeters);
     const cached = await readCache(key);
+    // Copy saved before the v2 cache keys: used only if USGS can't be reached now.
+    const legacy = cached ? null : await readCache(key.replace(/^v2_/, ''));
     if (cached && Date.now() - cached.at < CACHE_FRESH_MS) {
       res.status(200).json({ features: fromHere(cached.features, lat, lon), layerId: cached.layerId, source: cached.source ?? '3dhp', cached: true });
       return;
@@ -115,9 +117,10 @@ export const nearbyWater = functions
       if (features.length > 0) await writeCache(key, features, layerId, source);
       res.status(200).json({ features, layerId, source });
     } catch (err) {
-      if (cached) {
+      const older = cached ?? legacy;
+      if (older) {
         // USGS unreachable, but we have an older copy: water rarely changes.
-        res.status(200).json({ features: fromHere(cached.features, lat, lon), layerId: cached.layerId, source: cached.source ?? '3dhp', cached: true, stale: true });
+        res.status(200).json({ features: fromHere(older.features, lat, lon), layerId: older.layerId, source: older.source ?? '3dhp', cached: true, stale: true });
         return;
       }
       functions.logger.error('nearbyWater failed', { message: err instanceof Error ? err.message : String(err) });
