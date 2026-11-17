@@ -26,6 +26,8 @@ interface OsmWaterBody {
   /** Rivers and creeks: a line, not an outline. lengthMi = how much of it is within the search radius. */
   isStream?: boolean;
   lengthMi?: number;
+  /** A spot the angler tapped on the map (water the map data doesn't list). */
+  picked?: boolean;
 }
 
 /** What Recon hands to the rest of the app when the angler taps "Fish Here". */
@@ -58,7 +60,8 @@ const SOURCE_LABEL: Record<WaterSrc, string> = {
   nhd: 'USGS NHD',
   osm: 'OpenStreetMap',
 };
-const sourceBadge = (w: { source?: WaterSrc }, curated: boolean) => {
+const sourceBadge = (w: { source?: WaterSrc; picked?: boolean }, curated: boolean) => {
+  if (w.picked) return 'Picked on the map';
   const parts: string[] = [];
   if (curated) parts.push('FishINtuition database');
   if (w.source) parts.push(SOURCE_LABEL[w.source]);
@@ -556,6 +559,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const [streams, setStreams] = useState<OsmWaterBody[]>([]);
   const [listFilter, setListFilter] = useState<'all' | 'still' | 'streams'>(startOnStreams ? 'streams' : 'all');
   const streamsFor = useRef('');
+  const [picked, setPicked] = useState<OsmWaterBody | null>(null);
+  /** True after "I'm standing here": the phone's GPS no longer moves the dot until "Me". */
+  const manualHere = useRef(false);
+  const onMapTap = useRef<(lat: number, lon: number) => void>(() => {});
   /** Best-known device position (updated as GPS improves or the angler moves); distances are measured from here. */
   const [here, setHere] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [shoreStreets, setShoreStreets] = useState<Record<string, string[] | 'loading'>>({});
@@ -563,7 +570,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   // My Spots (private, this device only).
   const [spots, setSpots] = useState<SavedSpot[]>(() => loadList<SavedSpot>(SPOTS_KEY));
   const updateSpots = (fn: (prev: SavedSpot[]) => SavedSpot[]) => setSpots(prev => { const next = fn(prev); saveList(SPOTS_KEY, next); return next; });
-  const allWater = [...nearby, ...streams];
+  const allWater = [...nearby, ...streams, ...(picked ? [picked] : [])];
   const selected = allWater.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
@@ -622,6 +629,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const displayName = (w: OsmWaterBody) => {
     if (w.nameSource !== 'none') return w.name;
     const where = placeLabel[w.id];
+    if (w.picked) return where ? `Water you picked, ${where}` : 'Water you picked';
     return where ? `${w.kind} ${where}` : `${w.kind} (no official name)`;
   };
 
@@ -677,6 +685,22 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const select = (w: OsmWaterBody) => {
     setSelectedId(w.id);
     setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  };
+  // Tap anywhere on the map that isn't a listed water: a spot of your own.
+  onMapTap.current = (lat: number, lon: number) => {
+    const from = hereRef.current ?? userPos;
+    const w: OsmWaterBody = {
+      id: `picked-${lat.toFixed(5)},${lon.toFixed(5)}`, name: '', kind: 'Water', nameSource: 'none',
+      lat, lon, type: 'picked', distance: from ? calcDist(from.lat, from.lon, lat, lon) : 0,
+      areaAcres: null, geometry: null, picked: true,
+    };
+    setPicked(w);
+    select(w);
+  };
+  const standHere = (lat: number, lon: number) => {
+    manualHere.current = true;
+    setHere({ lat, lon, acc: 10 });
+    setUserPos({ lat, lon });
   };
 
   /**
@@ -799,6 +823,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       if (!mapInstance.current) {
         mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], 14);
         L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
+        mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
@@ -860,7 +885,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                 fillColor: color, fillOpacity: isSelected ? 0.55 : 0.4,
               },
           }).addTo(mapInstance.current);
-          layer.on('click', () => select(w));
+          layer.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
           markersRef.current.push(layer);
           return;
         }
@@ -871,7 +896,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           iconSize: [12, 12],
         });
         const marker = L.marker([w.lat, w.lon], { icon }).addTo(mapInstance.current);
-        marker.on('click', () => select(w));
+        marker.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
         markersRef.current.push(marker);
       });
     })();
@@ -892,6 +917,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   useEffect(() => {
     if (reconState !== 'map' || !usingDevice || !navigator.geolocation) return;
     const id = navigator.geolocation.watchPosition((pos) => {
+      if (manualHere.current) return; // the angler set their spot by hand
       livePos.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
       const acc = pos.coords.accuracy;
       userMarker.current?.setLatLng([livePos.current.lat, livePos.current.lon]);
@@ -911,6 +937,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   }, [reconState, usingDevice]);
 
   const recenter = () => {
+    if (manualHere.current) {
+      // Back to the phone's own location.
+      manualHere.current = false;
+      if (livePos.current) setHere(prev => ({ lat: livePos.current!.lat, lon: livePos.current!.lon, acc: prev?.acc ?? 50 }));
+    }
     const here = livePos.current ?? userPos;
     if (here && mapInstance.current) mapInstance.current.setView([here.lat, here.lon], 15, { animate: true });
   };
@@ -1043,6 +1074,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         </button>
       </div>
 
+      <div className="text-[11px] text-[#7CCBE8] mb-2 px-1">Lake not in the list? Tap it on the map.</div>
       {cachedAt && (
         <div className="text-[11px] text-[#4A6878] mb-3 px-1">
           Saved from your search on {new Date(cachedAt).toLocaleDateString()}.{' '}
@@ -1093,6 +1125,14 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
             {selected.isStream && typeof selected.lengthMi === 'number' && <> · about {selected.lengthMi} mi of it within 15 miles</>}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
+          {selected.picked && (
+            <div className="bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2.5 mb-3 text-xs text-[#A8C8D8] leading-relaxed">
+              A spot you picked on the map. It isn't in the government water data, so we don't know its size or name, but Directions, Fish Here and Save all work.
+              <button onClick={() => standHere(selected.lat, selected.lon)} className="mt-2 w-full py-2 rounded-lg border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold bg-transparent cursor-pointer">
+                I'm standing here (fix my dot)
+              </button>
+            </div>
+          )}
 
           {curatedSelected ? (
             <>

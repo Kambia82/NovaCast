@@ -230,6 +230,9 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
     ? query(radiusMeters, notableWhere.join(' OR '), 200).catch(() => [])
     : Promise.resolve([]);
 
+  // City-park lakes (step 3) also start now.
+  const smallP = smallScaleWater(lat, lon).catch(() => [] as NearbyWaterFeature[]);
+
   const ringsMeters = [3000, 8000, radiusMeters].filter((r, i, a) => r <= radiusMeters && a.indexOf(r) === i);
   for (const ringMeters of ringsMeters) {
     add(await query(ringMeters, '1=1', 100));
@@ -263,9 +266,63 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
       geometry: f.geometry ?? null,
     };
   })
-    .filter((f) => f.geometry && f.lat !== null && f.lon !== null)
+    .filter((f) => f.geometry && f.lat !== null && f.lon !== null);
+
+  // 3) City-park lakes: the detailed layers above miss some (e.g. the lakes in
+  //    St. Louis's Forest Park), while NHD's medium-resolution layer has them.
+  //    Add any of those within ~5 km that aren't already in the results.
+  const extra = dedupe(await smallP, features);
+
+  const all = [...features, ...extra]
     .sort((a, b) => (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity))
     .slice(0, MAX_RESULTS);
 
-  return { features, layerId: layer.id, source };
+  return { features: all, layerId: layer.id, source };
+}
+
+const NHD_BASE = 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer';
+let smallScaleLayerId: number | null = null;
+const SMALL_SCALE_RADIUS_M = 5000;
+
+/** Keep only waters not already in `existing` (same spot within ~250 m). */
+function dedupe(candidates: NearbyWaterFeature[], existing: NearbyWaterFeature[]): NearbyWaterFeature[] {
+  const out: NearbyWaterFeature[] = [];
+  for (const c of candidates) {
+    if (c.lat === null || c.lon === null) continue;
+    const dup = [...existing, ...out].some(e => e.lat !== null && e.lon !== null && distanceMiles(c.lat!, c.lon!, e.lat, e.lon) < 0.15);
+    if (!dup) out.push(c);
+  }
+  return out;
+}
+
+async function smallScaleWater(lat: number, lon: number): Promise<NearbyWaterFeature[]> {
+  if (smallScaleLayerId === null) {
+    const dir = await fetchJson(`${NHD_BASE}?f=json`, 10000);
+    const hit = (dir.layers ?? []).find((l: any) => /^waterbody\s*-\s*small scale$/i.test(l.name ?? ''));
+    if (!hit) return [];
+    smallScaleLayerId = hit.id as number;
+  }
+  const qs = new URLSearchParams({
+    f: 'geojson', geometry: `${lon},${lat}`, geometryType: 'esriGeometryPoint', inSR: '4326', outSR: '4326',
+    spatialRel: 'esriSpatialRelIntersects', distance: String(SMALL_SCALE_RADIUS_M), units: 'esriSRUnit_Meter',
+    where: '1=1', outFields: 'GNIS_NAME,FTYPE', returnGeometry: 'true', maxAllowableOffset: '0.00005', resultRecordCount: '200',
+  });
+  const geojson = await fetchJson(`${NHD_BASE}/${smallScaleLayerId}/query?${qs}`, 20000);
+  const out: NearbyWaterFeature[] = [];
+  for (const f of geojson.features ?? []) {
+    const ring = outerRing(f.geometry);
+    const c = ring ? centroidOf(ring) : null;
+    if (!ring || !c) continue;
+    const props = f.properties ?? {};
+    const name = String(props.GNIS_NAME ?? props.gnis_name ?? '').trim() || null;
+    const ftype = String(props.FTYPE ?? props.ftype ?? '');
+    out.push({
+      name, isNamed: !!name,
+      featureType: classifyType(NHD_FTYPE[ftype] ?? ftype),
+      areaAcres: approxAreaAcres(ring),
+      distanceMi: distanceMiles(lat, lon, c[1], c[0]),
+      lat: c[1], lon: c[0], geometry: f.geometry,
+    });
+  }
+  return out;
 }
