@@ -63,16 +63,28 @@ async function writeCache(key: string, features: NearbyWaterFeature[], layerId: 
 /** Cached results were measured from the grid square, not this exact spot: re-measure and re-sort. */
 /** 3DHP first; if it hasn't answered in 12 s (or fails / finds nothing), the USGS NHD backup. */
 async function findWater(lat: number, lon: number, radiusMeters: number) {
+  const primaryP = queryNearbyWater(lat, lon, radiusMeters, '3dhp');
+  primaryP.catch(() => undefined); // handled below
   try {
     const primary = await Promise.race([
-      queryNearbyWater(lat, lon, radiusMeters, '3dhp'),
+      primaryP,
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('3dhp_slow')), 12000)),
     ]);
     if (primary.features.length > 0) return primary;
   } catch (err) {
-    functions.logger.warn('nearbyWater: 3DHP slow or failed, using NHD', { message: err instanceof Error ? err.message : String(err) });
+    functions.logger.warn('nearbyWater: 3DHP slow or failed, trying NHD', { message: err instanceof Error ? err.message : String(err) });
   }
-  return queryNearbyWater(lat, lon, radiusMeters, 'nhd');
+  try {
+    const backup = await queryNearbyWater(lat, lon, radiusMeters, 'nhd');
+    if (backup.features.length > 0) return backup;
+  } catch (err) {
+    functions.logger.warn('nearbyWater: NHD failed too, waiting on 3DHP', { message: err instanceof Error ? err.message : String(err) });
+  }
+  // Both had trouble: the 3DHP search may still finish (it's often just slow).
+  return Promise.race([
+    primaryP,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('usgs_unreachable')), 60000)),
+  ]);
 }
 
 const fromHere = (features: NearbyWaterFeature[], lat: number, lon: number) => features
