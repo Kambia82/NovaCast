@@ -23,6 +23,9 @@ interface OsmWaterBody {
   /** Where the displayed name came from. 'none' = no name in any source we checked. */
   nameSource: 'curated' | 'usgs' | 'osm' | 'none';
   curatedKey?: string | null;
+  /** Rivers and creeks: a line, not an outline. lengthMi = how much of it is within the search radius. */
+  isStream?: boolean;
+  lengthMi?: number;
 }
 
 /** What Recon hands to the rest of the app when the angler taps "Fish Here". */
@@ -42,6 +45,8 @@ interface Props {
   onFishHere: (water: SelectedWater) => void;
   /** Angler tapped Directions: remember this as today's water. */
   onGoing?: (water: SelectedWater) => void;
+  /** Open with the list showing rivers & creeks (e.g. from a trout plan). */
+  startOnStreams?: boolean;
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
@@ -179,11 +184,11 @@ async function fetchWithTimeout(url: string, options: RequestInit, ms: number): 
 // OpenStreetMap's query servers are free and shared: each allows only a couple
 // of requests at a time per visitor and is sometimes busy. So: one request at
 // a time from this app, and fall through to a backup server when one fails.
-const OSM_FN_URL = 'https://us-central1-novacast-26e4c.cloudfunctions.net/osmLookup';
+const OSM_FN_URL = 'https://us-central1-novacast-26e4c.cloudfunctions.net/nearbyWater';
 /** OpenStreetMap lookup through FishINtuition's server. null if it can't answer. */
 async function osmViaServer(kind: 'access' | 'names', lat: number, lon: number, r?: number): Promise<{ elements: any[] } | null> {
   try {
-    const url = `${OSM_FN_URL}?kind=${kind}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}${r ? `&r=${r}` : ''}`;
+    const url = `${OSM_FN_URL}?op=osm&kind=${kind}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}${r ? `&r=${r}` : ''}`;
     const res = await fetchWithTimeout(url, {}, 60000);
     if (!res.ok) return null;
     const data = await res.json();
@@ -277,6 +282,27 @@ async function fetch3DHPWater(lat: number, lon: number): Promise<OsmWaterBody[]>
       areaAcres: typeof f.areaAcres === 'number' ? f.areaAcres : null,
       geometry: f.geometry ?? null,
     }));
+}
+
+/** Named rivers and creeks near a point (USGS NHD), via the nearbyWater server function. */
+async function fetchStreams(lat: number, lon: number): Promise<OsmWaterBody[]> {
+  try {
+    const res = await fetchWithTimeout(`${NEARBY_WATER_FN_URL}?op=streams&lat=${lat}&lon=${lon}`, {}, 60000);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (Array.isArray(data.streams) ? data.streams : [])
+      .filter((s: any) => typeof s.lat === 'number' && typeof s.lon === 'number' && s.name)
+      .map((s: any) => ({
+        id: `stream-${s.name}`,
+        name: s.name, kind: s.kind === 'River' ? 'River' : 'Creek', nameSource: 'usgs' as const,
+        lat: s.lat, lon: s.lon, type: 'stream',
+        distance: typeof s.distanceMi === 'number' ? s.distanceMi : calcDist(lat, lon, s.lat, s.lon),
+        source: 'nhd' as WaterSrc, isNamed: true, areaAcres: null, geometry: s.geometry ?? null,
+        isStream: true, lengthMi: typeof s.lengthMi === 'number' ? s.lengthMi : undefined,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 /** Named water from OpenStreetMap near a point (center of each outline). Used to name USGS ponds. */
@@ -440,7 +466,7 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
-export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing }: Props) {
+export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   /** What the loading screen says right now. */
   const [progress, setProgress] = useState('');
@@ -455,6 +481,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeLabel, setPlaceLabel] = useState<Record<string, string | null>>({});
   const [showSmall, setShowSmall] = useState(false);
+  const [streams, setStreams] = useState<OsmWaterBody[]>([]);
+  const [listFilter, setListFilter] = useState<'all' | 'still' | 'streams'>(startOnStreams ? 'streams' : 'all');
+  const streamsFor = useRef('');
   /** Best-known device position (updated as GPS improves or the angler moves); distances are measured from here. */
   const [here, setHere] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [shoreStreets, setShoreStreets] = useState<Record<string, string[] | 'loading'>>({});
@@ -462,7 +491,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   // My Spots (private, this device only).
   const [spots, setSpots] = useState<SavedSpot[]>(() => loadList<SavedSpot>(SPOTS_KEY));
   const updateSpots = (fn: (prev: SavedSpot[]) => SavedSpot[]) => setSpots(prev => { const next = fn(prev); saveList(SPOTS_KEY, next); return next; });
-  const selected = nearby.find(w => w.id === selectedId) ?? null;
+  const allWater = [...nearby, ...streams];
+  const selected = allWater.find(w => w.id === selectedId) ?? null;
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
@@ -493,6 +523,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     setNearby(withCurated);
     setSelectedId(null);
     setReconState('map');
+    // Rivers and creeks load in the background; the lake list doesn't wait for them.
+    const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+    streamsFor.current = key;
+    setStreams([]);
+    fetchStreams(lat, lon).then(list => { if (streamsFor.current === key) setStreams(list); });
     if (withCurated.some(w => w.nameSource === 'none')) {
       try {
         const named = await fetchOsmNamedWater(lat, lon);
@@ -712,7 +747,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       // Framing: open close in on you and your nearest water; when a water is
       // tapped, show you and that water together with a line between them.
       if (linkLine.current) { linkLine.current.remove(); linkLine.current = null; }
-      const sel = nearby.find(w => w.id === selectedId);
+      const sel = allWater.find(w => w.id === selectedId);
       const frameKey = `${posKey}|${selectedId ?? ''}|${nearby.length}`;
       if (sel) {
         linkLine.current = L.polyline([[here.lat, here.lon], [sel.lat, sel.lon]], { color: '#E6B45A', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(map);
@@ -728,7 +763,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         }
       }
 
-      nearby.forEach(w => {
+      allWater.forEach(w => {
         const isSelected = w.id === selectedId;
         const color = isSelected ? '#E6B45A' : w.curatedKey ? '#BAE8FF' : '#38BDF8';
 
@@ -736,10 +771,12 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         // outline, not just a point. OSM fallback results stay point markers.
         if (w.geometry) {
           const layer = L.geoJSON(w.geometry, {
-            style: {
-              color, weight: isSelected ? 3 : 1.5,
-              fillColor: color, fillOpacity: isSelected ? 0.55 : 0.4,
-            },
+            style: w.isStream
+              ? { color: isSelected ? '#E6B45A' : '#5EC8F2', weight: isSelected ? 5 : 3, opacity: 0.9 }
+              : {
+                color, weight: isSelected ? 3 : 1.5,
+                fillColor: color, fillOpacity: isSelected ? 0.55 : 0.4,
+              },
           }).addTo(mapInstance.current);
           layer.on('click', () => select(w));
           markersRef.current.push(layer);
@@ -758,7 +795,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     })();
 
     return () => { cancelled = true; };
-  }, [reconState, userPos, nearby, selectedId]);
+  }, [reconState, userPos, nearby, streams, selectedId]);
 
   useEffect(() => {
     return () => {
@@ -970,7 +1007,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
             </div>
           )}
           <div className="text-xs text-[#7CCBE8] mb-3">
-            {distOf(selected).toFixed(1)} mi away · {selected.kind}
+            {distOf(selected).toFixed(1)} mi {selected.isStream ? 'to the closest point' : 'away'} · {selected.kind}
+            {selected.isStream && typeof selected.lengthMi === 'number' && <> · about {selected.lengthMi} mi of it within 15 miles</>}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
 
@@ -1068,7 +1106,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       )}
 
       {(() => {
-        const byDist = [...nearby].sort((a, b) => distOf(a) - distOf(b));
+        const pool = listFilter === 'streams' ? streams : listFilter === 'still' ? nearby : allWater;
+        const byDist = [...pool].sort((a, b) => distOf(a) - distOf(b));
         const main = byDist.filter(w => !isSmallPond(w));
         const small = byDist.filter(w => isSmallPond(w));
         const row = (w: OsmWaterBody) => {
@@ -1084,6 +1123,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                 <div className="text-[11px] text-[#4A6878]">
                   {w.kind} · {sourceBadge(w, !!curated)}
                   {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
+                  {w.isStream && typeof w.lengthMi === 'number' && <> · {w.lengthMi} mi nearby</>}
                 </div>
               </div>
               <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{distOf(w).toFixed(1)} mi</div>
@@ -1093,7 +1133,18 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         return (
           <>
             {mySpots(sp => { const hit = nearby.find(w => spotKey(w.lat, w.lon) === spotKey(sp.lat, sp.lon)); if (hit) select(hit); })}
-            <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{main.length} lakes &amp; ponds within ~15 miles · tap one for directions or to fish it</div>
+            <div className="flex gap-1.5 mb-2">
+              {([['all', 'All water'], ['still', 'Lakes & ponds'], ['streams', `Rivers & creeks${streams.length ? ` (${streams.length})` : ''}`]] as const).map(([v, l]) => (
+                <button key={v} onClick={() => setListFilter(v)} className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border ${listFilter === v ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'}`}>{l}</button>
+              ))}
+            </div>
+            {listFilter === 'streams' && streams.length === 0 && (
+              <div className="text-xs text-[#4A6878] mb-2 px-1">Looking for rivers and creeks… (named ones only, from the USGS map)</div>
+            )}
+            {listFilter === 'streams' && streams.length > 0 && (
+              <div className="text-[11px] text-[#4A6878] mb-2 px-1 leading-relaxed">Trout, smallmouth and many sunfish live in moving water. Distance is to the closest point of each one; Directions go there. Check that the bank is public before you fish.</div>
+            )}
+            <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{main.length} {listFilter === 'streams' ? 'rivers & creeks' : listFilter === 'still' ? 'lakes & ponds' : 'lakes, ponds, rivers & creeks'} within ~15 miles · tap one for directions or to fish it</div>
             {main.map(row)}
             {small.length > 0 && (
               <button onClick={() => setShowSmall(v => !v)} className="w-full py-3 mb-2 rounded-xl border border-dashed border-[#1A3346] text-xs text-[#4A6878] hover:text-[#7CCBE8]">
