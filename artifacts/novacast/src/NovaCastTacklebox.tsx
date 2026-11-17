@@ -153,7 +153,7 @@ const baitGroups = [
 const CATEGORY_LABELS: Record<keyof ExternalTacklebox, string> = {
   lures: 'Lures',
   colors: 'Colors',
-  walmart: 'Walmart Picks',
+  walmart: 'Gear Grab Picks',
 };
 
 export default function NovaCastTacklebox({
@@ -187,7 +187,7 @@ export default function NovaCastTacklebox({
         <div className="text-center py-10 px-4">
           <Heart className="w-8 h-8 text-[#1A3346] mx-auto mb-3" />
           <div className="text-sm text-[#4A6878] leading-relaxed">
-            Nothing hearted yet. Tap the heart on any lure, color, or Walmart pick in your Game Plan to save it here.
+            Nothing hearted yet. Tap the heart on any lure, color, or Gear Grab pick in your Game Plan to save it here.
           </div>
         </div>
         </div>
