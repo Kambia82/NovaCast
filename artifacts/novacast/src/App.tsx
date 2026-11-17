@@ -7,6 +7,7 @@ import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
 import BankMap from './BankMap';
 import RigCheck, { rigQuestion } from './RigCheck';
+import TripPlanner from './TripPlanner';
 import { buildAiPrompt, AI_APPS, copyText } from './lib/aiPrompt';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
@@ -73,7 +74,7 @@ interface WizardState {
   waterGeometry?: any;
 }
 
-type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun';
+type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'trip';
 type WorkspaceTab = 'recommendations' | 'learn' | 'tacklebox';
 /** 'bank' = at the water now (short steps); 'plan' = planning ahead (full detail). */
 type PlanMode = 'bank' | 'plan';
@@ -402,6 +403,10 @@ export default function App() {
           <div className="text-xs text-[#4A6878] leading-relaxed">Your shopping list for today's plan, and where to find it.</div>
         </button>
       </div>
+      <button onClick={() => setView('trip')} className="w-full mt-3 text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl px-5 py-4 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
+        <div className="font-display text-lg tracking-wide text-[#C8E4F0]">Trip Planner</div>
+        <div className="text-xs text-[#4A6878] leading-relaxed">Fishing with someone? Two people, two fish, one spot that suits you both.</div>
+      </button>
 
     </div>
   );
@@ -1342,6 +1347,10 @@ export default function App() {
 
       {view === 'walmartrun' && renderWalmartRun()}
 
+      {view === 'trip' && (
+        <TripPlanner onBack={() => setView('discovery')} curated={waterBodies} onFishHere={fishHere} />
+      )}
+
       {view === 'wizard' && (
         <NovaCastWizard
           onComplete={(wizardState: WizardState) => {
@@ -1353,6 +1362,7 @@ export default function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onOpenRecon={(wizardState: WizardState) => { setState(wizardState); setView('recon'); }}
+          onPlanTrip={() => setView('trip')}
           waterBodies={waterBodies}
           customLakes={customLakes}
           adminLakes={adminLakes}
