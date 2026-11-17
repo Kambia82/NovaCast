@@ -29,7 +29,8 @@ function setCors(res: functions.Response): void {
 // is still served if USGS can't be reached at all.
 const CACHE_FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const memCache = new Map<string, { at: number; features: NearbyWaterFeature[]; layerId: number; source?: WaterSource }>();
-const cacheKey = (lat: number, lon: number, r: number) => `${lat.toFixed(2)}_${lon.toFixed(2)}_${Math.round(r)}`;
+// v2: results now include city-park lakes from NHD's medium-resolution layer.
+const cacheKey = (lat: number, lon: number, r: number) => `v2_${lat.toFixed(2)}_${lon.toFixed(2)}_${Math.round(r)}`;
 
 async function readCache(key: string) {
   const mem = memCache.get(key);
