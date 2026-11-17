@@ -39,6 +39,8 @@ export interface SelectedWater {
   areaAcres: number | null;
   curatedKey: string | null;
   source: string;
+  /** Outline (or line, for a river) from the map data, for On the Bank's map. */
+  geometry?: any;
 }
 
 interface Props {
@@ -1054,6 +1056,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     areaAcres: typeof selected!.areaAcres === 'number' ? selected!.areaAcres : null,
     curatedKey: selected!.curatedKey ?? null,
     source: sourceBadge(selected!, !!curatedSelected),
+    geometry: selected!.geometry ?? null,
   });
 
   return (

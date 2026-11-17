@@ -9,7 +9,12 @@ const ON_LINE_KEY = 'novacast_on_line';
 const MAX_AGE_MS = 18 * 3600e3;
 
 export function saveTodayWater(w: SelectedWater) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...w, savedAt: Date.now() })); } catch { /* ignore */ }
+  try {
+    let json = JSON.stringify({ ...w, savedAt: Date.now() });
+    // Keep the outline only if it's a reasonable size for phone storage.
+    if (json.length > 150000) json = JSON.stringify({ ...w, geometry: null, savedAt: Date.now() });
+    localStorage.setItem(KEY, json);
+  } catch { /* ignore */ }
 }
 
 export function readTodayWater(): SelectedWater | null {

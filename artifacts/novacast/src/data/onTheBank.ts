@@ -12,6 +12,8 @@ export interface StartingBank {
   reason: string;
   alsoTry: string[];
   howToTell: string;
+  /** Compass direction (degrees, 0 = north) of the bank to start on, when there is one to mark on a map. */
+  towardDeg?: number;
 }
 
 export function getStartingBank(o: {
@@ -68,6 +70,7 @@ export function getStartingBank(o: {
     const into = compass(o.windFromDeg! + 180);
     return {
       headline: `Start on the ${compassWord(into)} bank`,
+      towardDeg: (o.windFromDeg! + 180) % 360,
       reason: `The wind is blowing from the ${compassWord(from)}, into the ${compassWord(into)} bank. Wind pushes small baitfish and food that way, and bigger fish follow. Fish that bank, casting along it or into the wind.`
         + (o.wind === 'strong' ? ' If it\'s too rough to cast there, fish a calmer corner right next to it.' : ''),
       alsoTry, howToTell,
@@ -77,6 +80,7 @@ export function getStartingBank(o: {
   if (o.temp === 'cold' || coldSeason) {
     return {
       headline: 'Start on the north bank',
+      towardDeg: 0,
       reason: 'The wind is calm, so there\'s no windblown bank. In cold weather the north bank gets the most sun all day, so its shallow water warms first and fish slide toward it, especially in the afternoon.',
       alsoTry, howToTell: "Not sure which way is north? Open your phone's map: north is at the top.",
     };
@@ -251,4 +255,66 @@ export function getRigPlan(lureName: string, fish: string | null, reel?: string 
     return rig(f === 'catfish' ? 'Size 1/0–2/0 circle hook, a whole nightcrawler.' : `Size ${small(f) ? '8–10' : '4–6'} baitholder hook. ${f === 'bluegill' ? 'Use a small piece, not the whole worm.' : 'Thread the worm on, leaving a little end to wiggle.'}`, f === 'trout' ? 'One small split shot 12 inches up, and let it drift naturally, or a slip-sinker rig on the bottom.' : 'A bobber with one split shot 12 inches above the hook, or a slip sinker on the bottom.');
   }
   return rig(small(f) ? 'Small hooks: size 8–10 for bait, or a 1/32–1/16 oz jighead for small soft baits.' : 'Match the hook to the bait: size 1/0–3/0 for bass plastics, size 6–8 for live bait.', 'Use only as much weight as you need to cast it and reach the fish. Start light.');
+}
+
+/**
+ * Which stretch of a lake's shoreline faces a compass direction, measured from
+ * the lake's center. Returns line pieces ([lat, lon] pairs) to highlight.
+ * Simple geometry from the outline only: it can't see trees, docks or paths.
+ */
+export function shoreFacing(geometry: any, towardDeg: number, spreadDeg = 55): [number, number][][] {
+  const ring = outerRingOf(geometry);
+  if (!ring || ring.length < 4) return [];
+  // Local flat coordinates (x east, y north), good enough at lake scale.
+  const lat0 = ring[0][1];
+  const k = Math.cos((lat0 * Math.PI) / 180);
+  const pts = ring.map(([lon, lat]) => ({ x: lon * k, y: lat, lat, lon }));
+  // Ring orientation decides which side of each edge is "outside" (the shore faces outward).
+  let area2 = 0;
+  for (let i = 0; i < pts.length - 1; i++) area2 += pts[i].x * pts[i + 1].y - pts[i + 1].x * pts[i].y;
+  const ccw = area2 > 0;
+  const n = pts.length - 1;
+  const faces: boolean[] = [];
+  const len: number[] = [];
+  let perimeter = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y;
+    const nx = ccw ? dy : -dy, ny = ccw ? -dx : dx; // outward normal
+    const b = (Math.atan2(nx, ny) * 180) / Math.PI;
+    const diff = Math.abs((((b - towardDeg) % 360) + 540) % 360 - 180);
+    const l = Math.hypot(dx, dy);
+    faces.push(diff <= spreadDeg);
+    len.push(l);
+    perimeter += l;
+  }
+  // Group consecutive facing edges (wrapping around the ring).
+  const groups: { idx: number[]; length: number }[] = [];
+  let cur: number[] = [];
+  const startAt = faces.findIndex(f => !f);
+  if (startAt === -1) return [];
+  for (let j = 1; j <= n; j++) {
+    const i = (startAt + j) % n;
+    if (faces[i]) cur.push(i);
+    else if (cur.length) { groups.push({ idx: cur, length: cur.reduce((a, e) => a + len[e], 0) }); cur = []; }
+  }
+  if (cur.length) groups.push({ idx: cur, length: cur.reduce((a, e) => a + len[e], 0) });
+  // Keep the real stretches of shore, not tiny wiggles: the longest, plus any at least half as long.
+  groups.sort((a, b) => b.length - a.length);
+  const keep = groups.filter((g, i) => i === 0 || g.length >= groups[0].length * 0.5).filter(g => g.length >= perimeter * 0.04);
+  return keep.map(g => {
+    const line: [number, number][] = [[pts[g.idx[0]].lat, pts[g.idx[0]].lon]];
+    for (const e of g.idx) line.push([pts[e + 1].lat, pts[e + 1].lon]);
+    return line;
+  });
+}
+
+function outerRingOf(g: any): [number, number][] | null {
+  if (!g) return null;
+  if (g.type === 'Polygon') return g.coordinates?.[0] ?? null;
+  if (g.type === 'MultiPolygon') {
+    let best: [number, number][] | null = null;
+    for (const poly of g.coordinates ?? []) if (!best || (poly[0]?.length ?? 0) > best.length) best = poly[0];
+    return best;
+  }
+  return null;
 }
