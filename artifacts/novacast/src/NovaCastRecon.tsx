@@ -1,3 +1,4 @@
+import { lastKnownPosition } from './lib/weather';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star } from 'lucide-react';
 import { MySpots } from './NovaCastSpots';
@@ -565,6 +566,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   /** True after "I'm standing here": the phone's GPS no longer moves the dot until "Me". */
   const manualHere = useRef(false);
   const onMapTap = useRef<(lat: number, lon: number) => void>(() => {});
+  /** Browsing the map without a search yet (no results until "Find water here"). */
+  const [browsing, setBrowsing] = useState(false);
+  /** A searched place that is itself a lake/river: pick it once results arrive. */
+  const searchedWater = useRef<{ lat: number; lon: number; name: string } | null>(null);
   /** Best-known device position (updated as GPS improves or the angler moves); distances are measured from here. */
   const [here, setHere] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [shoreStreets, setShoreStreets] = useState<Record<string, string[] | 'loading'>>({});
@@ -688,6 +693,50 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     setSelectedId(w.id);
     setTimeout(() => cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
+  // Searched for a lake by name: pick it in the results (or as a named spot).
+  useEffect(() => {
+    const t = searchedWater.current;
+    if (!t || nearby.length === 0) return;
+    searchedWater.current = null;
+    const byName = nearby.find(w => w.name && w.name.toLowerCase() === t.name.toLowerCase());
+    const close = [...nearby].sort((a, b) => calcDist(t.lat, t.lon, a.lat, a.lon) - calcDist(t.lat, t.lon, b.lat, b.lon))[0];
+    const hit = byName ?? (close && calcDist(t.lat, t.lon, close.lat, close.lon) < 0.4 ? close : null);
+    if (hit) {
+      const named = hit.nameSource === 'none' ? { ...hit, name: t.name, nameSource: 'osm' as const, isNamed: true } : hit;
+      if (named !== hit) setNearby(prev => prev.map(w => (w.id === hit.id ? named : w)));
+      select(named);
+      return;
+    }
+    const w: OsmWaterBody = {
+      id: `picked-${t.lat.toFixed(5)},${t.lon.toFixed(5)}`, name: t.name, kind: 'Water', nameSource: 'osm',
+      lat: t.lat, lon: t.lon, type: 'picked', distance: 0, areaAcres: null, geometry: null, picked: true, isNamed: true,
+    };
+    setPicked(w);
+    select(w);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nearby]);
+
+  // Browse the map without searching first; tap or press-and-hold a lake to pick it.
+  const browseMap = () => {
+    const last = lastKnownPosition();
+    searchId.current++;
+    livePos.current = null;
+    setUsingDevice(false);
+    setHere(null);
+    setNearby([]); setStreams([]); setPicked(null); setSelectedId(null);
+    setUserPos(last ?? { lat: 39.5, lon: -98.35 });
+    setBrowsing(true);
+    setError('');
+    setReconState('map');
+  };
+  const findHere = () => {
+    const c = mapInstance.current?.getCenter();
+    if (!c) return;
+    setBrowsing(false);
+    setUserPos({ lat: c.lat, lon: c.lng });
+    runSearch(++searchId.current, c.lat, c.lng);
+  };
+
   // Tap anywhere on the map that isn't a listed water: a spot of your own.
   onMapTap.current = (lat: number, lon: number) => {
     const from = hereRef.current ?? userPos;
@@ -788,7 +837,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     try {
       // Place search only resolves text -> coordinates. Waterbody discovery
       // for those coordinates is a separate step below, same as the GPS path.
-      const geoRes = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(manualQuery)}&limit=1`, { headers: { Accept: 'application/json' } }, 15000);
+      const geoRes = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(manualQuery)}&limit=1&countrycodes=us`, { headers: { Accept: 'application/json' } }, 15000);
       if (!geoRes.ok) {
         throw new Error(geoRes.status === 429
           ? 'Place search is busy right now. Try again in a moment.'
@@ -797,6 +846,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       const geoData = await geoRes.json();
       if (!geoData.length) { setError("Couldn't find that place. Try a different search."); setManualLoading(false); return; }
       const lat = parseFloat(geoData[0].lat), lon = parseFloat(geoData[0].lon);
+      const g = geoData[0];
+      const isWater = /^(water|natural|waterway)$/.test(g.class) && /lake|pond|reservoir|water|river|stream|basin/.test(g.type) || /lake|pond|reservoir/.test(g.type);
+      searchedWater.current = isWater ? { lat, lon, name: String(g.name || manualQuery).trim() } : null;
+      setBrowsing(false);
       livePos.current = null;
       setUsingDevice(false);
       setHere(null);
@@ -823,9 +876,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       const here = livePos.current ?? userPos;
       const posKey = `${userPos.lat},${userPos.lon}`;
       if (!mapInstance.current) {
-        mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], 14);
+        mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], browsing ? (lastKnownPosition() ? 12 : 4) : 14);
         L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
         mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
+        // Press and hold (long press) works too.
+        mapInstance.current.on('contextmenu', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
@@ -868,7 +923,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           const b = L.latLngBounds([[here.lat, here.lon], ...targets.map(w => [w.lat, w.lon] as [number, number])]);
           map.fitBounds(b, { padding: [36, 36], maxZoom: 16, animate: true });
         } else {
-          map.setView([here.lat, here.lon], 14);
+          if (!browsing) map.setView([here.lat, here.lon], 14);
         }
       }
 
@@ -1000,6 +1055,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           <button onClick={() => setReconState('manual')} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
             Search a Place Instead
           </button>
+          <button onClick={browseMap} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
+            Browse the Map and Tap a Lake
+          </button>
         </div>
         {spots.length > 0 && <div className="mt-8">{mySpots()}</div>}
       </div>
@@ -1042,6 +1100,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         <button onClick={enableLocation} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] underline underline-offset-2">
           Try device location instead
         </button>
+        <button onClick={browseMap} className="block mt-3 text-xs text-[#7CCBE8] underline underline-offset-2">
+          Or browse the map and tap a lake
+        </button>
       </div>
     );
   }
@@ -1077,7 +1138,16 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         </button>
       </div>
 
-      <div className="text-[11px] text-[#7CCBE8] mb-2 px-1">Lake not in the list? Tap it on the map.</div>
+      {browsing ? (
+        <div className="bg-[#0c1822] border border-[rgba(186,232,255,0.25)] rounded-xl p-3 mb-3">
+          <div className="text-xs text-[#C8E4F0] leading-relaxed mb-2">Move the map to your lake (pinch to zoom), then tap it or press and hold it.</div>
+          <button onClick={findHere} className="w-full py-2.5 rounded-xl bg-[rgba(186,232,255,0.1)] border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold cursor-pointer">
+            Or list all the water around here
+          </button>
+        </div>
+      ) : (
+        <div className="text-[11px] text-[#7CCBE8] mb-2 px-1">Lake not in the list? Tap it on the map.</div>
+      )}
       {cachedAt && (
         <div className="text-[11px] text-[#4A6878] mb-3 px-1">
           Saved from your search on {new Date(cachedAt).toLocaleDateString()}.{' '}
@@ -1237,7 +1307,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         </div>
       )}
 
-      {(() => {
+      {!(browsing && nearby.length === 0) && (() => {
         const pool = listFilter === 'streams' ? streams : listFilter === 'still' ? nearby : allWater;
         const byDist = [...pool].sort((a, b) => distOf(a) - distOf(b));
         const main = byDist.filter(w => !isSmallPond(w));
