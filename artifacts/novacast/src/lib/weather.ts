@@ -73,7 +73,36 @@ export function lastKnownPosition(): { lat: number; lon: number } | null {
   } catch { return null; }
 }
 
+/**
+ * The phone's position for weather, without waiting forever: GPS can be slow
+ * in a moving car or indoors. Uses a recent fix if there is one, gives the
+ * phone 8 s, then falls back to the last place weather was fetched for.
+ */
+export function getPositionForWeather(): Promise<{ lat: number; lon: number } | null> {
+  return new Promise(resolve => {
+    const fallback = () => resolve(lastKnownPosition());
+    if (typeof navigator === 'undefined' || !navigator.geolocation) { fallback(); return; }
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; fallback(); } }, 9000);
+    navigator.geolocation.getCurrentPosition(
+      pos => { if (!done) { done = true; clearTimeout(timer); resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }); } },
+      () => { if (!done) { done = true; clearTimeout(timer); fallback(); } },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 },
+    );
+  });
+}
+
 export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<WeatherAutoFill> {
+  try {
+    return await fetchWeatherOnce(lat, lon);
+  } catch {
+    // One retry: phone connections drop for a moment, especially while driving.
+    await new Promise(r => setTimeout(r, 1500));
+    return fetchWeatherOnce(lat, lon);
+  }
+}
+
+async function fetchWeatherOnce(lat: number, lon: number): Promise<WeatherAutoFill> {
   const url = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`
     + '&current=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code,pressure_msl'

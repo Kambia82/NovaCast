@@ -11,7 +11,7 @@ import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
-import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
+import { fetchWeatherAutoFill, lastKnownPosition, getPositionForWeather } from './lib/weather';
 import { saveTodayWater, readTodayWater, clearTodayWater, readOnLine, saveOnLine } from './lib/todayWater';
 import { getStartingBank, getCastPlan, getRigPlan } from './data/onTheBank';
 import { daySlots, slotAt } from './lib/astro';
@@ -205,11 +205,10 @@ export default function App() {
     setWeatherLoading(true); setWeatherLoaded('');
     const target = at ?? waterPosRef.current;
     if (target) { fetchFor(target.lat, target.lon, false); return; }
-    if (!navigator.geolocation) { setWeatherLoaded('Location not available.'); setWeatherLoading(false); return; }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { fetchFor(pos.coords.latitude, pos.coords.longitude, true); },
-      () => { setWeatherLoaded('Location permission denied.'); setWeatherLoading(false); },
-    );
+    getPositionForWeather().then(pos => {
+      if (pos) fetchFor(pos.lat, pos.lon, true);
+      else { setWeatherLoaded("Couldn't get your location for the weather. Pick a lake in Recon, or fill it in."); setWeatherLoading(false); }
+    });
   }, []);
 
   // Recon → "Fish Here": carry the chosen water into Game Plan / On the Bank.
@@ -250,7 +249,13 @@ export default function App() {
 
     if (!navigator.geolocation) { loadWeather(); return; }
 
+    // Don't wait forever on GPS (slow in a moving car): after 9 s, get the
+    // weather from the last known spot instead.
+    let settled = false;
+    const gpsTimer = setTimeout(() => { if (!settled) { settled = true; loadWeather(lastKnownPosition() ?? undefined); } }, 9000);
     navigator.geolocation.getCurrentPosition((pos) => {
+      if (settled) return;
+      settled = true; clearTimeout(gpsTimer);
       const { latitude, longitude } = pos.coords;
       const toRad = (d: number) => d * Math.PI / 180;
       const calcDist = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -277,7 +282,7 @@ export default function App() {
         waterKind: null, waterAcres: null, waterSource: null, waterGeometry: null,
       }));
       loadWeather({ lat: latitude, lon: longitude });
-    }, () => { loadWeather(); });
+    }, () => { if (settled) return; settled = true; clearTimeout(gpsTimer); loadWeather(); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60 * 1000 });
   }, [waterBodies, loadWeather, fishHere]);
 
   const adminLogin = () => { if (adminPw === 'castmaster2025') { setAdminAuthed(true); setAdminMsg(null); } else { setAdminPw(''); setAdminMsg({ text: 'Wrong password', type: 'error' }); } };
