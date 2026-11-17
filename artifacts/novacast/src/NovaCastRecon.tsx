@@ -104,9 +104,59 @@ function googlePlaceUrl(name: string | null, lat: number, lon: number): string {
 
 export interface AccessInfo {
   /** Public parks / conservation areas the water sits inside (from OpenStreetMap). */
-  areas: { name: string; kind: string; operator: string | null; isPrivate: boolean }[];
+  areas: { name: string; kind: string; operator: string | null; isPrivate: boolean; restricted?: boolean }[];
   /** Fishing facilities close to the water. */
   facilities: string[];
+  /** Where the answer came from, for the small print. */
+  sources: string[];
+  /** Public land within about half a mile (not necessarily this water). */
+  nearbyLand?: string[];
+  /** OpenStreetMap part still loading. */
+  osmPending?: boolean;
+}
+
+// USGS Protected Areas Database (PAD-US): public lands nationwide, answered in
+// about half a second and reachable straight from the phone.
+const PADUS_URL = 'https://services.arcgis.com/v01gqwM5QqNysAAi/ArcGIS/rest/services/Public_Access/FeatureServer/0/query';
+const PADUS_KIND: Record<string, string> = {
+  SP: 'State park', LP: 'Local park', SCA: 'Conservation area', SREC: 'State recreation area', LREC: 'Recreation area',
+  NWR: 'National wildlife refuge', NF: 'National forest', NP: 'National park', NRA: 'National recreation area',
+  SW: 'State wildlife area', SHCA: 'State conservation area', LCA: 'Conservation area', LOTH: 'Public land', SOTH: 'State land',
+  FOTH: 'Federal land', REC: 'Recreation area', PUB: 'Public land', ACC: 'Public access area', WA: 'Wildlife area',
+};
+const PADUS_MANAGER: Record<string, string> = {
+  CITY: 'city', CNTY: 'county', OTHS: 'state', SDC: 'state conservation dept.', SPR: 'state parks', SFW: 'state fish & wildlife',
+  USFS: 'U.S. Forest Service', FWS: 'U.S. Fish & Wildlife Service', NPS: 'National Park Service', USACE: 'U.S. Army Corps of Engineers',
+  BLM: 'Bureau of Land Management', TVA: 'TVA', REG: 'regional agency', JNT: 'joint',
+};
+const expandAbbr = (n: string) => n.replace(/\bSp\b/, 'State Park').replace(/\bCa\b/, 'Conservation Area').replace(/\bNwr\b/, 'National Wildlife Refuge');
+
+async function fetchPadUs(lat: number, lon: number, r: number): Promise<AccessInfo['areas'] | null> {
+  const params = new URLSearchParams({
+    geometry: `${lon},${lat}`, geometryType: 'esriGeometryPoint', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+    distance: String(Math.round(r)), units: 'esriSRUnit_Meter',
+    outFields: 'Unit_Nm,Pub_Access,Mang_Name,Des_Tp', returnGeometry: 'false', f: 'json',
+  });
+  try {
+    const res = await fetchWithTimeout(`${PADUS_URL}?${params}`, {}, 15000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.error) return null;
+    const areas: AccessInfo['areas'] = [];
+    for (const f of data.features ?? []) {
+      const a = f.attributes ?? {};
+      const name = expandAbbr(String(a.Unit_Nm || '').trim());
+      if (!name || areas.some(x => x.name === name)) continue;
+      areas.push({
+        name, kind: PADUS_KIND[a.Des_Tp] || 'Public land', operator: PADUS_MANAGER[a.Mang_Name] || null,
+        isPrivate: a.Pub_Access === 'XA', restricted: a.Pub_Access === 'RA',
+      });
+    }
+    // Open access first, then restricted, then closed.
+    return areas.sort((x, y) => Number(x.isPrivate) - Number(y.isPrivate) || Number(!!x.restricted) - Number(!!y.restricted));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -114,9 +164,31 @@ export interface AccessInfo {
  * fishing piers / boat ramps at it? One OpenStreetMap query, only when tapped.
  * OpenStreetMap is community-mapped: helpful, not a guarantee.
  */
-async function fetchAccessInfo(lat: number, lon: number, acres: number | null): Promise<AccessInfo | null> {
-  // Search radius for piers/ramps grows with the size of the water.
-  const r = Math.round(Math.min(2500, Math.max(250, Math.sqrt(Math.max(acres ?? 1, 1) * 4047))));
+const accessRadius = (acres: number | null) => Math.round(Math.min(2500, Math.max(250, Math.sqrt(Math.max(acres ?? 1, 1) * 4047))));
+
+/** Fast part: USGS PAD-US public land at the water, and within ~half a mile. */
+async function fetchPadAccess(lat: number, lon: number, acres: number | null): Promise<AccessInfo | null> {
+  const [at, near] = await Promise.all([
+    fetchPadUs(lat, lon, Math.min(accessRadius(acres), 150)),
+    fetchPadUs(lat, lon, 800),
+  ]);
+  if (!at) return null;
+  const atNames = new Set(at.map(a => a.name.toLowerCase()));
+  const nearbyLand = (near ?? []).filter(a => !atNames.has(a.name.toLowerCase()) && !a.isPrivate)
+    .map(a => `${a.name} (${a.kind.toLowerCase()}${a.restricted ? ', limited access' : ''})`)
+    .filter((n, i, arr) => arr.indexOf(n) === i).slice(0, 3);
+  return { areas: at, facilities: [], sources: ['USGS PAD-US (public lands)'], nearbyLand, osmPending: true };
+}
+
+/** Merge the slower OpenStreetMap answer (parks, piers, ramps) into what's shown. */
+function mergeOsm(info: AccessInfo, osm: { areas: AccessInfo['areas']; facilities: string[] } | null): AccessInfo {
+  if (!osm) return { ...info, osmPending: false };
+  const areas = [...info.areas];
+  for (const a of osm.areas) if (!areas.some(x => x.name.toLowerCase() === a.name.toLowerCase())) areas.push(a);
+  return { ...info, areas, facilities: osm.facilities, sources: [...info.sources, 'OpenStreetMap'], osmPending: false };
+}
+
+async function fetchOsmAccess(lat: number, lon: number, r: number): Promise<{ areas: AccessInfo['areas']; facilities: string[] } | null> {
   const near = `(around:${r},${lat},${lon})`;
   const query = `[out:json][timeout:20];
 is_in(${lat},${lon})->.a;
@@ -189,7 +261,7 @@ const OSM_FN_URL = 'https://us-central1-novacast-26e4c.cloudfunctions.net/nearby
 async function osmViaServer(kind: 'access' | 'names', lat: number, lon: number, r?: number): Promise<{ elements: any[] } | null> {
   try {
     const url = `${OSM_FN_URL}?op=osm&kind=${kind}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}${r ? `&r=${r}` : ''}`;
-    const res = await fetchWithTimeout(url, {}, 60000);
+    const res = await fetchWithTimeout(url, {}, 15000);
     if (!res.ok) return null;
     const data = await res.json();
     return Array.isArray(data?.elements) ? data : null;
@@ -588,8 +660,18 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     if (!selected || selected.id in access) return;
     const id = selected.id;
     setAccess(prev => ({ ...prev, [id]: 'loading' }));
-    fetchAccessInfo(selected.lat, selected.lon, typeof selected.areaAcres === 'number' ? selected.areaAcres : null)
-      .then(info => setAccess(prev => ({ ...prev, [id]: info })));
+    const acres = typeof selected.areaAcres === 'number' ? selected.areaAcres : null;
+    const { lat, lon } = selected;
+    const osmP = Promise.race([fetchOsmAccess(lat, lon, accessRadius(acres)), new Promise<null>(res => setTimeout(() => res(null), 40000))]);
+    fetchPadAccess(lat, lon, acres).then(async pad => {
+      if (pad) setAccess(prev => ({ ...prev, [id]: pad }));
+      const osm = await osmP;
+      setAccess(prev => {
+        const cur = prev[id];
+        if (cur && cur !== 'loading') return { ...prev, [id]: mergeOsm(cur, osm) };
+        return { ...prev, [id]: osm ? mergeOsm({ areas: [], facilities: [], sources: [] }, osm) : null };
+      });
+    });
   }, [selected, access]);
 
   const select = (w: OsmWaterBody) => {
@@ -1035,7 +1117,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           )}
           {(() => {
             const a = access[selected.id];
-            const publicArea = a && a !== 'loading' ? a.areas.find(x => !x.isPrivate) : undefined;
+            const publicArea = a && a !== 'loading' ? a.areas.find(x => !x.isPrivate && !x.restricted) : undefined;
+            const restrictedArea = a && a !== 'loading' ? a.areas.find(x => x.restricted) : undefined;
             const privateArea = a && a !== 'loading' ? a.areas.find(x => x.isPrivate) : undefined;
             return (
               <div className="mt-3 bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2.5">
@@ -1057,19 +1140,25 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                   <>
                     {publicArea ? (
                       <div className="text-xs text-[#4ADE80] leading-relaxed">
-                        Inside <span className="font-semibold">{publicArea.name}</span> ({publicArea.kind.toLowerCase()}{publicArea.operator ? `, ${publicArea.operator}` : ''}). Likely public. Check posted rules and hours.
+                        Inside or next to <span className="font-semibold">{publicArea.name}</span> ({publicArea.kind.toLowerCase()}{publicArea.operator ? `, ${publicArea.operator}` : ''}). Likely public. Check posted rules and hours.
                       </div>
+                    ) : restrictedArea ? (
+                      <div className="text-xs text-[#E6B45A] leading-relaxed">Inside or next to <span className="font-semibold">{restrictedArea.name}</span> ({restrictedArea.kind.toLowerCase()}). Public land with limits: it may need a permit or be open only some seasons or hours. Check the rules before you go.</div>
                     ) : privateArea ? (
                       <div className="text-xs text-[#FC8181] leading-relaxed">Inside <span className="font-semibold">{privateArea.name}</span>, which is mapped as private or members only.</div>
                     ) : (
                       <div className="text-xs text-[#E6B45A] leading-relaxed">Not inside any mapped public park or conservation area. Could be private. Check signs before fishing.</div>
                     )}
+                    {a.nearbyLand && a.nearbyLand.length > 0 && (
+                      <div className="text-[11px] text-[#7CCBE8] leading-relaxed mt-1.5">Public land within about half a mile (not necessarily this water): {a.nearbyLand.join(', ')}.</div>
+                    )}
+                    {a.osmPending && <div className="text-[10px] text-[#4A6878] mt-1">Still checking for piers and boat ramps…</div>}
                     {a.facilities.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {a.facilities.map(f => <span key={f} className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#7CCBE8]">{f}</span>)}
                       </div>
                     )}
-                    <div className="text-[10px] text-[#4A6878] mt-1.5">From OpenStreetMap (community-mapped). Posted signs always win.</div>
+                    <div className="text-[10px] text-[#4A6878] mt-1.5">From {a.sources.join(' and ') || 'public map data'}. Posted signs always win.</div>
                   </>
                 )}
               </div>
