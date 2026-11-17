@@ -240,7 +240,15 @@ function getFlies(sky: string, water: string, temp: string, fish: string, time: 
   return FLIES.filter(f => f.for.includes(fish)).sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
-export function getLures(sky: string, water: string, temp: string, fish: string, time: string, pressure?: string, reel?: string | null): Lure[] {
+/** Live or natural bait (not an artificial lure). Plastics like a "finesse worm" are artificial. */
+export function isLiveBait(name: string): boolean {
+  return /\blive\b|minnow on|cricket|wax worm|red worm|nightcrawler|powerbait|dough bait|chicken liver|cut shad|cut bait|stink bait|dip bait|punch bait|salmon egg|worm under a bobber/i.test(name);
+}
+
+/** Catfish are caught on bait almost every time, so their plan keeps bait either way. */
+export const usesBaitAnyway = (fish: string) => fish === 'catfish';
+
+export function getLures(sky: string, water: string, temp: string, fish: string, time: string, pressure?: string, reel?: string | null, liveBait = false): Lure[] {
   if (reel === 'fly' && fish !== 'catfish') {
     const flies = getFlies(sky, water, temp, fish, time);
     if (flies.length > 0) return flies;
@@ -283,9 +291,12 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
     { name: 'Inline Spinner (Rooster Tail 1/16 oz)', reason: isClear ? 'Clear, cold-water trout chase a small flashing spinner.' : 'The classic trout lure. Flash and vibration in moving water.', score: (isClear ? 2 : 0) + (isOvercast ? 1 : 0) + 3, for: ['trout'], talkingPoint: 'More trout have been caught on small inline spinners than on almost any other lure. Simple and deadly.', technique: 'Cast across or slightly upstream. Reel just fast enough to keep the blade spinning as the current swings it. Strikes often come right as it swings below you.', isBold: true },
     { name: 'PowerBait or Dough Bait on the Bottom', reason: 'Stocked trout grew up eating pellets. Floating dough bait off the bottom is the top stocked-trout bait.', score: (isMurky ? 1 : 0) + (isCold ? 1 : 0) + 3, for: ['trout'], talkingPoint: 'Freshly stocked trout don\'t know what natural food looks like yet. Bright, scented dough bait floating just off the bottom catches them fast.', technique: 'Slide a small egg sinker on your line, tie on a swivel, then 18 inches of light line and a small #8–12 hook. Mold a pea-size ball of PowerBait over the hook so it floats. Cast out, reel up slack, and wait for the rod tip to twitch.', isBold: false },
     { name: 'Small Spoon (Kastmaster / Little Cleo, 1/8 oz)', reason: isMidday && isClear ? 'Bright and clear: trout hold deeper. A spoon gets down and flashes.' : 'Casts far and flutters like a wounded minnow.', score: (isMidday ? 2 : 0) + (isClear ? 1 : 0) + (isCold ? 1 : 0) + 1, for: ['trout'], talkingPoint: 'A spoon wobbles and flashes like a dying baitfish. Trout in lakes and big rivers hit it hard.', technique: 'Cast far, count it down a few seconds to get depth, then reel slowly with an occasional twitch. Try a deeper count each cast until you find them.', isBold: false },
+    { name: 'Marabou Jig (1/32 oz) under a Float', reason: isCold ? 'Cold water: a tiny jig hanging still under a float is easy for slow trout to eat.' : 'A small marabou jig breathes in the water even when it sits still.', score: (isCold ? 2 : 0) + (isClear ? 1 : 0) + 2, for: ['trout'], talkingPoint: 'Marabou feathers pulse with the tiniest movement, so the jig looks alive even under a float. Stocked trout in lakes love it.', technique: 'Set the float 2–4 ft above the jig. Cast, let it settle, then twitch it every few seconds and reel a little. When the float dips or moves sideways, lift.', isBold: false },
     { name: 'Nightcrawler, Drifted Naturally', reason: isMurky ? 'Off-color water after rain: worms wash in, and trout look for them.' : 'Natural bait that wild and stocked trout both eat.', score: (isMurky ? 3 : 0) + 2, for: ['trout'], talkingPoint: 'After a rain, worms wash into the creek. Trout know it.', technique: 'Hook half a nightcrawler once through the middle on a #8 hook with one small split shot 12 inches up. Cast upstream and let it tumble along the bottom with the current. Keep the line just tight enough to feel the tap.', isBold: false },
     // ── CRAPPIE ────────────────────────────────────────────────────────
     { name: 'Curly-tail Grub on 1/16 oz Jig', reason: 'The ultimate crappie lure. Jig vertically next to structure at 3–5 ft.', score: 4, for: ['crappie', 'anything'], talkingPoint: 'Crappie stack around brush and docks. A small jig dropped right in front of them is almost guaranteed. They can\'t resist the curly tail action.', technique: 'Drop it straight down next to a dock piling or brush. Lift it up 6 inches, let it fall. Repeat. Most hits come on the fall — when your line twitches, set the hook gently.', isBold: false },
+    { name: 'Baby Shad Plastic on 1/16 oz Jighead', reason: isClear ? 'Clear water: a natural shad shape and color.' : 'A small shad plastic swims on a slow, steady retrieve.', score: (isClear ? 1 : 0) + 3, for: ['crappie'], talkingPoint: 'Crappie eat small shad. A 2-inch shad plastic on a light jighead looks just like one.', technique: 'Cast past brush or a dock, count it down 3–5 seconds, and reel slowly and steadily. Add a second each cast until you find the depth they\'re at.', isBold: false },
+    { name: 'Small Spinner Jig (Road Runner, 1/16 oz)', reason: isMurky ? 'Off-color water: the little blade adds flash crappie can find.' : 'A jig with a small blade: easy to fish, catches crappie and bluegill.', score: (isMurky ? 1 : 0) + 2, for: ['crappie', 'bluegill'], talkingPoint: 'The blade under the head flashes and thumps, so fish find it even when they can\'t see well.', technique: 'Cast and reel slowly, just fast enough to feel the blade turn. Keep it at the depth where you got the last bite.', isBold: false },
     { name: 'Live Minnow on Bobber', reason: isCold ? 'Cold water = live minnow wins. Set bobber at 4–5 ft near structure.' : 'Set bobber at 3–5 ft near structure. Can\'t beat live bait during spawn.', score: (isCold ? 2 : 0) + 3, for: ['crappie', 'anything'], talkingPoint: 'When crappie won\'t hit anything artificial, a live minnow still works. It\'s not cheating — it\'s the smartest thing you can do as a beginner.', technique: 'Hook the minnow through the lips or behind the dorsal fin. Set your bobber at 3–5 ft. Cast near brush or docks and wait. When the bobber goes under, reel fast and lift.', isBold: false },
     // ── CATFISH ────────────────────────────────────────────────────────
     { name: 'Chicken Liver on Bottom Rig', reason: isNight ? 'Night + chicken liver = catfish at their most active. They hunt by smell after dark.' : 'Scent is everything for catfish. Heavy Carolina rig on the bottom.', score: (isNight ? 2 : 0) + 3, for: ['catfish'], talkingPoint: 'Catfish find food by smell, not sight. Chicken liver puts out a massive scent trail in the water. They follow it right to your hook.', technique: 'Put the liver on a circle hook. Cast to the bottom and wait. When the rod tip starts bouncing, don\'t set the hook — just start reeling. Circle hooks set themselves.', isBold: false },
@@ -294,11 +305,13 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
     // ── BLUEGILL ───────────────────────────────────────────────────────
     { name: 'Live Cricket on #8 Hook', reason: 'Bluegill literally cannot resist a cricket. Tiny bobber, 4lb line, small hook.', score: 4, for: ['bluegill', 'anything'], talkingPoint: 'Bluegill are the perfect beginner fish. They\'re abundant, aggressive, and a cricket under a bobber is all you need. Kids love this setup.', technique: 'Put the cricket on a tiny #8 hook under a small bobber. Cast near bank edges and weed lines. When the bobber twitches, lift gently — bluegill have small mouths.', isBold: false },
     { name: '1/32 oz Beetle Spin (White or Chartreuse)', reason: isMurky ? 'Murky water + Beetle Spin chartreuse = bluegill can find it.' : 'Classic spring bluegill lure. Cast along weedy banks.', score: (isMurky ? 1 : 0) + 3, for: ['bluegill', 'anything'], talkingPoint: 'The Beetle Spin has been catching bluegill for 50 years. It\'s cheap, simple, and it works. Every tacklebox should have one.', technique: 'Cast along weedy banks and reel very slowly. The small spinning blade creates flash that bluegill can see from a distance. Set the hook gently — they have soft mouths.', isBold: true },
+    { name: 'Micro Jig (1/32 oz) under a Small Bobber', reason: isCold ? 'Cold bluegill won\'t chase: a tiny jig hanging still in front of them works.' : 'Tiny jig, tiny bobber: the simplest artificial setup for bluegill.', score: (isCold ? 2 : 0) + 3, for: ['bluegill'], talkingPoint: 'Bluegill have small mouths. A 1/32 oz jig is the right size, and it doesn\'t need bait.', technique: 'Set the bobber 2–3 ft above the jig. Cast near weeds or a dock and let it sit; twitch it now and then. When the bobber dips, lift gently.', isBold: false },
     { name: 'Small Wax Worm / Red Worm on Jig', reason: isCold ? 'Cold water bluegill are slow. Drop a tiny worm straight down.' : 'Simple and effective. Drop it near any visible cover.', score: (isCold ? 3 : 0) + 2, for: ['bluegill'], talkingPoint: 'Wax worms and red worms are bluegill candy. When the water is cold and fish won\'t chase, a worm right in their face is irresistible.', technique: 'Tip a tiny jig head with a wax worm. Drop it straight down next to any cover. Barely move it. When you feel a tiny tap, lift gently.', isBold: false },
   ];
 
   const relevant = ALL_LURES
     .filter(l => l.for.includes(fish))
+    .filter(l => liveBait || usesBaitAnyway(fish) || !isLiveBait(l.name))
     .sort((a, b) => b.score - a.score);
 
   const result = relevant.slice(0, 3);
@@ -434,6 +447,14 @@ const FALLBACK_BY_SPECIES: Record<string, { lure: string; how: string }> = {
   anything: { lure: 'Live worm under a bobber', how: 'Set the bobber 2–4 ft deep near any visible cover. Almost everything in the water eats a worm.' },
 };
 
+/** Plan C when the angler isn't using live bait. */
+const ARTIFICIAL_FALLBACK: Record<string, { lure: string; how: string }> = {
+  crappie: { lure: '1/32 oz Marabou or Tube Jig under a Slip Float', how: 'Set the float so the jig hangs just above brush or beside a dock piling. Barely twitch it. Try a foot deeper every 10 minutes until you find them.' },
+  trout: { lure: 'A smaller spinner or a 1/32 oz marabou jig', how: 'Go lighter: 4 lb line and the smallest lure you have. Fish it slower and deeper along the bottom of runs and pools, or try the shady side.' },
+  bluegill: { lure: '1/32 oz Micro Jig under a Small Bobber', how: 'Drop it right next to cover and barely move it. Go smaller if you\'re getting pecks but no hookups.' },
+  anything: { lure: 'Ned Rig or a small curly-tail grub', how: 'Drag it slowly along the bottom near any visible cover, with long pauses. Almost everything eats a small, slow bait.' },
+};
+
 const LURE_KINDS = [
   'rooster tail', 'powerbait', 'spoon', 'woolly bugger', 'nymph', 'midge', 'caddis', 'adams', 'clouser', 'bream bug',
   'senko', 'stick worm', 'ned', 'chatterbait', 'bladed jig', 'spinnerbait', 'buzzbait', 'crankbait', 'lipless',
@@ -502,7 +523,7 @@ export function getRetrieveSpeed(temp: string | null, pressure: string | null, t
  */
 const FLY_FALLBACK = { lure: 'Smaller nymph, fished deeper', how: 'Go one or two hook sizes smaller and add a split shot so the fly ticks the bottom. Lengthen the distance from the indicator to the fly. Fish the slower, deeper water at the head and tail of pools.' };
 
-export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearItem[] = [], reel?: string | null): PlanStep[] {
+export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearItem[] = [], reel?: string | null, liveBait = false): PlanStep[] {
   const f = FALLBACK_BY_SPECIES[fish] ? fish : 'anything';
   const giveIt = TIME_TO_GIVE[f];
   // "In your box" only when the saved item and the plan lure are the same
@@ -535,7 +556,10 @@ export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearIt
       owned: ownedFor(b.name),
     });
   }
-  const c = reel === 'fly' && fish !== 'catfish' ? FLY_FALLBACK : FALLBACK_BY_SPECIES[f];
+  const baitC = FALLBACK_BY_SPECIES[f];
+  const c = reel === 'fly' && fish !== 'catfish' ? FLY_FALLBACK
+    : (!liveBait && !usesBaitAnyway(f) && isLiveBait(baitC.lure) && ARTIFICIAL_FALLBACK[f]) ? ARTIFICIAL_FALLBACK[f]
+    : baitC;
   steps.push({
     letter: 'C', title: 'Slow It Down', lure: c.lure, how: c.how,
     switchWhen: 'If even this gets nothing, the fish probably aren\'t here — move to a different kind of spot (deeper, shadier, different cover) and start again at Plan A.',
@@ -545,7 +569,7 @@ export function getGamePlanABC(fish: string, lures: Lure[], ownedMatches: GearIt
 }
 
 /** Plain-language "tie this on, cast here, work it like this" for beginners. */
-export function getBeginnerGuidance(fish: string, time: string | null, sky: string | null, reel?: string | null): BeginnerGuidance {
+export function getBeginnerGuidance(fish: string, time: string | null, sky: string | null, reel?: string | null, liveBait = false): BeginnerGuidance {
   const sunnyMidday = time === 'midday' && (sky === 'sunny' || sky === 'partly');
   if (reel === 'fly' && fish !== 'catfish') {
     const surface = fish === 'bluegill' || ((fish === 'bass' || fish === 'anything') && !sunnyMidday);
@@ -564,9 +588,13 @@ export function getBeginnerGuidance(fish: string, time: string | null, sky: stri
   switch (fish) {
     case 'trout':
       return {
-        tieOn: 'A 1/16 oz inline spinner (Rooster Tail) on 4–6 lb line. At a stocked lake or trout park, PowerBait on a small hook off the bottom.',
+        tieOn: liveBait
+          ? 'A 1/16 oz inline spinner (Rooster Tail) on 4–6 lb line. At a stocked lake or trout park, PowerBait on a small hook off the bottom also works.'
+          : 'A 1/16 oz inline spinner (Rooster Tail) on 4–6 lb line. In a lake, a 1/32 oz marabou jig under a float is a good second choice.',
         castWhere: 'Moving water: the seams beside fast current, the heads of pools, and behind rocks. Lakes: near inlets and drop-offs, deeper when it\'s bright.',
-        howToWork: 'Spinner: cast across the current and reel just fast enough to feel the blade thump as it swings. PowerBait: cast out, reel up slack, and wait for the rod tip to twitch.',
+        howToWork: liveBait
+          ? 'Spinner: cast across the current and reel just fast enough to feel the blade thump as it swings. PowerBait: cast out, reel up slack, and wait for the rod tip to twitch.'
+          : 'Spinner: cast across the current and reel just fast enough to feel the blade thump as it swings. Jig under a float: let it sit, twitch it every few seconds.',
       };
     case 'bass':
       return {
@@ -585,7 +613,9 @@ export function getBeginnerGuidance(fish: string, time: string | null, sky: stri
     case 'crappie':
     case 'bluegill':
       return {
-        tieOn: fish === 'crappie' ? 'A small minnow or 1/16 oz curly-tail jig under a bobber.' : 'A live cricket or piece of worm on a small hook under a bobber.',
+        tieOn: fish === 'crappie'
+          ? (liveBait ? 'A small minnow or 1/16 oz curly-tail jig under a bobber.' : 'A 1/16 oz curly-tail jig under a bobber.')
+          : (liveBait ? 'A live cricket or piece of worm on a small hook under a bobber.' : 'A 1/32 oz micro jig under a small bobber.'),
         castWhere: 'Two or three feet from dock pilings, brush piles, or weed edges.',
         howToWork: 'Set the bobber 2–4 ft deep. Let it sit. If nothing in a minute, twitch it or reel a couple of turns. When the bobber goes under, lift the rod smoothly — don\'t yank.',
       };
@@ -597,7 +627,7 @@ export function getBeginnerGuidance(fish: string, time: string | null, sky: stri
       };
     default:
       return {
-        tieOn: 'A live worm under a bobber, or a small paddle-tail swimbait on a 1/8–1/4 oz jighead.',
+        tieOn: liveBait ? 'A live worm under a bobber, or a small paddle-tail swimbait on a 1/8–1/4 oz jighead.' : 'A small paddle-tail swimbait on a 1/8–1/4 oz jighead, or a Ned rig.',
         castWhere: 'Anywhere shade, cover, or a depth change meets the bank.',
         howToWork: 'Bobber: let it sit, lift when it goes under. Swimbait: count to 3 after it lands, then reel at a slow walking pace.',
       };

@@ -42,6 +42,8 @@ import {
   planShoppingItems,
   shoppingBasics,
   getRetrieveSpeed,
+  isLiveBait,
+  usesBaitAnyway,
   matchOwnedGear,
 } from './data/recommendations';
 import { REGION_LABELS, TYPE_LABELS } from './data/waterBodies';
@@ -129,6 +131,10 @@ export default function App() {
   const [showSpotsMore, setShowSpotsMore] = useState(false);
   const [showAdaptations, setShowAdaptations] = useState(false);
   const [ownAiOpen, setOwnAiOpen] = useState(false);
+  // Artificial lures by default; live bait only if the angler turns it on (remembered on the phone).
+  const [liveBait, setLiveBaitState] = useState<boolean>(() => { try { return localStorage.getItem('novacast_live_bait') === '1'; } catch { return false; } });
+  const setLiveBait = (v: boolean) => { setLiveBaitState(v); try { localStorage.setItem('novacast_live_bait', v ? '1' : '0'); } catch { /* ignore */ } };
+  const baitOk = (name: string, fish: string | null) => liveBait || usesBaitAnyway(fish || '') || !isLiveBait(name);
   const [ownAiCopied, setOwnAiCopied] = useState<'' | 'ok' | 'fail'>('');
   const setOnLine = (lure: string) => { setOnLineState(lure); saveOnLine(lure); };
 
@@ -426,10 +432,10 @@ export default function App() {
     const f = state.fish || 'anything';
     const reel = state.reel;
     const t = state.time || slotAt(daySlots(lastKnownPosition()));
-    const lures = getLures(state.sky || 'partly', state.water || 'stained', state.temp || 'cool', f, t, state.pressure || undefined, reel);
-    const plan = getGamePlanABC(f, lures, matchOwnedGear(gear, state.fish, state.water), reel);
+    const lures = getLures(state.sky || 'partly', state.water || 'stained', state.temp || 'cool', f, t, state.pressure || undefined, reel, liveBait);
+    const plan = getGamePlanABC(f, lures, matchOwnedGear(gear, state.fish, state.water), reel, liveBait);
     const forToday = planShoppingItems(plan);
-    const extras = getWalmart(f, state.water || 'stained', t, reel).filter(w => !plan.some(p => p.lure === w.name));
+    const extras = getWalmart(f, state.water || 'stained', t, reel).filter(w => !plan.some(p => p.lure === w.name) && baitOk(w.name, f));
     const basics = shoppingBasics(f, reel);
     const toggle = (name: string) => setWalmartChecked(prev => {
       const next = prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name];
@@ -477,6 +483,13 @@ export default function App() {
             ))}
           </div>
         </div>
+        <div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Bait</div>
+          <div className="flex flex-wrap gap-1.5">
+            <button onClick={() => setLiveBait(false)} className={pill(!liveBait)}>Artificial lures</button>
+            <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait too</button>
+          </div>
+        </div>
         <button onClick={() => loadWeather()} disabled={weatherLoading} className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold">
           {weatherLoading ? 'Getting weather…' : state.sky ? 'Update for current weather' : 'Match it to today\'s weather'}
         </button>
@@ -509,8 +522,8 @@ export default function App() {
   const currentLures = (): Lure[] => {
     const { sky, water, temp, wind, pressure, fish, time, reel } = state;
     // The seasonal shortcut is bass-oriented; trout and fly fishing get their own picks.
-    if (!sky && !water && !temp && !wind && !pressure && fish !== 'trout' && reel !== 'fly') return getGeneralBestRecommendation(MONTH).lures;
-    return getLures(sky || 'partly', water || 'stained', temp || 'cool', fish || 'anything', time || 'morning', pressure || undefined, reel);
+    if (!sky && !water && !temp && !wind && !pressure && fish !== 'trout' && reel !== 'fly') return getGeneralBestRecommendation(MONTH).lures.filter(l => baitOk(l.name, fish));
+    return getLures(sky || 'partly', water || 'stained', temp || 'cool', fish || 'anything', time || 'morning', pressure || undefined, reel, liveBait);
   };
   const getCatchDefaults = (): CatchDefaults => {
     const coords = getLocCoords();
@@ -534,6 +547,7 @@ export default function App() {
       const v = state[k];
       if (v) conditions[k === 'temp' ? 'airTemp' : k === 'water' ? 'waterClarity' : k === 'pressure' ? 'pressureTrend' : k] = v;
     });
+    conditions.bait = liveBait || usesBaitAnyway(state.fish || '') ? 'live bait is fine' : 'artificial lures only (no live bait)';
     const regs = getLocSpecialRegs();
     return {
       localTime: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
@@ -568,7 +582,8 @@ export default function App() {
     if (isSkipped) {
       const general = getGeneralBestRecommendation(MONTH);
       const ownPicks = (f === 'trout' || state.reel === 'fly') && f !== 'catfish';
-      lures = ownPicks ? getLures(s, w, tp, f, t, undefined, state.reel) : general.lures;
+      lures = ownPicks ? getLures(s, w, tp, f, t, undefined, state.reel, liveBait) : general.lures.filter(l => baitOk(l.name, f));
+      if (lures.length < 2) lures = getLures(s, w, tp, f, t, undefined, state.reel, liveBait);
       colors = general.colors; walmart = getWalmart(f, 'stained', t, state.reel);
       proTip = ownPicks ? getTroutSeasonTip(MONTH, state.reel) : general.tip;
       mv = { title: 'Seasonal Best — ' + currentMonth, depthPct: 40, moveText: `You skipped conditions, so here's the ${currentMonth.toLowerCase()} best bet. ${proTip}` };
@@ -576,17 +591,17 @@ export default function App() {
       mv = getFishMovement(t, s);
       mv = applyRecentWeatherToDepth(mv, recentWeather);
       if (pressure) { const baroImpact = getBarometricImpact(pressure); if (baroImpact) mv = { ...mv, depthPct: Math.max(5, Math.min(95, mv.depthPct + baroImpact.depthAdj)) }; }
-      lures = getLures(s, w, tp, f, t, pressure || undefined, state.reel);
+      lures = getLures(s, w, tp, f, t, pressure || undefined, state.reel, liveBait);
       colors = getColors(s, w, t);
       walmart = getWalmart(f, w, t, state.reel);
       proTip = getProTip(s, w, tp, wind || 'light', f, t, loc || '', pressure || undefined);
     }
 
     const ownedMatches = matchOwnedGear(gear, fish, water);
-    const plan = getGamePlanABC(f, lures, ownedMatches, state.reel);
+    const plan = getGamePlanABC(f, lures, ownedMatches, state.reel, liveBait);
     // Shopping list leads with today's plan, so it changes with the conditions.
-    walmart = [...planShoppingItems(plan), ...walmart.filter(w => !plan.some(p => p.lure === w.name))].slice(0, 7);
-    const beginner = getBeginnerGuidance(f, time, sky, state.reel);
+    walmart = [...planShoppingItems(plan), ...walmart.filter(w => !plan.some(p => p.lure === w.name) && baitOk(w.name, f))].slice(0, 7);
+    const beginner = getBeginnerGuidance(f, time, sky, state.reel, liveBait);
     const retrieve = getRetrieveSpeed(temp, pressure, time, state.reel);
     const condText = describeConditions({ time, sky, water, temp, wind, pressure });
     const voiceConditions = [condText, weatherSummary && `Weather: ${weatherSummary}`].filter(Boolean).join('. ');
@@ -622,6 +637,7 @@ export default function App() {
       lat: coords.lat, lon: coords.lon,
       weather: weatherSummary || undefined, conditions: condText || undefined,
       fish, reel: state.reel,
+      bait: liveBait || usesBaitAnyway(fish || '') ? 'live bait is fine' : 'artificial lures only, no live bait',
       whereToStart: mode === 'bank' ? `${startBank.headline}. ${startBank.reason}` : undefined,
       onLine: onLine || undefined,
       rig: rigLine ? `${rigLine.hook} ${rigLine.weight}` : undefined,
@@ -816,6 +832,14 @@ export default function App() {
                   <button key={v} onClick={() => setCondition('reel', state.reel === v ? null : v)} className={pill(state.reel === v)}>{l}</button>
                 ))}
               </div>
+            </div>
+            <div className="mt-3">
+              <div className="text-[10px] uppercase tracking-[1.5px] text-[#4A6878] mb-1.5">Bait</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button onClick={() => setLiveBait(false)} className={pill(!liveBait)}>Artificial lures</button>
+                <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait too</button>
+              </div>
+              {usesBaitAnyway(fish || '') && <div className="text-[11px] text-[#4A6878] mt-1.5">Catfish are caught on bait almost every time, so the plan uses bait either way.</div>}
             </div>
           </div>
 
@@ -1235,6 +1259,8 @@ export default function App() {
               onAutoFillWeather={() => loadWeather()}
               weatherLoading={weatherLoading}
               weatherLoaded={weatherLoaded}
+              liveBait={liveBait}
+              onLiveBait={setLiveBait}
               summary={weatherSummary || describeConditions({ time: state.time, sky: state.sky, water: state.water, temp: state.temp, wind: state.wind, pressure: state.pressure })}
             />
             <div className="pt-4">
