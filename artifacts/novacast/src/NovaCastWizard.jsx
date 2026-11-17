@@ -2,7 +2,7 @@
 // Flow: target fish → reel → time → conditions → recent weather → location (optional)
 
 import { useState, useCallback, useEffect } from 'react';
-import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
+import { fetchWeatherAutoFill, lastKnownPosition, getPositionForWeather } from './lib/weather';
 import { moonPhase as getMoonPhase, daySlots, fmtRange, fmtTime } from './lib/astro';
 import {
   Navigation, Cloud, RefreshCw, Thermometer, Wind, Droplets,
@@ -230,20 +230,22 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
   }, [cityInput, waterBodies, adminLakes]);
 
   const loadWeather = useCallback(() => {
-    if (!navigator.geolocation) { setWeatherStatus('Location not available.'); return; }
     setWeatherLoading(true); setWeatherStatus('Getting your location...'); setWeatherLoaded('');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
+    // A picked water's own position first; then the phone (8 s max), then the last known spot.
+    const picked = state.locLat != null && state.locLon != null ? { lat: state.locLat, lon: state.locLon } : null;
+    (picked ? Promise.resolve(picked) : getPositionForWeather()).then(async (pos) => {
+      if (!pos) { setWeatherStatus("Couldn't get your location. Fill in the weather yourself, or skip it."); setWeatherLoading(false); return; }
       setWeatherStatus('Fetching weather...');
       try {
-        const wx = await fetchWeatherAutoFill(pos.coords.latitude, pos.coords.longitude);
+        const wx = await fetchWeatherAutoFill(pos.lat, pos.lon);
         // Pressure is only set when a real trend could be measured from the forecast.
         setState(s => ({ ...s, sky: wx.sky, temp: wx.temp, wind: wx.wind, pressure: wx.pressure ?? s.pressure }));
         setWeatherLoaded(wx.summary);
         setWeatherStatus('');
       } catch { setWeatherStatus("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
-    }, () => { setWeatherStatus('Location permission denied.'); setWeatherLoading(false); });
-  }, []);
+    });
+  }, [state.locLat, state.locLon]);
 
   // Conditions step: pull the weather automatically the first time it opens.
   useEffect(() => {

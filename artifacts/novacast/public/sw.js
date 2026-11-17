@@ -1,4 +1,4 @@
-const CACHE_NAME = 'novacast-v2';
+const CACHE_NAME = 'novacast-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -23,6 +23,10 @@ self.addEventListener('fetch', (event) => {
   // Only cache GETs. POSTs (e.g. the AI coach) go straight to the network —
   // the Cache API can't store them and would throw.
   if (event.request.method !== 'GET') return;
+  // Only the app's own files. Weather, maps and water data go straight to the
+  // network: a saved copy of those would be stale (or missing) and could make
+  // the weather look broken.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
