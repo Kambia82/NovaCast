@@ -1,13 +1,16 @@
 # NovaCast: Where Things Stand
 
-Plain-English summary for the owner. Updated 2026-11-16. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
+Plain-English summary for the owner. Updated 2026-11-17. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
 
 ## Live now (novacast-26e4c.web.app, now named FishINtuition)
 
 - **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
 - **On the Bank** (at the water): remembers the water you picked in Recon today, tells you which bank to start on from the wind, asks what's on your line, then how to cast it and what to switch to. The hands-free coach is a button that opens its own screen.
 - **Game Plan** (planning ahead): the step-by-step questions, best times from real sunrise/sunset, full lure plan A → B → C, shopping list. Weather fills in automatically (free Open-Meteo service).
-- **Walmart Run:** a real checklist that changes with your fish, reel and today's plan.
+- **Gear Grab** (was Walmart Run): a checklist that changes with your fish, reel and today's plan, and where to buy it (Walmart, Bass Pro/Cabela's, Academy, Dick's, local bait shops).
+- **Recon:** rivers and creeks (blue lines), "Can I fish here?" from the public-lands map, and tap any water on the map that isn't listed.
+- **On the Bank:** a small map of your lake with the bank to start on in gold, "How to rig it", and "Use your own AI" (copy a ready-made message for ChatGPT, Gemini or Claude).
+- **Easy link:** fishintuition.web.app
 - **Tacklebox:** save your own gear; the plan points out what's already in your box.
 - **Catch Log:** optional, stored on your phone only.
 - **Trout and fly fishing:** pick Trout as your fish and Fly Rod & Reel as your reel; the plan switches to trout lures or flies. Learn & Fun has a new Fly section.
