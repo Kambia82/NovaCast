@@ -66,6 +66,10 @@ export const compassWord = (c: string) => COMPASS_WORD[c] ?? c;
 
 const LAST_POS_KEY = 'novacast_last_pos';
 /** Last place weather was fetched for (used for sunrise/sunset before a spot is chosen). */
+function saveLastPos(lat: number, lon: number) {
+  try { localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat, lon })); } catch { /* ignore */ }
+}
+
 export function lastKnownPosition(): { lat: number; lon: number } | null {
   try {
     const p = JSON.parse(localStorage.getItem(LAST_POS_KEY) || 'null');
@@ -98,7 +102,12 @@ export async function fetchWeatherAutoFill(lat: number, lon: number): Promise<We
   } catch {
     // One retry: phone connections drop for a moment, especially while driving.
     await new Promise(r => setTimeout(r, 1500));
-    return fetchWeatherOnce(lat, lon);
+    try {
+      return await fetchWeatherOnce(lat, lon);
+    } catch (err) {
+      // Open-Meteo down or busy: the National Weather Service (U.S.) as a backup.
+      try { const wx = await fetchNws(lat, lon); saveLastPos(lat, lon); return wx; } catch { throw err; }
+    }
   }
 }
 
@@ -122,42 +131,88 @@ async function fetchWeatherOnce(lat: number, lon: number): Promise<WeatherAutoFi
   }
   const c = data?.current;
   if (!c || typeof c.temperature_2m !== 'number') throw new Error('Weather unavailable for this spot.');
-  try { localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat, lon })); } catch { /* ignore */ }
+  saveLastPos(lat, lon);
 
-  const tempF = Math.round(c.temperature_2m);
-  const windMph = Math.round(c.wind_speed_10m ?? 0);
-  const pressureHpa = Math.round(c.pressure_msl);
-  const sky = skyFrom(Number(c.weather_code ?? 0), Number(c.cloud_cover ?? 0));
-  const temp: AirTemp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
-  const wind: Wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
-  const windFromDeg = typeof c.wind_direction_10m === 'number' ? Math.round(c.wind_direction_10m) : null;
-  const windPart = wind !== 'calm' && windFromDeg !== null ? `${WIND_LABEL[wind]} from the ${compass(windFromDeg)} (${windMph} mph)` : WIND_LABEL[wind];
-
-  // Reading from ~3 hours before "now" in the hourly history.
-  let pressure: PressureTrend | null = null;
-  let pressureDeltaHpa: number | null = null;
   const times: string[] = data?.hourly?.time ?? [];
   const values: (number | null)[] = data?.hourly?.pressure_msl ?? [];
   const nowMs = new Date(String(c.time)).getTime();
+  // Reading from ~3 hours before "now" in the hourly history.
   let earlier: number | null = null;
   for (let i = 0; i < times.length; i++) {
     const t = new Date(times[i]).getTime();
     if (typeof values[i] === 'number' && nowMs - t >= 2.5 * 3600e3 && nowMs - t <= 4 * 3600e3) earlier = values[i] as number;
   }
-  if (earlier !== null && typeof c.pressure_msl === 'number') {
-    const t = classifyPressureTrend(earlier, c.pressure_msl);
+  return finish({
+    tempF: c.temperature_2m, windMph: c.wind_speed_10m ?? 0,
+    windFromDeg: typeof c.wind_direction_10m === 'number' ? c.wind_direction_10m : null,
+    pressureHpa: typeof c.pressure_msl === 'number' ? c.pressure_msl : null,
+    sky: skyFrom(Number(c.weather_code ?? 0), Number(c.cloud_cover ?? 0)),
+    earlierHpa: earlier,
+  });
+}
+
+/** Shared by both weather sources: the app's categories and the one-line summary. */
+function finish(o: { tempF: number; windMph: number; windFromDeg: number | null; pressureHpa: number | null; sky: Sky; earlierHpa: number | null }): WeatherAutoFill {
+  const tempF = Math.round(o.tempF);
+  const windMph = Math.round(o.windMph);
+  const pressureHpa = o.pressureHpa !== null ? Math.round(o.pressureHpa) : 0;
+  const sky = o.sky;
+  const temp: AirTemp = tempF < 45 ? 'cold' : tempF < 60 ? 'cool' : 'warm';
+  const wind: Wind = windMph <= 5 ? 'calm' : windMph <= 14 ? 'light' : 'strong';
+  const windFromDeg = o.windFromDeg !== null ? Math.round(o.windFromDeg) : null;
+  const windPart = wind !== 'calm' && windFromDeg !== null ? `${WIND_LABEL[wind]} from the ${compass(windFromDeg)} (${windMph} mph)` : WIND_LABEL[wind];
+  let pressure: PressureTrend | null = null;
+  let pressureDeltaHpa: number | null = null;
+  if (o.earlierHpa !== null && o.pressureHpa !== null) {
+    const t = classifyPressureTrend(o.earlierHpa, o.pressureHpa);
     pressure = t.trend;
     pressureDeltaHpa = t.delta;
   }
-
   const pressurePart = pressure
     ? `${PRESSURE_LABEL[pressure]} (${pressureHpa} hPa, ${pressureDeltaHpa! > 0 ? '+' : ''}${pressureDeltaHpa} over the last 3h)`
-    : `${pressureHpa} hPa`;
-
+    : o.pressureHpa !== null ? `${pressureHpa} hPa` : '';
   return {
     placeName: '',
     tempF, windMph, pressureHpa,
     sky, temp, wind, pressure, pressureDeltaHpa, windFromDeg,
-    summary: `${tempF}°F · ${SKY_LABEL[sky]} · ${windPart} · ${pressurePart}`,
+    summary: [`${tempF}°F`, SKY_LABEL[sky], windPart, pressurePart].filter(Boolean).join(' · '),
   };
+}
+
+/**
+ * Backup source: the U.S. National Weather Service (free, no key, U.S. only).
+ * Used when Open-Meteo fails or is busy. Latest observations from the nearest
+ * station; pressure trend from its readings over the last ~3 hours.
+ */
+async function fetchNws(lat: number, lon: number): Promise<WeatherAutoFill> {
+  const get = async (url: string) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/geo+json' } });
+      if (!res.ok) throw new Error(`NWS ${res.status}`);
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  };
+  const point = await get(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
+  const stations = await get(point.properties.observationStations);
+  const stationUrl: string | undefined = stations.features?.[0]?.id;
+  if (!stationUrl) throw new Error('No weather station nearby.');
+  const obs = await get(`${stationUrl}/observations?limit=8`);
+  const list = (obs.features ?? []).map((f: any) => f.properties).filter((p: any) => p && typeof p.temperature?.value === 'number');
+  if (!list.length) throw new Error('Weather unavailable for this spot.');
+  const now = list[0];
+  const nowMs = new Date(now.timestamp).getTime();
+  const pa = (p: any) => (typeof p.seaLevelPressure?.value === 'number' ? p.seaLevelPressure.value : typeof p.barometricPressure?.value === 'number' ? p.barometricPressure.value : null);
+  const earlierObs = list.find((p: any) => { const d = nowMs - new Date(p.timestamp).getTime(); return d >= 2.5 * 3600e3 && d <= 4 * 3600e3 && pa(p) !== null; });
+  const text = String(now.textDescription || '').toLowerCase();
+  const sky: Sky = /rain|drizzle|shower|storm|snow|sleet/.test(text) ? 'rainy' : /overcast|cloudy|fog/.test(text) && !/partly|mostly clear/.test(text) ? 'overcast' : /partly|mostly cloudy|scattered|broken/.test(text) ? 'partly' : 'sunny';
+  return finish({
+    tempF: now.temperature.value * 9 / 5 + 32,
+    windMph: typeof now.windSpeed?.value === 'number' ? now.windSpeed.value * 0.621371 : 0,
+    windFromDeg: typeof now.windDirection?.value === 'number' ? now.windDirection.value : null,
+    pressureHpa: pa(now) !== null ? pa(now) / 100 : null,
+    sky,
+    earlierHpa: earlierObs ? pa(earlierObs) / 100 : null,
+  });
 }

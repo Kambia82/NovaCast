@@ -242,6 +242,16 @@ export function getRigPlan(lureName: string, fish: string | null, reel?: string 
   if (has(n, ['spinnerbait', 'buzz', 'chatter', 'bladed', 'crank', 'lipless', 'spinner', 'rooster', 'spoon', 'kastmaster', 'cleo', 'mepps', 'popper', 'frog', 'jerkbait', 'swimbait', 'topwater', 'rattle'])) {
     return rig('The hooks come on the lure. Tie your line straight to it.', 'None. The lure has its own weight.', has(n, ['frog']) ? 'frog' : '');
   }
+  // Real worms and anything fished under a bobber/float (before the plastic-worm rule).
+  const plasticWords = ['plastic', 'senko', 'trick', 'finesse', 'zoom', 'ned', 'stick', 'wacky', 'texas', 'shaky', 'lizard', 'creature'];
+  const realWorm = has(n, ['worm']) && (has(n, ['live', 'red worm', 'nightcrawler', 'crawler', 'earthworm']) || (small(f) && !has(n, plasticWords)));
+  if (realWorm || (has(n, ['bobber', 'float']) && !has(n, plasticWords))) {
+    const depth = f === 'trout' ? '2½–3 ft' : f === 'crappie' ? '3–5 ft' : f === 'bluegill' ? '2–3 ft' : '3–4 ft';
+    return rig(
+      `Size ${small(f) ? '8–10' : '6'} baitholder hook (the little barbs on the shank hold the worm). Thread on a 1–2 inch piece so it covers most of the hook, with a short tail left to wiggle.`,
+      `Clip the bobber on ${depth} above the hook, and pinch one small split shot about 10 inches above the hook so the bait hangs straight down. No bites in 10 minutes? Move the bobber up or down a foot.`,
+    );
+  }
   if (has(n, ['worm', 'stick', 'lizard', 'creature', 'craw', 'brush hog', 'plastic'])) {
     return rig('3/0–4/0 offset (EWG) worm hook, rigged Texas style: push the point in the nose, out, then tuck it back into the body so it doesn\'t snag.', '1/8 oz bullet weight sliding in front of the hook (3/16–1/4 oz in wind or deeper water).');
   }
