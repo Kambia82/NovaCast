@@ -342,7 +342,7 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
       <div style={st.card}>
         <div style={st.stepLabel}>Step 1 of {TOTAL}</div>
         <div style={st.heading}>What Are You Targeting?</div>
-        <div style={st.muted}>This shapes every recommendation — lures, spots, techniques, Walmart picks.</div>
+        <div style={st.muted}>This shapes every recommendation — lures, spots, techniques, shopping list.</div>
 
         {/* Moon phase callout */}
         <div style={{ background: 'rgba(0,229,199,0.06)', border: '1px solid rgba(0,229,199,0.2)', borderRadius: '10px', padding: '10px 14px', marginBottom: '14px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>

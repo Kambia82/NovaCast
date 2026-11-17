@@ -380,15 +380,37 @@ export default function App() {
 
         <button onClick={() => setView('walmartrun')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
           <ShoppingCart className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Walmart Run</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Build a real list, not the same five things.</div>
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Gear Grab</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Your shopping list for today's plan, and where to find it.</div>
         </button>
       </div>
 
     </div>
   );
 
-  // ── WALMART RUN: a shopping list for today's plan ─────────────────────
+  // ── GEAR GRAB (was "Walmart Run"): a shopping list for today's plan ────
+  const STORES: { name: string; why: string }[] = [
+    { name: 'Walmart', why: 'Basics, line, hooks and popular lures in the fishing aisle. Many stores sell crickets, worms and licenses at the sporting goods counter.' },
+    { name: 'Bass Pro Shops / Cabela\'s', why: 'The biggest selection of lures, rods and reels, and staff who fish.' },
+    { name: 'Academy Sports + Outdoors', why: 'Good prices on lures and gear (mostly in the South and Midwest).' },
+    { name: 'Dick\'s Sporting Goods / Field & Stream', why: 'Rods, reels and the basics.' },
+    { name: 'Local bait & tackle shop', why: 'Live bait (minnows, crawlers), what\'s biting locally, and tips on nearby water.' },
+  ];
+  const wherToBuy = (
+    <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
+      <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Where to find it</div>
+      <div className="space-y-2">
+        {STORES.map(st => (
+          <div key={st.name} className="text-xs leading-relaxed"><span className="text-[#C8E4F0] font-semibold">{st.name}:</span> <span className="text-[#A8C8D8]">{st.why}</span></div>
+        ))}
+      </div>
+      <a href="https://www.google.com/maps/search/bait+and+tackle+shop+near+me" target="_blank" rel="noreferrer"
+        className="mt-3 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold no-underline">
+        <MapPin className="w-3.5 h-3.5" /> Find bait & tackle shops near me
+      </a>
+      <div className="text-[10px] text-[#4A6878] mt-2">Stock varies by store. No prices here: they change too often.</div>
+    </div>
+  );
   const renderWalmartRun = () => {
     const f = state.fish || 'anything';
     const reel = state.reel;
@@ -426,7 +448,7 @@ export default function App() {
         <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
           <ChevronLeft className="w-3.5 h-3.5" /> Back
         </button>
-        <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF]">Walmart Run</div>
+        <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF]">Gear Grab</div>
         <div className="text-xs text-[#A8C8D8] leading-relaxed">A shopping list built from today's plan. Tap an item when it's in your cart.</div>
         <div>
           <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Fishing for</div>
@@ -454,7 +476,7 @@ export default function App() {
         {walmartChecked.length > 0 && (
           <button onClick={() => { setWalmartChecked([]); try { localStorage.removeItem('novacast_walmart_checked'); } catch { /* ignore */ } }} className="text-[11px] text-[#4A6878] hover:text-[#FC8181]">Clear checkmarks</button>
         )}
-        <div className="text-[11px] text-[#4A6878]">Most of this is in the fishing aisle at Walmart. Stock varies by store.</div>
+        {wherToBuy}
       </div>
     );
   };
@@ -1035,7 +1057,7 @@ export default function App() {
 
         {/* Walmart */}
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">What to Grab at Walmart</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Gear Grab: What to Get</div>
           {walmart.map((w, i) => (
             <div key={i} className="bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
               <div className="flex items-center justify-between mb-1">
@@ -1048,7 +1070,7 @@ export default function App() {
               {w.price && <div className="text-[11px] text-[#A8C8D8] font-semibold mt-1">{w.price}</div>}
             </div>
           ))}
-          <div className="text-[11px] text-[#4A6878] mt-2">Findable in the fishing aisle at most Walmart stores.</div>
+          <button onClick={() => setView('walmartrun')} className="text-[11px] text-[#7CCBE8] mt-2 bg-transparent border-none cursor-pointer p-0 underline underline-offset-2">Open Gear Grab: checklist and where to buy (Walmart, Bass Pro, Academy, bait shops)</button>
         </div>
 
         {/* Pro tip */}
