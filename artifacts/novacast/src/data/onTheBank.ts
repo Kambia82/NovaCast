@@ -143,3 +143,79 @@ export function getCastPlan(lureName: string, depthPct: number, reel?: string | 
     ],
   };
 }
+
+export interface RigPlan {
+  hook: string;
+  weight: string;
+  line: string;
+  knot: string;
+}
+
+const small = (fish: string) => fish === 'trout' || fish === 'crappie' || fish === 'bluegill';
+
+function lineFor(fish: string, reel: string | null | undefined, kind: string): string {
+  if (reel === 'fly') return '5X tippet for trout and small flies, 3X–4X for bass bugs and streamers, on a 9 ft leader.';
+  if (fish === 'catfish' || kind === 'catfish') return '15–20 lb monofilament.';
+  if (small(fish)) return '4–6 lb monofilament or fluorocarbon. Light line gets more bites in clear water.';
+  if (reel === 'baitcaster') return kind === 'frog' ? '50 lb braid (frogs live in heavy cover).' : '12–17 lb fluorocarbon or monofilament.';
+  if (reel === 'spincast') return '8–10 lb monofilament (what most spincast reels come with).';
+  if (fish === 'bass' || fish === 'smallmouth') return '8–10 lb fluorocarbon or monofilament on a spinning reel.';
+  return '6–8 lb monofilament is a good all-around choice.';
+}
+
+/** Hook, weight, line and knot for the lure on the line. */
+export function getRigPlan(lureName: string, fish: string | null, reel?: string | null): RigPlan {
+  const n = lureName.toLowerCase();
+  const f = fish || 'anything';
+  const knot = 'Palomar or improved clinch knot (Learn → Knots shows both).';
+  const jigSize = small(f) ? '1/32–1/16 oz' : f === 'bass' || f === 'smallmouth' ? '1/8–1/4 oz' : '1/16–1/8 oz';
+  const rig = (hook: string, weight: string, kind = '') => ({ hook, weight, line: lineFor(f, reel, kind), knot });
+
+  if (reel === 'fly' || has(n, ['fly', 'nymph', 'woolly', 'midge', 'caddis', 'adams', 'clouser', 'bream bug', 'crawfish pattern'])) {
+    const sinks = has(n, ['nymph', 'midge', 'wet', 'woolly', 'clouser', 'crawfish']);
+    return { hook: 'The hook is part of the fly. Tie the fly to the end of your tippet.', weight: sinks ? 'A bead-head fly sinks on its own. Not deep enough? Add one tiny split shot 8–12 inches above the fly.' : 'None. Dry flies and poppers float.', line: lineFor(f, 'fly', ''), knot: 'Improved clinch knot for the fly; a surgeon\'s knot to add tippet.' };
+  }
+  if (has(n, ['chicken liver', 'cut shad', 'cut bait', 'stink', 'dip bait', 'punch'])) {
+    return rig('Size 2/0–4/0 circle hook. When it bites, don\'t jerk: just start reeling and the hook sets itself.', '1–2 oz egg sinker on a slip-sinker rig (sinker, bead, swivel, then 18 inches of line to the hook). Heavier in current.', 'catfish');
+  }
+  if (has(n, ['powerbait', 'dough'])) {
+    return rig('Size 10–14 treble hook (or a size 8–10 single bait hook). Mold a marble-sized ball of bait around it so the hook is covered.', 'Slip-sinker rig: thread on a 1/8–1/4 oz egg sinker, tie on a small swivel, then 18–24 inches of line to the hook. The bait floats up off the bottom where trout see it.');
+  }
+  if (has(n, ['drop shot'])) {
+    return rig('Size 1–2 drop-shot hook tied 12–18 inches above the end of the line, point up. Hook the worm through the nose.', '1/8–1/4 oz drop-shot weight clipped on the very end of the line.');
+  }
+  if (has(n, ['carolina'])) {
+    return rig('3/0 offset worm hook, point tucked back into the bait so it doesn\'t snag.', '1/2–3/4 oz egg sinker, a bead and a swivel; then a 2–3 ft leader to the hook.');
+  }
+  if (has(n, ['wacky', 'senko'])) {
+    return rig('Size 1–1/0 wacky or octopus hook through the middle of the worm, so both ends hang down.', 'None. It sinks slowly by itself, which is what fish like.');
+  }
+  if (has(n, ['shaky head'])) {
+    return rig('Comes on a shaky-head jighead (hook and weight in one). Screw the worm onto the keeper and push the point just under the skin.', `The jighead is the weight: ${f === 'bass' || f === 'smallmouth' ? '3/16–1/4 oz' : '1/8 oz'}.`);
+  }
+  if (has(n, ['ned', 'z-man', 'trd'])) {
+    return rig('Comes on a mushroom-shaped Ned jighead (hook and weight in one). Thread the bait on just to the hook bend.', 'The jighead is the weight: 1/10–1/6 oz. Lighter is better in shallow water.');
+  }
+  if (has(n, ['football jig', 'black jig', 'jig w/', 'jig with'])) {
+    return rig('The hook comes on the jig. Add a craw or chunk trailer on the hook.', 'The jig is the weight: 3/8–1/2 oz (heavier for deeper water).');
+  }
+  if (has(n, ['grub', 'tube', 'small jig', 'on jig', 'marabou', 'beetle spin', 'jighead', 'jig head'])) {
+    return rig(`A small jighead (hook and weight in one), ${jigSize}. Thread the grub on straight so the tail points up and swims, not spins.${small(f) ? ' A big bass hook (like an EWG) is too big for these small mouths.' : ''}`, 'None extra. The jighead is the weight. Want it deeper or out farther? Go one size heavier.');
+  }
+  if (has(n, ['spinnerbait', 'buzz', 'chatter', 'bladed', 'crank', 'lipless', 'spinner', 'rooster', 'spoon', 'kastmaster', 'cleo', 'mepps', 'popper', 'frog', 'jerkbait', 'swimbait', 'topwater', 'rattle'])) {
+    return rig('The hooks come on the lure. Tie your line straight to it.', 'None. The lure has its own weight.', has(n, ['frog']) ? 'frog' : '');
+  }
+  if (has(n, ['worm', 'stick', 'lizard', 'creature', 'craw', 'brush hog', 'plastic'])) {
+    return rig('3/0–4/0 offset (EWG) worm hook, rigged Texas style: push the point in the nose, out, then tuck it back into the body so it doesn\'t snag.', '1/8 oz bullet weight sliding in front of the hook (3/16–1/4 oz in wind or deeper water).');
+  }
+  if (has(n, ['minnow'])) {
+    return rig(`Size ${small(f) ? '4–6 light-wire' : '1–2'} hook through both lips or just under the back fin, so it stays alive and swims.`, 'A bobber, plus one small split shot 12 inches above the hook to keep the minnow down.');
+  }
+  if (has(n, ['cricket', 'wax worm', 'mealworm', 'red worm'])) {
+    return rig('Size 8–10 hook. Hide the hook in the bait.', 'A small bobber and one tiny split shot 8–12 inches above the hook.');
+  }
+  if (has(n, ['nightcrawler', 'gulp', 'live bait'])) {
+    return rig(f === 'catfish' ? 'Size 1/0–2/0 circle hook, a whole nightcrawler.' : `Size ${small(f) ? '8–10' : '4–6'} baitholder hook. ${f === 'bluegill' ? 'Use a small piece, not the whole worm.' : 'Thread the worm on, leaving a little end to wiggle.'}`, f === 'trout' ? 'One small split shot 12 inches up, and let it drift naturally, or a slip-sinker rig on the bottom.' : 'A bobber with one split shot 12 inches above the hook, or a slip sinker on the bottom.');
+  }
+  return rig(small(f) ? 'Small hooks: size 8–10 for bait, or a 1/32–1/16 oz jighead for small soft baits.' : 'Match the hook to the bait: size 1/0–3/0 for bass plastics, size 6–8 for live bait.', 'Use only as much weight as you need to cast it and reach the fish. Start light.');
+}

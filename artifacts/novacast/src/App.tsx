@@ -11,7 +11,7 @@ import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
 import { fetchWeatherAutoFill, lastKnownPosition } from './lib/weather';
 import { saveTodayWater, readTodayWater, clearTodayWater, readOnLine, saveOnLine } from './lib/todayWater';
-import { getStartingBank, getCastPlan } from './data/onTheBank';
+import { getStartingBank, getCastPlan, getRigPlan } from './data/onTheBank';
 import { daySlots, slotAt } from './lib/astro';
 import { loadList, saveList, GEAR_KEY, CATCHES_KEY } from './lib/localData';
 import type { GearItem, CatchEntry } from './lib/localData';
@@ -570,6 +570,8 @@ export default function App() {
     const nameForSpeech = locName && locName !== 'Your Current Spot' ? locName : '';
     const lureInfo = onLine ? lures.find(l => l.name === onLine) : undefined;
     const cast = onLine ? getCastPlan(onLine, mv.depthPct, state.reel) : null;
+    const rigLine = onLine ? getRigPlan(onLine, fish, state.reel) : null;
+    const rigA = plan[0] ? getRigPlan(plan[0].lure, fish, state.reel) : null;
     const onLineIdx = plan.findIndex(p => p.lure === onLine);
     const nextStep = onLine ? (onLineIdx >= 0 ? plan[onLineIdx + 1] : plan[0]) : plan[1];
     const coachOpener = mode === 'bank'
@@ -727,6 +729,15 @@ export default function App() {
           {onLine && cast && (
             <div className={card}>
               {stepLabel(3, 'How to fish it')}
+              {rigLine && (
+                <div className="bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-3 space-y-1.5 text-xs leading-relaxed text-[#A8C8D8]">
+                  <div className="text-[10px] uppercase tracking-[1.5px] text-[#7CCBE8] font-semibold">How to rig it</div>
+                  <div><span className="text-[#C8E4F0] font-semibold">Hook:</span> {rigLine.hook}</div>
+                  <div><span className="text-[#C8E4F0] font-semibold">Weight:</span> {rigLine.weight}</div>
+                  <div><span className="text-[#C8E4F0] font-semibold">Line:</span> {rigLine.line}</div>
+                  <div><span className="text-[#C8E4F0] font-semibold">Knot:</span> {rigLine.knot}</div>
+                </div>
+              )}
               <div className="text-sm text-[#C8E4F0] font-semibold mb-2">Cast: {cast.castWhere}</div>
               <div className="space-y-1.5 text-[13px] leading-relaxed text-[#A8C8D8]">
                 {cast.steps.map((t, i) => <div key={i}>{i + 1}. {t}</div>)}
@@ -905,6 +916,7 @@ export default function App() {
           <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">New to This? Start Simple</div>
           <div className="space-y-2 text-[13px] leading-relaxed text-[#A8C8D8]">
             <div><span className="text-[#C8E4F0] font-semibold">Tie on:</span> {beginner.tieOn}</div>
+            {rigA && <div><span className="text-[#C8E4F0] font-semibold">Rig Plan A ({plan[0].lure}):</span> {rigA.hook} {rigA.weight}</div>}
             <div><span className="text-[#C8E4F0] font-semibold">Cast to:</span> {beginner.castWhere}</div>
             <div><span className="text-[#C8E4F0] font-semibold">Work it:</span> {beginner.howToWork}</div>
           </div>
