@@ -12,6 +12,7 @@ export interface PromptInput {
   conditions?: string;
   fish?: string | null;
   reel?: string | null;
+  bait?: string;
   whereToStart?: string;
   onLine?: string;
   rig?: string;
@@ -31,6 +32,7 @@ export function buildAiPrompt(i: PromptInput, now: Date = new Date()): string {
   else if (i.conditions) lines.push(`- Conditions: ${i.conditions}`);
   if (i.fish && i.fish !== 'anything') lines.push(`- Fishing for: ${i.fish}`);
   if (i.reel) lines.push(`- Reel: ${nice(i.reel)}`);
+  if (i.bait) lines.push(`- Bait: ${i.bait}`);
   if (i.whereToStart) lines.push(`- Where my app says to start: ${i.whereToStart}`);
   if (i.onLine) lines.push(`- On my line right now: ${i.onLine}${i.rig ? ` (${i.rig})` : ''}`);
   if (i.plan?.length) lines.push(`- My plan: ${i.plan.join('; ')}`);
