@@ -271,7 +271,8 @@ export async function queryNearbyWater(lat: number, lon: number, radiusMeters: n
   // 3) City-park lakes: the detailed layers above miss some (e.g. the lakes in
   //    St. Louis's Forest Park), while NHD's medium-resolution layer has them.
   //    Add any of those within ~5 km that aren't already in the results.
-  const extra = dedupe(await smallP, features);
+  // Never let the park-lake lookup hold up the main answer: give it at most 4 s more.
+  const extra = dedupe(await Promise.race([smallP, new Promise<NearbyWaterFeature[]>(r => setTimeout(() => r([]), 4000))]), features);
 
   const all = [...features, ...extra]
     .sort((a, b) => (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity))
