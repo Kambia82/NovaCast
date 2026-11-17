@@ -136,3 +136,4 @@ body::before {
 .recon-me { width: 22px; height: 22px; border-radius: 50%; background: rgba(186, 232, 255, 0.25); display: flex; align-items: center; justify-content: center; animation: recon-pulse 2s ease-out infinite; }
 .recon-me-dot { width: 12px; height: 12px; border-radius: 50%; background: #BAE8FF; border: 2px solid #060b10; box-shadow: 0 0 10px #BAE8FF; }
 @keyframes recon-pulse { 0% { box-shadow: 0 0 0 0 rgba(186, 232, 255, 0.5); } 100% { box-shadow: 0 0 0 14px rgba(186, 232, 255, 0); } }
+.bank-start { background: #E6B45A; color: #060b10; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 3px 8px; text-align: center; white-space: nowrap; box-shadow: 0 0 8px rgba(230,180,90,0.6); }

@@ -5,6 +5,7 @@ import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon from './NovaCastRecon';
 import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
+import BankMap from './BankMap';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
@@ -64,6 +65,8 @@ interface WizardState {
   waterKind?: string | null;
   waterAcres?: number | null;
   waterSource?: string | null;
+  /** Outline / line of the picked water (Recon), for On the Bank's map. */
+  waterGeometry?: any;
 }
 
 type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun';
@@ -159,7 +162,7 @@ export default function App() {
   const loadAdminLakes = async () => { const data = await fetchAdminLakes(); setAdminLakes(data); };
 
   const resetAll = () => {
-    setState({ loc: null, locName: null, locLat: null, locLon: null, time: null, sky: null, water: null, temp: null, wind: null, pressure: null, fish: null, reel: null, recentWeather: [], waterKind: null, waterAcres: null, waterSource: null });
+    setState({ loc: null, locName: null, locLat: null, locLon: null, time: null, sky: null, water: null, temp: null, wind: null, pressure: null, fish: null, reel: null, recentWeather: [], waterKind: null, waterAcres: null, waterSource: null, waterGeometry: null });
     setView('discovery');
     setActiveTab('recommendations');
     setWeatherLoaded('');
@@ -217,7 +220,7 @@ export default function App() {
       ...prev,
       loc: w.curatedKey, locName: w.name, locLat: w.lat, locLon: w.lon,
       time: prev.time ?? time,
-      waterKind: w.kind, waterAcres: w.areaAcres, waterSource: w.source,
+      waterKind: w.kind, waterAcres: w.areaAcres, waterSource: w.source, waterGeometry: w.geometry ?? null,
     }));
     setWeatherSummary('');
     setView('workspace');
@@ -268,7 +271,7 @@ export default function App() {
         locLon: longitude,
         loc: atLake ? nearest.w.key : null,
         locName: atLake ? nearest.w.name : 'Your Current Spot',
-        waterKind: null, waterAcres: null, waterSource: null,
+        waterKind: null, waterAcres: null, waterSource: null, waterGeometry: null,
       }));
       loadWeather({ lat: latitude, lon: longitude });
     }, () => { loadWeather(); });
@@ -705,6 +708,15 @@ export default function App() {
               <>
                 <div className="font-display text-xl tracking-wide text-[#C8E4F0] leading-tight mb-1.5 flex items-center gap-2"><Compass className="w-5 h-5 text-[#7CCBE8] shrink-0" />{startBank.headline}</div>
                 <div className="text-[13px] leading-relaxed text-[#A8C8D8]">{startBank.reason}</div>
+                {state.waterGeometry && state.locLat !== null && state.locLon !== null && (
+                  <>
+                    <BankMap geometry={state.waterGeometry} lat={state.locLat} lon={state.locLon} towardDeg={startBank.towardDeg}
+                      windFromDeg={state.wind && state.wind !== 'calm' ? windFromDeg : null} />
+                    <div className="text-[10px] text-[#4A6878] mt-1.5 leading-relaxed">
+                      {typeof startBank.towardDeg === 'number' && !/river|creek|stream/i.test(state.waterKind || '') ? 'Gold = the bank to start on, from the lake\'s outline and today\'s wind. ' : ''}The map can't see trees, docks, or where you can walk: pick the closest open spot on that side.
+                    </div>
+                  </>
+                )}
               </>
             )}
             <button onClick={() => setShowSpotsMore(v => !v)} className="mt-2 text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer flex items-center gap-1 p-0">
