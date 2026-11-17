@@ -6,6 +6,7 @@ import NovaCastRecon from './NovaCastRecon';
 import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
 import BankMap from './BankMap';
+import RigCheck, { rigQuestion } from './RigCheck';
 import { buildAiPrompt, AI_APPS, copyText } from './lib/aiPrompt';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
@@ -842,6 +843,13 @@ export default function App() {
               {usesBaitAnyway(fish || '') && <div className="text-[11px] text-[#4A6878] mt-1.5">Catfish are caught on bait almost every time, so the plan uses bait either way.</div>}
             </div>
           </div>
+
+          <RigCheck question={rigQuestion({
+            fish, onLine: onLine || undefined, reel: state.reel,
+            bait: liveBait || usesBaitAnyway(fish || '') ? 'live bait is fine' : 'artificial lures',
+            rigAdvice: rigLine ? `${rigLine.hook} ${rigLine.weight}` : undefined,
+            water: nameForSpeech || undefined,
+          })} />
 
           {/* 3 · How to fish it */}
           {onLine && cast && (
