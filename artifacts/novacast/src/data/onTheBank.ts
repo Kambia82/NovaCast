@@ -21,7 +21,40 @@ export function getStartingBank(o: {
   sky: string | null;
   time: string | null;
   month: number;
+  /** River / Creek / Pond / Lake …, when a water was picked. */
+  waterKind?: string | null;
+  fish?: string | null;
 }): StartingBank {
+  const k = (o.waterKind || '').toLowerCase();
+  if (/river|creek|stream/.test(k)) {
+    return {
+      headline: 'Start where fast water meets slow water',
+      reason: 'In a river or creek, fish wait in the calmer water right beside the current and let food drift to them: the edge of a riffle, the head of a pool, behind big rocks, and the outside of bends. '
+        + (o.fish === 'trout'
+          ? 'Trout face upstream, so cast upstream or across and let your bait or lure drift down to them naturally.'
+          : 'Cast up and across the current and let it swing or drift past those spots.'),
+      alsoTry: [
+        'Riffles: the shallow, bumpy, fast stretches. Fish the deeper water just below them.',
+        'Pools: the deep, slow, darker water. Fish the top where the current enters, and the tail where it speeds up again.',
+        'Behind boulders, logjams and fallen trees, and along undercut banks.',
+        'Below a dam or spillway, if there is one and fishing is allowed.',
+      ],
+      howToTell: 'The seam is the line where fast water meets calm water. You can often see it as a line of bubbles or foam on the surface. Fish sit on the calm side of it.',
+    };
+  }
+  if (o.fish === 'trout') {
+    return {
+      headline: 'Start where water flows in, or near the deepest bank',
+      reason: 'Trout like cold, oxygen-rich water. In a lake or pond, that\'s where a creek or pipe flows in, and the deepest water (often the dam). Stocked trout also hang near where they were released for the first few days, usually close to the parking area or boat ramp.',
+      alsoTry: [
+        'Anywhere water runs in: a creek, ditch, pipe or spillway.',
+        'The dam or the deepest, steepest bank.',
+        'Near the parking lot or ramp at stocked lakes, in the first week after stocking.',
+        'In warm months, trout go deep: fish the bottom near the deepest water.',
+      ],
+      howToTell: "Trout in lakes cruise. If you see fish rising (small rings on the surface), cast just past them. Moving water nearby? That's a good place to look too.",
+    };
+  }
   const howToTell = "Can't tell the wind? Look at the water: the bank with small waves slapping it is the one the wind is blowing into. Treetops and tall grass lean away from where it's coming from. Not sure which way is north? Open your phone's map: north is at the top.";
   const alsoTry = [
     'Points and corners, where the bank sticks out or bends.',

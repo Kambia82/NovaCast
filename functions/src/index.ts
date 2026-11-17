@@ -7,6 +7,7 @@ initializeApp();
 import Anthropic from '@anthropic-ai/sdk';
 import { askCoach } from './coach';
 import { buildQuery, runOverpass, type OsmKind } from './osm';
+import { queryNearbyStreams, type NearbyStream } from './streams';
 
 const DEFAULT_RADIUS_METERS = 24140; // ~15 miles, matches the existing Overpass radius
 const MAX_RADIUS_METERS = 40000; // hard cap so a bad/abusive request can't force a huge query
@@ -86,6 +87,8 @@ export const nearbyWater = functions
       res.status(204).send('');
       return;
     }
+    if (req.query.op === 'osm') { await handleOsm(req, res); return; }
+    if (req.query.op === 'streams') { await handleStreams(req, res); return; }
 
     const lat = parseFloat(String(req.query.lat ?? ''));
     const lon = parseFloat(String(req.query.lon ?? ''));
@@ -121,6 +124,60 @@ export const nearbyWater = functions
     }
   });
 
+// ── NEARBY RIVERS & CREEKS ────────────────────────────────────────────────
+// Named streams from USGS NHD (functions/src/streams.ts). Cached like the
+// water search: memory + Firestore `nearbyStreamsCache`, fresh 30 days, an
+// older copy served if USGS can't be reached.
+const streamMem = new Map<string, { at: number; streams: NearbyStream[] }>();
+const streamsFromHere = (streams: NearbyStream[], lat: number, lon: number) => streams
+  .map(s => ({ ...s, distanceMi: distanceMiles(lat, lon, s.lat, s.lon) }))
+  .sort((a, b) => a.distanceMi - b.distanceMi);
+
+// Served through the existing nearbyWater function (?op=streams): creating a
+// new public HTTPS function needs an IAM permission the CI account doesn't have.
+async function handleStreams(req: functions.https.Request, res: functions.Response): Promise<void> {
+    const lat = parseFloat(String(req.query.lat ?? ''));
+    const lon = parseFloat(String(req.query.lon ?? ''));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      res.status(400).json({ error: 'invalid_coordinates' });
+      return;
+    }
+    const key = cacheKey(lat, lon, DEFAULT_RADIUS_METERS);
+    let cached = streamMem.get(key) ?? null;
+    if (!cached) {
+      try {
+        const doc = await getFirestore().collection('nearbyStreamsCache').doc(key).get();
+        if (doc.exists) {
+          const d = doc.data() as { at: number; json: string };
+          cached = { at: d.at, streams: JSON.parse(d.json) };
+          streamMem.set(key, cached);
+        }
+      } catch (err) {
+        functions.logger.warn('nearbyStreams cache read failed', { message: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    if (cached && Date.now() - cached.at < CACHE_FRESH_MS) {
+      res.status(200).json({ streams: streamsFromHere(cached.streams, lat, lon), cached: true });
+      return;
+    }
+    try {
+      const streams = await queryNearbyStreams(lat, lon, DEFAULT_RADIUS_METERS);
+      const entry = { at: Date.now(), streams };
+      streamMem.set(key, entry);
+      if (streamMem.size > 300) streamMem.delete(streamMem.keys().next().value as string);
+      try {
+        await getFirestore().collection('nearbyStreamsCache').doc(key).set({ at: entry.at, json: JSON.stringify(streams) });
+      } catch (err) {
+        functions.logger.warn('nearbyStreams cache write failed', { message: err instanceof Error ? err.message : String(err) });
+      }
+      res.status(200).json({ streams });
+    } catch (err) {
+      if (cached) { res.status(200).json({ streams: streamsFromHere(cached.streams, lat, lon), cached: true, stale: true }); return; }
+      functions.logger.error('nearbyStreams failed', { message: err instanceof Error ? err.message : String(err) });
+      res.status(502).json({ error: 'service_unreachable' });
+    }
+}
+
 // ── OPENSTREETMAP LOOKUPS ─────────────────────────────────────────────────
 // "Can I fish here?" (parks / conservation areas around a water, piers, ramps)
 // and OpenStreetMap names for USGS water. Fixed query shapes only. Cached in
@@ -128,12 +185,8 @@ export const nearbyWater = functions
 const osmCache = new Map<string, { at: number; elements: unknown[] }>();
 const OSM_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const osmLookup = functions
-  .region('us-central1')
-  .runWith({ timeoutSeconds: 120, memory: '256MB' })
-  .https.onRequest(async (req, res) => {
-    setCors(res);
-    if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+// Served through nearbyWater (?op=osm&kind=access|names), same reason as streams.
+async function handleOsm(req: functions.https.Request, res: functions.Response): Promise<void> {
     const kind = String(req.query.kind ?? '') as OsmKind;
     const lat = parseFloat(String(req.query.lat ?? ''));
     const lon = parseFloat(String(req.query.lon ?? ''));
@@ -154,7 +207,7 @@ export const osmLookup = functions
       functions.logger.warn('osmLookup failed', { kind, message: err instanceof Error ? err.message : String(err) });
       res.status(502).json({ error: 'service_unreachable' });
     }
-  });
+}
 
 // ── AI COACH ──────────────────────────────────────────────────────────────
 // Free-form on-the-bank questions → Claude. The API key is a Firebase secret

@@ -120,6 +120,7 @@ export default function App() {
   const [onLine, setOnLineState] = useState<string>(() => readOnLine());
   const [otherLure, setOtherLure] = useState('');
   const [coachOpen, setCoachOpen] = useState(false);
+  const [reconStreams, setReconStreams] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [showSpotsMore, setShowSpotsMore] = useState(false);
   const [showAdaptations, setShowAdaptations] = useState(false);
@@ -283,7 +284,7 @@ export default function App() {
     if (state.waterKind) {
       // Water picked in Recon that isn't in our database: tips for that kind of water.
       const k = state.waterKind.toLowerCase();
-      return getCustomSpots(k === 'river' ? 'river' : k === 'pond' ? 'pond' : 'lake', '');
+      return getCustomSpots(k === 'river' || k === 'creek' ? 'river' : k === 'pond' ? 'pond' : 'lake', '');
     }
     return DEFAULT_SPOTS;
   };
@@ -565,7 +566,7 @@ export default function App() {
     // ── Shared between On the Bank and Game Plan ──
     const pickedWater = !!(state.loc || state.waterKind);
     const atWaterNow = pickedWater;
-    const startBank = getStartingBank({ windFromDeg, wind, temp, sky, time, month: MONTH });
+    const startBank = getStartingBank({ windFromDeg, wind, temp, sky, time, month: MONTH, waterKind: state.waterKind, fish });
     const nameForSpeech = locName && locName !== 'Your Current Spot' ? locName : '';
     const lureInfo = onLine ? lures.find(l => l.name === onLine) : undefined;
     const cast = onLine ? getCastPlan(onLine, mv.depthPct, state.reel) : null;
@@ -637,6 +638,14 @@ export default function App() {
     );
 
     const card = 'bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4';
+    const onMovingWater = /river|creek|stream/i.test(state.waterKind || '');
+    const troutRiverHint = fish === 'trout' && !onMovingWater ? (
+      <button onClick={() => { setReconStreams(true); setView('recon'); }}
+        className="w-full text-left bg-[#0c1822] border border-[rgba(186,232,255,0.25)] rounded-2xl p-4 cursor-pointer">
+        <span className="block text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mb-1">Trout tip</span>
+        <span className="block text-[13px] text-[#A8C8D8] leading-relaxed">Trout live mostly in cold rivers and creeks (and lakes stocked for winter). <span className="text-[#BAE8FF] font-semibold">Find rivers and creeks near you →</span></span>
+      </button>
+    ) : null;
     const stepLabel = (n: number, text: string) => (
       <div className="flex items-center gap-2 mb-2">
         <span className="w-5 h-5 rounded-full bg-[rgba(186,232,255,0.12)] text-[#BAE8FF] text-[11px] font-bold flex items-center justify-center shrink-0">{n}</span>
@@ -663,6 +672,7 @@ export default function App() {
             </button>
           )}
           {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
+          {troutRiverHint}
 
           {/* 1 · Where to start */}
           <div className={card}>
@@ -857,6 +867,7 @@ export default function App() {
         )}
         {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
 
+        {troutRiverHint}
         {/* Hands-free coach: optional, on its own screen */}
         {coachButton}
         {atWaterNow && (
@@ -1204,7 +1215,7 @@ export default function App() {
       {view === 'discovery' && renderDiscovery()}
 
       {view === 'recon' && (
-        <NovaCastRecon onBack={() => setView('discovery')} waterBodies={waterBodies} onFishHere={fishHere} onGoing={saveTodayWater} />
+        <NovaCastRecon onBack={() => { setReconStreams(false); setView('discovery'); }} waterBodies={waterBodies} onFishHere={w => { setReconStreams(false); fishHere(w); }} onGoing={saveTodayWater} startOnStreams={reconStreams} />
       )}
 
       {view === 'walmartrun' && renderWalmartRun()}

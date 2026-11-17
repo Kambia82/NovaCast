@@ -90,7 +90,7 @@ jobs:
         id: deploy_nearby
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
-        run: npx firebase-tools@latest deploy --only functions:nearbyWater,functions:osmLookup --project novacast-26e4c --non-interactive --force
+        run: npx firebase-tools@latest deploy --only functions:nearbyWater --project novacast-26e4c --non-interactive --force
 
       # Deployed separately: it needs the ANTHROPIC_API_KEY secret in Secret
       # Manager, and a missing secret must not block nearbyWater. Until the
