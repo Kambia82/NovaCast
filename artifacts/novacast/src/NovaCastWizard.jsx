@@ -85,7 +85,7 @@ const EMPTY = {
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = [], customLakes = [], adminLakes = [] }) {
+export default function NovaCastWizard({ onComplete, onOpenRecon, onPlanTrip, waterBodies = [], customLakes = [], adminLakes = [] }) {
   const [screen, setScreen] = useState(0);
   const [state, setState] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -369,6 +369,11 @@ export default function NovaCastWizard({ onComplete, onOpenRecon, waterBodies = 
             </div>
           ))}
         </div>
+        {onPlanTrip && (
+          <button onClick={onPlanTrip} style={{ marginTop: '12px', background: 'transparent', border: 'none', color: '#5cc8e0', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>
+            Fishing with someone who wants a different fish? Plan a trip for both of you →
+          </button>
+        )}
       </div>
       <ErrorMsg />
       <button style={st.nextBtn} onClick={goNext}>NEXT: MY REEL →</button>
