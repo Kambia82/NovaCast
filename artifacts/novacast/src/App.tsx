@@ -384,7 +384,6 @@ export default function App() {
         </button>
       </div>
 
-      <div className="mt-10 text-[10px] text-[#1A3346] text-center">Powered by orionae.dev</div>
     </div>
   );
 
