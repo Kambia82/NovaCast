@@ -52,6 +52,9 @@ interface Props {
   onGoing?: (water: SelectedWater) => void;
   /** Open with the list showing rivers & creeks (e.g. from a trout plan). */
   startOnStreams?: boolean;
+  /** Planning ahead lives in Recon: the Trip Planner and "Plan for a day" (Game Plan questions). */
+  onPlanTrip?: () => void;
+  onPlanDay?: () => void;
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
@@ -544,7 +547,7 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
-export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams }: Props) {
+export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams, onPlanTrip, onPlanDay }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   /** What the loading screen says right now. */
   const [progress, setProgress] = useState('');
@@ -1044,7 +1047,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         {backButton}
         <div className="text-center pt-6">
           <MapPin className="w-8 h-8 text-[#7CCBE8] mx-auto mb-4" />
-          <div className="font-display text-2xl tracking-wide text-[#BAE8FF] mb-3">Find Water Near You</div>
+          <div className="font-display text-2xl tracking-wide text-[#BAE8FF] mb-1">Recon</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mb-3">Find &amp; Plan</div>
           <div className="text-sm text-[#A8C8D8] leading-relaxed max-w-[300px] mx-auto mb-6">
             Recon uses your device location to pull real water bodies around you right now — lakes, ponds, and rivers, with distance from where you're standing.
           </div>
@@ -1059,6 +1063,23 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
             Browse the Map and Tap a Lake
           </button>
         </div>
+        {(onPlanTrip || onPlanDay) && (
+          <div className="mt-8">
+            <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2 px-1">Plan ahead</div>
+            {onPlanTrip && (
+              <button onClick={onPlanTrip} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl px-4 py-3.5 mb-2 cursor-pointer hover:border-[rgba(186,232,255,0.3)]">
+                <span className="block text-sm font-semibold text-[#C8E4F0]">Trip Planner</span>
+                <span className="block text-xs text-[#4A6878] leading-relaxed">Fishing with others? Everyone picks their fish and reel; we find water that suits you all.</span>
+              </button>
+            )}
+            {onPlanDay && (
+              <button onClick={onPlanDay} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl px-4 py-3.5 cursor-pointer hover:border-[rgba(186,232,255,0.3)]">
+                <span className="block text-sm font-semibold text-[#C8E4F0]">Plan for a day (Game Plan)</span>
+                <span className="block text-xs text-[#4A6878] leading-relaxed">Going later? Pick your fish, time and conditions. Get best times, lures to bring and a shopping list.</span>
+              </button>
+            )}
+          </div>
+        )}
         {spots.length > 0 && <div className="mt-8">{mySpots()}</div>}
       </div>
     );

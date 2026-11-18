@@ -10,6 +10,7 @@ import { suggestWaters, type TripWater, type TripSuggestion } from './data/trip'
 import { fetchWeatherAutoFill, getPositionForWeather, type WeatherAutoFill } from './lib/weather';
 import { daySlots, slotAt } from './lib/astro';
 import type { SelectedWater } from './NovaCastRecon';
+import SaveToGearGrab from './SaveToGearGrab';
 
 interface Angler { name: string; fish: string; reel: string | null; liveBait: boolean }
 interface Curated { name: string; latitude: number | null; longitude: number | null; species?: string[] }
@@ -32,7 +33,7 @@ async function getJson(url: string, ms: number): Promise<any> {
   finally { clearTimeout(t); }
 }
 
-export default function TripPlanner({ onBack, curated, onFishHere }: { onBack: () => void; curated: Curated[]; onFishHere: (w: SelectedWater) => void }) {
+export default function TripPlanner({ onBack, curated, onFishHere, savedGear = [], onSaveGear }: { onBack: () => void; curated: Curated[]; onFishHere: (w: SelectedWater) => void; savedGear?: string[]; onSaveGear?: (name: string) => void }) {
   const [anglers, setAnglers] = useState<Angler[]>([
     { name: 'You', fish: 'bass', reel: null, liveBait: false },
     { name: 'Angler 2', fish: 'bluegill', reel: null, liveBait: false },
@@ -93,7 +94,7 @@ export default function TripPlanner({ onBack, curated, onFishHere }: { onBack: (
   return (
     <div className="animate-fade-up pt-6 pb-8 space-y-3">
       <button onClick={onBack} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
-        <ChevronLeft className="w-3.5 h-3.5" /> Back
+        <ChevronLeft className="w-3.5 h-3.5" /> Back to Recon
       </button>
       <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF] flex items-center gap-2"><Users className="w-6 h-6" /> Trip Planner</div>
       <div className="text-xs text-[#A8C8D8] leading-relaxed">Fishing with someone? Each person picks their fish and reel. We'll find nearby water that suits everyone and make one plan with a section for each of you.</div>
@@ -175,7 +176,8 @@ export default function TripPlanner({ onBack, curated, onFishHere }: { onBack: (
                 <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mb-2">{a.name} · {fishLabel(a.fish)}{a.reel ? ` · ${a.reel}` : ''}</div>
                 {plan.map(p => (
                   <div key={p.letter} className="mb-2 last:mb-0">
-                    <div className="text-sm text-[#C8E4F0]"><span className="text-[#BAE8FF] font-semibold mr-1.5">{p.letter}</span>{p.lure}</div>
+                    <div className="text-sm text-[#C8E4F0] flex items-center justify-between gap-2"><span><span className="text-[#BAE8FF] font-semibold mr-1.5">{p.letter}</span>{p.lure}</span>
+                      {onSaveGear && <SaveToGearGrab name={p.lure} saved={savedGear.includes(p.lure)} onToggle={onSaveGear} />}</div>
                     <div className="text-xs text-[#4A6878] leading-relaxed">{p.how}</div>
                   </div>
                 ))}

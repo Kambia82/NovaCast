@@ -1,8 +1,11 @@
 # NovaCast: Where Things Stand
 
-Plain-English summary for the owner. Updated 2026-11-17. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
+Plain-English summary for the owner. Updated 2026-11-18. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
 
-## Live now (novacast-26e4c.web.app, now named FishINtuition)
+## Live now (fishintuition.web.app)
+
+Home screen: **Recon** (find & plan: water, Trip Planner, plan for a day) · **Cast** (I'm here) · **Coach** (help me) · **Gear Grab** (shopping list + saved picks) · **Learn & Fun** · **Tacklebox**.
+
 
 - **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
 - **On the Bank** (at the water): remembers the water you picked in Recon today, tells you which bank to start on from the wind, asks what's on your line, then how to cast it and what to switch to. The hands-free coach is a button that opens its own screen.
