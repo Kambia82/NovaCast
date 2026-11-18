@@ -8,7 +8,9 @@ import ConditionsPanel from './ConditionsPanel';
 import BankMap from './BankMap';
 import RigCheck, { rigQuestion } from './RigCheck';
 import TripPlanner from './TripPlanner';
-import { buildAiPrompt, AI_APPS, copyText } from './lib/aiPrompt';
+import { buildAiPrompt } from './lib/aiPrompt';
+import OwnAiCard from './OwnAiCard';
+import SaveToGearGrab from './SaveToGearGrab';
 import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
@@ -74,7 +76,7 @@ interface WizardState {
   waterGeometry?: any;
 }
 
-type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'trip';
+type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'trip' | 'coach';
 type WorkspaceTab = 'recommendations' | 'learn' | 'tacklebox';
 /** 'bank' = at the water now (short steps); 'plan' = planning ahead (full detail). */
 type PlanMode = 'bank' | 'plan';
@@ -132,12 +134,10 @@ export default function App() {
   const [showMore, setShowMore] = useState(false);
   const [showSpotsMore, setShowSpotsMore] = useState(false);
   const [showAdaptations, setShowAdaptations] = useState(false);
-  const [ownAiOpen, setOwnAiOpen] = useState(false);
   // Artificial lures by default; live bait only if the angler turns it on (remembered on the phone).
   const [liveBait, setLiveBaitState] = useState<boolean>(() => { try { return localStorage.getItem('novacast_live_bait') === '1'; } catch { return false; } });
   const setLiveBait = (v: boolean) => { setLiveBaitState(v); try { localStorage.setItem('novacast_live_bait', v ? '1' : '0'); } catch { /* ignore */ } };
   const baitOk = (name: string, fish: string | null) => liveBait || usesBaitAnyway(fish || '') || !isLiveBait(name);
-  const [ownAiCopied, setOwnAiCopied] = useState<'' | 'ok' | 'fail'>('');
   const setOnLine = (lure: string) => { setOnLineState(lure); saveOnLine(lure); };
 
   useEffect(() => {
@@ -367,46 +367,43 @@ export default function App() {
       })()}
 
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => setView('recon')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <MapPin className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Recon</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Live map. Find water near you, right now.</div>
+        <button onClick={() => setView('recon')} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <MapPin className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Recon</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Find &amp; Plan</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Find water, plan a trip with friends, plan for a day.</div>
         </button>
-
-        <button onClick={() => setView('wizard')} className="text-left bg-[#0c1822] border border-[rgba(230,180,90,0.25)] rounded-2xl p-5 cursor-pointer hover:border-[rgba(230,180,90,0.5)] transition-all">
-          <FileText className="w-6 h-6 text-[#E6B45A] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Game Plan</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Tell us conditions, get the bait first.</div>
+        <button onClick={startOnTheBank} className="text-left bg-[#0c1822] border border-[rgba(230,180,90,0.25)] hover:border-[rgba(230,180,90,0.5)] rounded-2xl p-5 cursor-pointer transition-all">
+          <Fish className="w-6 h-6 text-[#E6B45A] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Cast</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">I'm Here</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">At the water: where to start, what to tie on, how to fish it.</div>
         </button>
-
-        <button onClick={startOnTheBank} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <Clock className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">On the Bank</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Here now. What do I throw?</div>
+        <button onClick={() => setView('coach')} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <Headphones className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Coach</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Help Me</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Talk it through hands-free, check your rig with a photo, ask your own AI.</div>
         </button>
-
-        <button onClick={() => { setView('workspace'); setActiveTab('tacklebox'); }} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <Heart className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Tacklebox</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Everything you've saved. Lures, spots, catches.</div>
+        <button onClick={() => setView('walmartrun')} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <ShoppingCart className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Gear Grab</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Shopping List</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">What to buy for today's plan, plus anything you saved.</div>
         </button>
-
-        <button onClick={() => { setView('workspace'); setActiveTab('learn'); }} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <BookOpen className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Learn &amp; Fun</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Knots, rigs, colors — and a lure library.</div>
+        <button onClick={() => { setView('workspace'); setActiveTab('learn'); }} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <BookOpen className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Learn &amp; Fun</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">How To</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Knots, rigs, line, reels, fly fishing, fixes.</div>
         </button>
-
-        <button onClick={() => setView('walmartrun')} className="text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl p-5 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-          <ShoppingCart className="w-6 h-6 text-[#7CCBE8] mb-6" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] mb-1">Gear Grab</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Your shopping list for today's plan, and where to find it.</div>
+        <button onClick={() => { setView('workspace'); setActiveTab('tacklebox'); }} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <Heart className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Tacklebox</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">My Stuff</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Your gear, saved picks and catches.</div>
         </button>
       </div>
-      <button onClick={() => setView('trip')} className="w-full mt-3 text-left bg-[#0c1822] border border-[#1A3346] rounded-2xl px-5 py-4 cursor-pointer hover:border-[rgba(186,232,255,0.3)] transition-all">
-        <div className="font-display text-lg tracking-wide text-[#C8E4F0]">Trip Planner</div>
-        <div className="text-xs text-[#4A6878] leading-relaxed">Fishing with someone? Two people, two fish, one spot that suits you both.</div>
-      </button>
 
     </div>
   );
@@ -503,6 +500,21 @@ export default function App() {
         {section(reel === 'fly' ? 'Flies for today\'s plan' : 'Lures for today\'s plan', forToday)}
         {extras.length > 0 && section('Also worth grabbing', extras)}
         {section('Basics', basics)}
+        {tacklebox.walmart.length > 0 && (
+          <div className="bg-[#0c1822] border border-[rgba(230,180,90,0.3)] rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-[2px] text-[#E6B45A] font-semibold mb-3">Saved for later</div>
+            {tacklebox.walmart.map(name => {
+              const got = walmartChecked.includes(name);
+              return (
+                <div key={name} className="flex items-center gap-3 bg-[#060b10] border border-[#1A3346] rounded-xl p-3 mb-2 last:mb-0">
+                  <button onClick={() => toggle(name)} aria-label={`Got ${name}`} className={`w-4 h-4 shrink-0 rounded border ${got ? 'bg-[#7CCBE8] border-[#7CCBE8]' : 'border-[#4A6878]'}`} />
+                  <span className={`flex-1 text-sm ${got ? 'text-[#4A6878] line-through' : 'text-[#C8E4F0]'}`}>{name}</span>
+                  <button onClick={() => toggleTacklebox('walmart', name)} className="text-[11px] text-[#4A6878] hover:text-[#FC8181] bg-transparent border-none cursor-pointer">Remove</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {walmartChecked.length > 0 && (
           <button onClick={() => { setWalmartChecked([]); try { localStorage.removeItem('novacast_walmart_checked'); } catch { /* ignore */ } }} className="text-[11px] text-[#4A6878] hover:text-[#FC8181]">Clear checkmarks</button>
         )}
@@ -525,6 +537,54 @@ export default function App() {
   );
 
   // ── CATCH-LOG PRE-FILL (only values NovaCast actually has) ────────────
+  // ── COACH ("Help me"): voice coach, rig photo check, your own AI ──────
+  const coachNow = () => { startOnTheBank(); setTimeout(() => setCoachOpen(true), 60); };
+  const renderCoach = () => {
+    const f = state.fish || 'anything';
+    const plan = getGamePlanABC(f, currentLures(), matchOwnedGear(gear, state.fish, state.water), state.reel, liveBait);
+    const rig = onLine ? getRigPlan(onLine, state.fish, state.reel) : (plan[0] ? getRigPlan(plan[0].lure, state.fish, state.reel) : null);
+    const today = readTodayWater();
+    const water = state.locName && state.locName !== 'Your Current Spot' ? state.locName : today?.name;
+    const bait = liveBait || usesBaitAnyway(f) ? 'live bait is fine' : 'artificial lures only, no live bait';
+    const prompt = buildAiPrompt({
+      waterName: water, waterKind: state.waterKind ?? today?.kind, waterAcres: state.waterAcres ?? today?.areaAcres ?? null,
+      lat: getLocCoords().lat ?? today?.lat, lon: getLocCoords().lon ?? today?.lon,
+      weather: weatherSummary || undefined, fish: state.fish, reel: state.reel, bait,
+      onLine: onLine || undefined, rig: rig ? `${rig.hook} ${rig.weight}` : undefined,
+      plan: plan.map(p => `Plan ${p.letter}: ${p.lure}`), gear: gear.map(g => [g.name, g.size, g.color].filter(Boolean).join(' ')),
+    });
+    const pill = (on: boolean) => `px-3 py-1.5 rounded-xl text-xs font-semibold border ${on ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'}`;
+    return (
+      <div className="animate-fade-up pt-6 pb-8 space-y-3">
+        <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
+          <ChevronLeft className="w-3.5 h-3.5" /> Back
+        </button>
+        <div>
+          <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF] leading-none">Coach</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1">Help Me</div>
+        </div>
+        <div className="text-xs text-[#A8C8D8] leading-relaxed">Stuck, unsure, or hands full? Three ways to get help{water ? ` at ${water}` : ''}.</div>
+        <div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Fishing for</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[['bass', 'Bass'], ['smallmouth', 'Smallmouth'], ['crappie', 'Crappie'], ['bluegill', 'Bluegill'], ['catfish', 'Catfish'], ['trout', 'Trout']].map(([v, l]) => (
+              <button key={v} onClick={() => setCondition('fish', v)} className={pill(state.fish === v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <button onClick={coachNow} className="w-full text-left bg-[#0c1822] border border-[rgba(186,232,255,0.25)] rounded-2xl p-4 cursor-pointer flex items-center gap-3">
+          <span className="shrink-0 w-10 h-10 rounded-full bg-[rgba(186,232,255,0.1)] flex items-center justify-center"><Headphones className="w-5 h-5 text-[#BAE8FF]" /></span>
+          <span>
+            <span className="block text-sm font-semibold text-[#C8E4F0]">Talk it through (hands-free)</span>
+            <span className="block text-xs text-[#4A6878] leading-relaxed">Opens Cast and starts the voice coach. It knows your spot, the weather and what's on your line.</span>
+          </span>
+        </button>
+        <RigCheck question={rigQuestion({ fish: state.fish, onLine: onLine || undefined, reel: state.reel, bait, rigAdvice: rig ? `${rig.hook} ${rig.weight}` : undefined, water })} />
+        <OwnAiCard aiPromptText={prompt} startOpen />
+      </div>
+    );
+  };
+
   const currentLures = (): Lure[] => {
     const { sky, water, temp, wind, pressure, fish, time, reel } = state;
     // The seasonal shortcut is bass-oriented; trout and fly fishing get their own picks.
@@ -650,36 +710,7 @@ export default function App() {
       plan: plan.map(p => `Plan ${p.letter}: ${p.lure}`),
       gear: gear.map(g => [g.name, g.size, g.color].filter(Boolean).join(' ')),
     });
-    const ownAiCard = (
-      <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-        <button onClick={() => { setOwnAiOpen(v => !v); setOwnAiCopied(''); }} className="w-full text-left bg-transparent border-none cursor-pointer p-0 flex items-center justify-between">
-          <span>
-            <span className="block text-sm font-semibold text-[#C8E4F0]">Use your own AI instead (free)</span>
-            <span className="block text-xs text-[#4A6878] leading-relaxed">Copy a ready-made message for ChatGPT, Gemini or Claude, then talk to it in its voice mode.</span>
-          </span>
-          <ChevronDown className={`w-4 h-4 text-[#4A6878] shrink-0 transition-transform ${ownAiOpen ? 'rotate-180' : ''}`} />
-        </button>
-        {ownAiOpen && (
-          <div className="mt-3 space-y-2">
-            <button onClick={async () => setOwnAiCopied((await copyText(aiPromptText)) ? 'ok' : 'fail')}
-              className="w-full py-2.5 rounded-xl bg-[rgba(186,232,255,0.1)] border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold cursor-pointer">
-              {ownAiCopied === 'ok' ? 'Copied! Now open your AI and paste it' : 'Copy the message'}
-            </button>
-            {ownAiCopied === 'fail' && <div className="text-[11px] text-[#E6B45A]">Couldn't copy on this phone. Press and hold the text below to copy it.</div>}
-            <div className="grid grid-cols-3 gap-1.5">
-              {AI_APPS.map(a => (
-                <a key={a.name} href={a.url(aiPromptText)} target="_blank" rel="noreferrer" onClick={() => { copyText(aiPromptText); setOwnAiCopied('ok'); }}
-                  className="py-2 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold text-center no-underline">Open {a.name}</a>
-              ))}
-            </div>
-            <div className="text-[11px] text-[#4A6878] leading-relaxed">
-              ChatGPT and Claude open with the message filled in. In Gemini, paste it. For hands-free, use the app's voice mode (Gemini Live, ChatGPT Voice, Claude voice). You sign in to your own AI; FishINtuition doesn't send it anything.
-            </div>
-            <textarea readOnly value={aiPromptText} rows={6} className="w-full bg-[#060b10] border border-[#1A3346] rounded-xl text-[#A8C8D8] text-[11px] p-2.5 leading-relaxed" aria-label="Message for your own AI" />
-          </div>
-        )}
-      </div>
-    );
+    const ownAiCard = <OwnAiCard aiPromptText={aiPromptText} />;
 
     const coachButton = (
       <button onClick={() => setCoachOpen(true)}
@@ -698,7 +729,7 @@ export default function App() {
           <div className="fixed inset-0 z-50 bg-[#060b10] overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
             <div className="max-w-[480px] mx-auto pt-4 pb-20 space-y-3">
               <button onClick={() => setCoachOpen(false)} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs bg-transparent border-none cursor-pointer">
-                <ChevronLeft className="w-3.5 h-3.5" /> Back to {mode === 'bank' ? 'On the Bank' : 'Game Plan'}
+                <ChevronLeft className="w-3.5 h-3.5" /> Back to {mode === 'bank' ? 'Cast' : 'your plan'}
               </button>
               <div className="font-display text-2xl tracking-[2px] text-[#BAE8FF]">Hands-Free Coach</div>
               <NovaCastVoiceCoach
@@ -886,7 +917,10 @@ export default function App() {
               {nextStep ? (
                 <>
                   <div className="text-[13px] text-[#A8C8D8] leading-relaxed"><span className="text-[#C8E4F0] font-semibold">Then try {nextStep.lure}.</span> {nextStep.how}</div>
-                  <button onClick={() => setOnLine(nextStep.lure)} className="mt-2 px-3 py-2 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer">I switched to it</button>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button onClick={() => setOnLine(nextStep.lure)} className="px-3 py-2 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer">I switched to it</button>
+                    <SaveToGearGrab name={nextStep.lure} saved={tacklebox.walmart.includes(nextStep.lure)} onToggle={n => toggleTacklebox('walmart', n)} />
+                  </div>
                 </>
               ) : (
                 <div className="text-[13px] text-[#A8C8D8] leading-relaxed">That was your last plan. The fish probably aren't on this bank: move to the next spot from step 1 and start over.</div>
@@ -998,7 +1032,7 @@ export default function App() {
         {atWaterNow && (
           <button onClick={() => { setMode('bank'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold bg-transparent cursor-pointer">
-            At the water now? Switch to On the Bank
+            At the water now? Switch to Cast
           </button>
         )}
 
@@ -1092,7 +1126,8 @@ export default function App() {
                 <span className="text-[10px] uppercase tracking-[1.5px] text-[#4A6878] font-semibold">{p.title}</span>
                 {p.owned && <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.12)] text-[#E6B45A] font-semibold">IN YOUR BOX</span>}
               </div>
-              <div className="font-semibold text-sm text-[#C8E4F0] mb-1">{p.lure}</div>
+              <div className="font-semibold text-sm text-[#C8E4F0] mb-1 flex items-center justify-between gap-2"><span>{p.lure}</span>
+                {!p.owned && <SaveToGearGrab name={p.lure} saved={tacklebox.walmart.includes(p.lure)} onToggle={n => toggleTacklebox('walmart', n)} />}</div>
               <div className="text-xs text-[#A8C8D8] leading-relaxed mb-1.5">{p.how}</div>
               <div className="text-[11px] text-[#7CCBE8] leading-relaxed border-l-2 border-[#1A3346] pl-2.5">Switch when: {p.switchWhen}</div>
             </div>
@@ -1233,7 +1268,7 @@ export default function App() {
           <div className="flex">
             <button className={`workspace-tab ${activeTab === 'recommendations' ? 'active' : ''}`} onClick={() => setActiveTab('recommendations')}>
               <Fish className="w-[18px] h-[18px]" />
-              {mode === 'bank' ? 'On the Bank' : 'Game Plan'}
+              {mode === 'bank' ? 'Cast' : 'Plan'}
             </button>
             <button className={`workspace-tab ${activeTab === 'learn' ? 'active' : ''}`} onClick={() => setActiveTab('learn')}>
               <BookOpen className="w-[18px] h-[18px]" />
@@ -1342,13 +1377,17 @@ export default function App() {
       {view === 'discovery' && renderDiscovery()}
 
       {view === 'recon' && (
-        <NovaCastRecon onBack={() => { setReconStreams(false); setView('discovery'); }} waterBodies={waterBodies} onFishHere={w => { setReconStreams(false); fishHere(w); }} onGoing={saveTodayWater} startOnStreams={reconStreams} />
+        <NovaCastRecon onBack={() => { setReconStreams(false); setView('discovery'); }} waterBodies={waterBodies} onFishHere={w => { setReconStreams(false); fishHere(w); }} onGoing={saveTodayWater} startOnStreams={reconStreams}
+          onPlanTrip={() => setView('trip')} onPlanDay={() => setView('wizard')} />
       )}
 
       {view === 'walmartrun' && renderWalmartRun()}
 
+      {view === 'coach' && renderCoach()}
+
       {view === 'trip' && (
-        <TripPlanner onBack={() => setView('discovery')} curated={waterBodies} onFishHere={fishHere} />
+        <TripPlanner onBack={() => setView('recon')} curated={waterBodies} onFishHere={fishHere}
+          savedGear={tacklebox.walmart} onSaveGear={(name: string) => toggleTacklebox('walmart', name)} />
       )}
 
       {view === 'wizard' && (
