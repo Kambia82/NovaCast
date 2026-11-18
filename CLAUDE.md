@@ -75,6 +75,14 @@ The brainstorm files were archived in the 2026-11-15 cleanup.
 
 ### Parking lot (ideas raised, not scheduled — don't start without a go-ahead)
 
+- **Brainstorm 2026-11-18 (owner: "just a brainstorm", no build yet): Recon as "research + trip planning", for different stages and starting points.**
+  - **Stages:** research at home (browse, compare, save), on the way (driving past water: one tap "Save this lake/pond", ties to #8 auto-refresh while traveling), at the water (Fish Now).
+  - **Saved waters feed the Trip Planner** as candidates (today "Save" goes to My Spots only).
+  - **Trip Planner, richer people:** each person can have several reels (e.g. baitcasters + spinning + a fly rod they're learning), a skill level per species (owner: knows bass, total beginner at trout; boyfriend: bass on baitcasters, learning trout on spinning and fly), and bait preference (owner doesn't use live bait but sometimes has worms).
+  - **"Which lakes have both species":** needs real stocking/species data (state agencies; see the state-data item below). Today the app can only say "usually" from kind/size of water.
+  - **Beginner paths per species:** e.g. "First time trout": behavior, where they hold, rigging, how to reel; the app should meet each person where they start.
+  - Also pending from 2026-11-17/18: the names decision ("Plan a Trip" / "Fish Now" vs one "Fish" button) and moving the Trip Planner entry under Recon.
+
 - Lake data from state agencies (e.g. Missouri Dept. of Conservation stocking, surveys, size/creel limits) feeding Lake Snapshot and the coach. This is the biggest differentiator vs. general chatbots.
 - AI coach uses the angler's own catch history ("what worked for you here in similar conditions").
 - Anonymized aggregate "what's working at this water" (not a social feed; needs users and privacy rules first).
