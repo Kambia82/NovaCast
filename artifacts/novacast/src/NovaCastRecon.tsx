@@ -1,8 +1,9 @@
 import { lastKnownPosition } from './lib/weather';
-import { readMapStyle, saveMapStyle, addBaseLayers, waterColors, sizeWords, MAP_STYLE_LABEL, type MapStyle } from './lib/mapStyle';
+import { readMapStyle, saveMapStyle, addBaseLayers, removeBaseLayers, satThumb, waterColors, sizeWords, MAP_STYLE_LABEL, type MapStyle } from './lib/mapStyle';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star } from 'lucide-react';
+import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star, SlidersHorizontal, Layers } from 'lucide-react';
 import { MySpots } from './NovaCastSpots';
+import { fitFor } from './data/trip';
 import { loadList, saveList, newId, spotKey, SPOTS_KEY, type SavedSpot } from './lib/localData';
 
 interface CuratedWaterBody {
@@ -32,12 +33,15 @@ interface OsmWaterBody {
   picked?: boolean;
 }
 
+type FishKey = 'bass' | 'bluegill' | 'crappie' | 'catfish' | 'trout' | 'smallmouth';
+const FISH_CHIPS: [FishKey, string][] = [['bass', 'Bass'], ['bluegill', 'Bluegill'], ['crappie', 'Crappie'], ['catfish', 'Catfish'], ['trout', 'Trout'], ['smallmouth', 'Smallmouth']];
+
 /** Small icons for pins: a drop for ponds, waves for lakes, a wavy line for rivers/creeks. */
 function pinSvg(kind: string): string {
   const k = (kind || '').toLowerCase();
-  if (/river|creek|stream/.test(k)) return '<svg viewBox="0 0 24 24" fill="none" stroke="#1E7FD8" stroke-width="2.5" stroke-linecap="round"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/></svg>';
-  if (/pond|water/.test(k)) return '<svg viewBox="0 0 24 24" fill="#1E7FD8"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg>';
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="#1E7FD8" stroke-width="2.5" stroke-linecap="round"><path d="M3 10c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg>';
+  if (/river|creek|stream/.test(k)) return '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/></svg>';
+  if (/pond|water/.test(k)) return '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"><path d="M3 10c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg>';
 }
 
 /** What Recon hands to the rest of the app when the angler taps "Fish Here". */
@@ -576,6 +580,17 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeLabel, setPlaceLabel] = useState<Record<string, string | null>>({});
   const [showSmall, setShowSmall] = useState(false);
+  const [fishFilter, setFishFilter] = useState<FishKey[]>([]);
+  const [publicOnly, setPublicOnly] = useState(false);
+  const [sizeFilter, setSizeFilter] = useState<'any' | 'small' | 'mid' | 'big'>('any');
+  const [maxMi, setMaxMi] = useState<number | null>(null);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showLayers, setShowLayers] = useState(false);
+  /** Map big (list pulled down) or small (list pulled up). */
+  const [mapTall, setMapTall] = useState(true);
+  const sheetTouch = useRef<number | null>(null);
+  const filterFramed = useRef<string | null>(null);
   const [streams, setStreams] = useState<OsmWaterBody[]>([]);
   const [listFilter, setListFilter] = useState<'all' | 'still' | 'streams'>(startOnStreams ? 'streams' : 'all');
   const streamsFor = useRef('');
@@ -656,18 +671,75 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     fetchShoreStreets(id, selected.geometry).then(list => setShoreStreets(prev => ({ ...prev, [id]: list })));
   }, [selected, shoreStreets]);
 
+  // ── Filters (chips over the map) ──────────────────────────────────────
+  // Fish are "likely" from the kind and size of the water (general habitat
+  // rules, the same ones the Trip Planner uses) or from our curated species
+  // list. Never a promise that a fish is there.
+  const month = new Date().getMonth();
+  const fitsFish = (w: OsmWaterBody, f: FishKey) => {
+    const c = w.curatedKey ? waterBodies.find(x => x.key === w.curatedKey) : null;
+    const fit = fitFor(f, {
+      id: w.id, name: w.name, kind: w.kind, acres: typeof w.areaAcres === 'number' ? w.areaAcres : null,
+      distanceMi: 0, lat: w.lat, lon: w.lon, speciesOnFile: c?.species,
+    }, month);
+    return fit.score >= 2 || (f === 'trout' && fit.score >= 1);
+  };
+  // Cards say "Likely" only for common fish; trout and smallmouth need cold or rocky
+  // water we can't see, so they show only where our lake notes list them.
+  const onFile = (w: OsmWaterBody, f: FishKey) => {
+    const c = w.curatedKey ? waterBodies.find(x => x.key === w.curatedKey) : null;
+    return !!c && fitFor(f, { id: w.id, name: w.name, kind: w.kind, acres: null, distanceMi: 0, lat: w.lat, lon: w.lon, speciesOnFile: c.species }, month).score === 3;
+  };
+  const likelyFish = (w: OsmWaterBody) => FISH_CHIPS
+    .filter(([f]) => (f === 'trout' || f === 'smallmouth') ? onFile(w, f) : fitsFish(w, f))
+    .map(([, l]) => l.toLowerCase());
+  const isSaved = (w: OsmWaterBody) => spots.some(sp => spotKey(sp.lat, sp.lon) === spotKey(w.lat, w.lon));
+  const passes = (w: OsmWaterBody) => {
+    if (listFilter === 'streams' && !w.isStream) return false;
+    if (listFilter === 'still' && w.isStream) return false;
+    if (fishFilter.length && !fishFilter.some(f => fitsFish(w, f))) return false;
+    if (publicOnly && accessHint[w.id] !== 'public') return false;
+    if (sizeFilter !== 'any') {
+      const a = typeof w.areaAcres === 'number' ? w.areaAcres : null;
+      if (a === null || w.isStream) return false;
+      if (sizeFilter === 'small' && a >= 5) return false;
+      if (sizeFilter === 'mid' && (a < 5 || a >= 50)) return false;
+      if (sizeFilter === 'big' && a < 50) return false;
+    }
+    if (maxMi !== null && distOf(w) > maxMi) return false;
+    if (savedOnly && !isSaved(w)) return false;
+    return true;
+  };
+  const filtersOn = fishFilter.length + (publicOnly ? 1 : 0) + (sizeFilter !== 'any' ? 1 : 0) + (maxMi !== null ? 1 : 0) + (savedOnly ? 1 : 0) + (listFilter !== 'all' ? 1 : 0);
+  const filterKey = [listFilter, fishFilter.join('+'), publicOnly, sizeFilter, maxMi, savedOnly].join('|');
+  const clearFilters = () => { setFishFilter([]); setPublicOnly(false); setSizeFilter('any'); setMaxMi(null); setSavedOnly(false); setListFilter('all'); };
+
   // Nearest waters for the swipe cards (small unnamed ponds left to the list).
-  const carousel = here
-    ? [...nearby, ...streams].filter(w => !isSmallPond(w))
-      .sort((x, y) => distOf(x) - distOf(y)).slice(0, 10)
-    : [];
-  const carouselKey = carousel.map(w => w.id).join(',');
+  const byNear = here ? [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((x, y) => distOf(x) - distOf(y)) : [];
+  const carousel = byNear.filter(passes).slice(0, 10);
+  // Public-land check list: the nearest 10, or the nearest 30 when "Public land" is on.
+  const toCheck = (publicOnly ? byNear : byNear.filter(passes)).slice(0, publicOnly ? 30 : 10);
+  const checkKey = toCheck.map(w => w.id).join(',');
+  const accessChecking = toCheck.some(w => !(w.id in accessHint));
+  const shownCount = allWater.filter(passes).length;
+  // Keep the map filling its box (after the list sheet moves, or the screen turns).
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => mapInstance.current?.invalidateSize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [reconState]);
+  useEffect(() => {
+    const t = setTimeout(() => mapInstance.current?.invalidateSize(), 330);
+    return () => clearTimeout(t);
+  }, [mapTall]);
 
   // Quick public-land check (USGS PAD-US) for the nearest waters: pin colors + card badges.
   useEffect(() => {
-    if (!carousel.length) return;
+    if (!toCheck.length) return;
     let cancelled = false;
-    const todo = carousel.filter(w => !(w.id in accessHint)).slice(0, 12);
+    const todo = toCheck.filter(w => !(w.id in accessHint));
     (async () => {
       for (const w of todo) {
         if (cancelled) return;
@@ -682,7 +754,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carouselKey]);
+  }, [checkKey]);
 
   const displayName = (w: OsmWaterBody) => {
     if (w.nameSource !== 'none') return w.name;
@@ -928,6 +1000,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       const posKey = `${userPos.lat},${userPos.lon}`;
       if (!mapInstance.current) {
         mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], browsing ? (lastKnownPosition() ? 12 : 4) : 14);
+        setTimeout(() => mapInstance.current?.invalidateSize(), 250);
         L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
         mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         // Press and hold (long press) works too.
@@ -935,7 +1008,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       }
       const map = mapInstance.current;
       if (styleShown.current !== mapStyle) {
-        baseLayers.current.forEach(l => l.remove());
+        removeBaseLayers(baseLayers.current);
         baseLayers.current = addBaseLayers(L, map, mapStyle);
         styleShown.current = mapStyle;
       }
@@ -980,9 +1053,19 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       }
 
       // Pins for the nearest waters (names on the closest few), on top of the outlines.
-      const pinned = [...nearby].filter(w => !isSmallPond(w) || w.id === selectedId)
+      const pinned = [...nearby, ...streams].filter(w => (!isSmallPond(w) && passes(w)) || w.id === selectedId)
         .sort((a, b) => calcDist(here.lat, here.lon, a.lat, a.lon) - calcDist(here.lat, here.lon, b.lat, b.lon)).slice(0, 25);
       if (picked && !pinned.some(w => w.id === picked.id)) pinned.push(picked);
+      // A filter changed: frame the matching waters (and you).
+      if (filterFramed.current !== filterKey) {
+        const first = filterFramed.current === null;
+        filterFramed.current = filterKey;
+        if (!first && filtersOn > 0 && pinned.length) {
+          const pts: [number, number][] = pinned.slice(0, 12).map(w => [w.lat, w.lon]);
+          pts.push([here.lat, here.lon]);
+          try { map.fitBounds(L.latLngBounds(pts), { padding: [60, 40], maxZoom: 15 }); } catch { /* ignore */ }
+        }
+      }
       let labelled = 0;
       pinned.forEach((w, i) => {
         const isSelected = w.id === selectedId;
@@ -1020,6 +1103,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         }
 
         if (pinned.some(p => p.id === w.id)) return; // already has a pin
+        if (filtersOn > 0 && !passes(w)) return;
         const icon = L.divIcon({
           className: '',
           html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #ffffff;box-shadow:0 0 4px rgba(0,0,0,0.4);"></div>`,
@@ -1032,7 +1116,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     })();
 
     return () => { cancelled = true; };
-  }, [reconState, userPos, nearby, streams, selectedId, mapStyle, accessHint, picked]);
+  }, [reconState, userPos, nearby, streams, selectedId, mapStyle, accessHint, picked, filterKey, spots]);
 
   useEffect(() => {
     return () => {
@@ -1219,28 +1303,142 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         <button onClick={() => setReconState('gate')} className="text-xs text-[#4A6878] hover:text-[#7CCBE8]">Search elsewhere</button>
       </div>
 
-      <div className="relative mb-3">
-        <div ref={mapRef} className={`recon-map ${mapStyle === 'dark' ? '' : 'light'} w-full h-[400px] rounded-2xl border border-[#1A3346] overflow-hidden`} />
-        <div role="group" aria-label="Map look" className="absolute right-3 top-3 z-[500] flex rounded-xl overflow-hidden border border-[rgba(0,0,0,0.15)] shadow-md">
-          {(['friendly', 'satellite', 'dark'] as MapStyle[]).map(st => (
+      <div className="relative isolate">
+        <div ref={mapRef} className={`recon-map ${mapStyle === 'dark' ? '' : 'light'} w-full ${mapTall ? 'h-[62vh]' : 'h-[34vh]'} min-h-[240px] rounded-t-2xl overflow-hidden transition-[height] duration-300`} />
+        {/* Filter chips over the map */}
+        <div className="recon-chips absolute left-0 right-0 top-2 z-[500] flex gap-2 overflow-x-auto px-2 pb-1" aria-label="Filters">
+          <button
+            onClick={() => setShowFilters(v => !v)}
+            aria-label="More filters"
+            aria-expanded={showFilters}
+            className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] font-semibold shadow-md border flex items-center gap-1.5 ${filtersOn ? 'bg-[#1E7FD8] text-white border-[#1E7FD8]' : 'bg-white text-[#10324A] border-white'}`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />{filtersOn > 0 && <span>{filtersOn}</span>}
+          </button>
+          <button
+            onClick={() => setPublicOnly(v => !v)}
+            aria-pressed={publicOnly}
+            className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] font-semibold shadow-md border ${publicOnly ? 'bg-[#22A559] text-white border-[#22A559]' : 'bg-white text-[#10324A] border-white'}`}
+          >
+            Public land
+          </button>
+          {FISH_CHIPS.map(([f, label]) => {
+            const on = fishFilter.includes(f);
+            return (
+              <button
+                key={f}
+                onClick={() => setFishFilter(prev => on ? prev.filter(x => x !== f) : [...prev, f])}
+                aria-pressed={on}
+                className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] font-semibold shadow-md border ${on ? 'bg-[#1E7FD8] text-white border-[#1E7FD8]' : 'bg-white text-[#10324A] border-white'}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+          {([['still', 'Lakes & ponds'], ['streams', `Rivers & creeks${streams.length ? ` (${streams.length})` : ''}`]] as const).map(([v, l]) => (
             <button
-              key={st}
-              onClick={() => setMapStyle(st)}
-              aria-pressed={mapStyle === st}
-              className={`px-2.5 py-1.5 text-[11px] font-semibold ${mapStyle === st ? 'bg-[#1E7FD8] text-white' : 'bg-white text-[#334155]'}`}
+              key={v}
+              onClick={() => setListFilter(listFilter === v ? 'all' : v)}
+              aria-pressed={listFilter === v}
+              className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] font-semibold shadow-md border ${listFilter === v ? 'bg-[#1E7FD8] text-white border-[#1E7FD8]' : 'bg-white text-[#10324A] border-white'}`}
             >
-              {MAP_STYLE_LABEL[st]}
+              {l}
             </button>
           ))}
+        </div>
+        {/* Map look */}
+        <div className="absolute right-3 top-14 z-[500] flex flex-col items-end gap-2">
+          <button
+            onClick={() => setShowLayers(v => !v)}
+            aria-label="Map look"
+            aria-expanded={showLayers}
+            className="w-11 h-11 rounded-full bg-white text-[#10324A] shadow-md flex items-center justify-center"
+          >
+            <Layers className="w-5 h-5" />
+          </button>
+          {showLayers && (
+            <div role="group" aria-label="Map looks" className="rounded-xl overflow-hidden bg-white shadow-lg flex flex-col">
+              {(['satellite', 'friendly', 'dark'] as MapStyle[]).map(st => (
+                <button
+                  key={st}
+                  onClick={() => { setMapStyle(st); setShowLayers(false); }}
+                  aria-pressed={mapStyle === st}
+                  className={`px-4 py-2.5 text-[12px] font-semibold text-left ${mapStyle === st ? 'bg-[#1E7FD8] text-white' : 'text-[#334155]'}`}
+                >
+                  {MAP_STYLE_LABEL[st]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <button
           onClick={recenter}
           aria-label="Center the map on me"
-          className="absolute left-3 bottom-3 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[rgba(6,11,16,0.85)] border border-[#1A3346] text-[#BAE8FF] text-xs font-semibold"
+          className="absolute left-3 bottom-8 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-full bg-white text-[#10324A] shadow-md text-xs font-semibold"
         >
           <Navigation className="w-3.5 h-3.5" /> {usingDevice ? 'Me' : 'Search point'}
         </button>
       </div>
+
+      {/* The list, in a sheet you pull up over the map */}
+      <div className="relative z-10 -mt-5 bg-[#060b10] rounded-t-3xl border-t border-[#1A3346] pt-2 px-1">
+        <button
+          onClick={() => setMapTall(v => !v)}
+          onTouchStart={e => { sheetTouch.current = e.touches[0].clientY; }}
+          onTouchEnd={e => {
+            const dy = e.changedTouches[0].clientY - (sheetTouch.current ?? e.changedTouches[0].clientY);
+            if (dy < -25) setMapTall(false); else if (dy > 25) setMapTall(true);
+            sheetTouch.current = null;
+          }}
+          aria-label={mapTall ? 'Pull up the list' : 'Show more map'}
+          className="w-full py-2 flex flex-col items-center gap-1.5"
+        >
+          <span className="recon-sheet-handle" />
+        </button>
+        <div className="flex items-baseline justify-between px-2 mb-2">
+          <div className="text-base font-semibold text-[#E8F4FA]">{shownCount} {shownCount === 1 ? 'water' : 'waters'}</div>
+          {filtersOn > 0 && <button onClick={clearFilters} className="text-xs text-[#7CCBE8] underline underline-offset-2">Clear filters</button>}
+        </div>
+
+        {showFilters && (
+          <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-3 mb-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#7A98A8] mb-1.5">Fish</div>
+            <div className="flex flex-wrap gap-1.5 mb-1">
+              {FISH_CHIPS.map(([f, label]) => {
+                const on = fishFilter.includes(f);
+                return <button key={f} onClick={() => setFishFilter(prev => on ? prev.filter(x => x !== f) : [...prev, f])} aria-pressed={on} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${on ? 'bg-[rgba(30,127,216,0.25)] border-[#1E7FD8] text-[#BAE8FF]' : 'border-[#1A3346] text-[#7A98A8]'}`}>{label}</button>;
+              })}
+            </div>
+            <div className="text-[10px] text-[#4A6878] mb-3 leading-relaxed">"Likely" from the kind and size of the water (or our lake notes where we have them), not a fish count. Check your state's stocking list for trout.</div>
+            <div className="text-[11px] uppercase tracking-wider text-[#7A98A8] mb-1.5">Size</div>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {([['any', 'Any'], ['small', 'Small pond (under 5 acres)'], ['mid', 'Pond or small lake (5–50)'], ['big', 'Big lake (50+)']] as const).map(([v, l]) => (
+                <button key={v} onClick={() => setSizeFilter(v)} aria-pressed={sizeFilter === v} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${sizeFilter === v ? 'bg-[rgba(30,127,216,0.25)] border-[#1E7FD8] text-[#BAE8FF]' : 'border-[#1A3346] text-[#7A98A8]'}`}>{l}</button>
+              ))}
+            </div>
+            <div className="text-[11px] uppercase tracking-wider text-[#7A98A8] mb-1.5">How far</div>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {([[null, 'Any'], [1, 'Within 1 mi'], [5, 'Within 5 mi'], [10, 'Within 10 mi']] as const).map(([v, l]) => (
+                <button key={l} onClick={() => setMaxMi(v)} aria-pressed={maxMi === v} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${maxMi === v ? 'bg-[rgba(30,127,216,0.25)] border-[#1E7FD8] text-[#BAE8FF]' : 'border-[#1A3346] text-[#7A98A8]'}`}>{l}</button>
+              ))}
+            </div>
+            <div className="text-[11px] uppercase tracking-wider text-[#7A98A8] mb-1.5">Show</div>
+            <div className="flex flex-wrap gap-1.5">
+              {([['all', 'All water'], ['still', 'Lakes & ponds only'], ['streams', 'Rivers & creeks only']] as const).map(([v, l]) => (
+                <button key={v} onClick={() => setListFilter(v)} aria-pressed={listFilter === v} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${listFilter === v ? 'bg-[rgba(30,127,216,0.25)] border-[#1E7FD8] text-[#BAE8FF]' : 'border-[#1A3346] text-[#7A98A8]'}`}>{l}</button>
+              ))}
+              <button onClick={() => setPublicOnly(v => !v)} aria-pressed={publicOnly} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${publicOnly ? 'bg-[rgba(34,165,89,0.25)] border-[#22A559] text-[#BFF0D2]' : 'border-[#1A3346] text-[#7A98A8]'}`}>Public land only</button>
+              <button onClick={() => setSavedOnly(v => !v)} aria-pressed={savedOnly} className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold border ${savedOnly ? 'bg-[rgba(230,180,90,0.2)] border-[#E6B45A] text-[#F5DDA8]' : 'border-[#1A3346] text-[#7A98A8]'}`}>My saved spots</button>
+            </div>
+            <button onClick={() => setShowFilters(false)} className="w-full mt-3 py-2.5 rounded-xl bg-[#1E7FD8] text-white text-sm font-semibold">Show {shownCount} {shownCount === 1 ? 'water' : 'waters'}</button>
+          </div>
+        )}
+        {(fishFilter.includes('trout') || fishFilter.includes('smallmouth')) && (
+          <div className="text-[11px] text-[#A8C8D8] mb-2 px-2 leading-relaxed">
+            {fishFilter.includes('trout') ? 'Trout need cold water: these are the rivers, creeks and bigger lakes worth checking (many lakes are stocked in winter). Your state\'s trout stocking map says for sure.' : 'Smallmouth like rocky rivers and creeks and big, clear lakes: these are worth checking.'}
+          </div>
+        )}
+        {publicOnly && accessChecking && <div className="text-[11px] text-[#7A98A8] mb-2 px-2">Checking the USGS public-lands map for the nearest waters…</div>}
 
       {browsing ? (
         <div className="bg-[#0c1822] border border-[rgba(186,232,255,0.25)] rounded-xl p-3 mb-3">
@@ -1253,21 +1451,29 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         <div className="text-[11px] text-[#7CCBE8] mb-2 px-1">Lake not in the list? Tap it on the map.</div>
       )}
       {!browsing && carousel.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-2 mb-2 -mx-1 px-1" aria-label="Nearest water">
+        <div className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-2 mb-2 -mx-1 px-1" aria-label="Nearest water">
           {carousel.map(w => {
             const a = accessHint[w.id];
             const isSel = w.id === selectedId;
+            const fish = likelyFish(w);
             return (
               <button
                 key={w.id}
                 onClick={() => select(w)}
-                className={`snap-start shrink-0 w-[210px] text-left rounded-xl p-3 border ${isSel ? 'border-[#E6B45A] bg-[rgba(230,180,90,0.1)]' : 'border-[#1A3346] bg-[#0c1822]'}`}
+                className={`snap-start shrink-0 w-[230px] text-left rounded-2xl overflow-hidden border ${isSel ? 'border-[#E6B45A] bg-[rgba(230,180,90,0.1)]' : 'border-[#1A3346] bg-[#0c1822]'}`}
               >
-                <div className="text-[13px] font-semibold text-[#E8F4FA] leading-snug line-clamp-2">{displayName(w)}</div>
-                <div className="text-[11px] text-[#7CCBE8] mt-1">{distOf(w).toFixed(1)} mi · {w.isStream ? (/river/i.test(w.kind) ? 'river' : 'creek') : sizeWords(typeof w.areaAcres === 'number' ? w.areaAcres : null, w.kind)}</div>
-                {a === 'public' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(34,165,89,0.18)] text-[#5BD38C]">Public land ✓</div>}
-                {a === 'limited' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(224,162,27,0.18)] text-[#F0C05A]">Limited access</div>}
-                {a === 'closed' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(217,83,79,0.18)] text-[#F08A86]">Closed / private</div>}
+                <div className="relative h-[104px] bg-[#102233]">
+                  <img src={satThumb(w.lat, w.lon, w.isStream ? 3 : w.areaAcres)} alt="" loading="lazy" className="w-full h-full object-cover" onError={e => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }} />
+                  {a === 'public' && <div className="absolute left-2 top-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#22A559] text-white shadow">Public land ✓</div>}
+                  {a === 'limited' && <div className="absolute left-2 top-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E0A21B] text-white shadow">Limited access</div>}
+                  {a === 'closed' && <div className="absolute left-2 top-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#D9534F] text-white shadow">Closed / private</div>}
+                  {isSaved(w) && <Star className="absolute right-2 top-2 w-4 h-4 text-[#E6B45A] drop-shadow" fill="#E6B45A" aria-label="Saved" />}
+                </div>
+                <div className="p-3">
+                  <div className="text-[14px] font-semibold text-[#E8F4FA] leading-snug line-clamp-2">{displayName(w)}</div>
+                  <div className="text-[11px] text-[#7CCBE8] mt-1">{distOf(w).toFixed(1)} mi · {w.isStream ? (/river/i.test(w.kind) ? 'river' : 'creek') : sizeWords(typeof w.areaAcres === 'number' ? w.areaAcres : null, w.kind)}</div>
+                  {fish.length > 0 && <div className="text-[11px] text-[#A8C8D8] mt-1">Likely: {fish.slice(0, 3).join(', ')}</div>}
+                </div>
               </button>
             );
           })}
@@ -1288,7 +1494,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#22A559]" /> Public land</div>
         <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#E0A21B]" /> Limited access</div>
         <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9534F]" /> Closed</div>
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#1E7FD8]" /> Not known yet</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#1E9BE8]" /> Not known yet</div>
       </div>
       <div className="text-[10px] text-[#4A6878] mb-4 px-1">Pin colors: USGS public-lands map for the nearest waters. Posted signs always win.</div>
 
@@ -1435,15 +1641,16 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       )}
 
       {!(browsing && nearby.length === 0) && (() => {
-        const pool = listFilter === 'streams' ? streams : listFilter === 'still' ? nearby : allWater;
+        const pool = allWater.filter(passes);
         const byDist = [...pool].sort((a, b) => distOf(a) - distOf(b));
         const main = byDist.filter(w => !isSmallPond(w));
         const small = byDist.filter(w => isSmallPond(w));
         const row = (w: OsmWaterBody) => {
           const curated = curatedFor(w);
           return (
-            <button key={w.id} onClick={() => select(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-3 mb-2 flex items-center justify-between hover:border-[rgba(186,232,255,0.25)] transition-all">
-              <div>
+            <button key={w.id} onClick={() => select(w)} className="w-full text-left bg-[#0c1822] border border-[#1A3346] rounded-xl p-2.5 mb-2 flex items-center justify-between gap-3 hover:border-[rgba(186,232,255,0.25)] transition-all">
+              <img src={satThumb(w.lat, w.lon, w.isStream ? 3 : w.areaAcres, 160, 160)} alt="" loading="lazy" className="w-14 h-14 rounded-lg object-cover bg-[#102233] shrink-0" onError={e => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }} />
+              <div className="flex-1 min-w-0">
                 <div className="text-sm text-[#C8E4F0] font-medium flex items-center gap-1.5">
                   {displayName(w)}
                   {curated && <span className="w-1.5 h-1.5 rounded-full bg-[#7CCBE8]" />}
@@ -1454,6 +1661,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                   {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
                   {w.isStream && typeof w.lengthMi === 'number' && <> · {w.lengthMi} mi nearby</>}
                 </div>
+                {(() => { const f = likelyFish(w); const a = accessHint[w.id]; return (f.length > 0 || a === 'public') && (
+                  <div className="text-[11px] text-[#A8C8D8] mt-0.5">{a === 'public' && <span className="text-[#5BD38C] font-semibold">Public land ✓ </span>}{f.length > 0 && <>Likely: {f.slice(0, 3).join(', ')}</>}</div>
+                ); })()}
               </div>
               <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{distOf(w).toFixed(1)} mi</div>
             </button>
@@ -1462,11 +1672,6 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         return (
           <>
             {mySpots(sp => { const hit = nearby.find(w => spotKey(w.lat, w.lon) === spotKey(sp.lat, sp.lon)); if (hit) select(hit); })}
-            <div className="flex gap-1.5 mb-2">
-              {([['all', 'All water'], ['still', 'Lakes & ponds'], ['streams', `Rivers & creeks${streams.length ? ` (${streams.length})` : ''}`]] as const).map(([v, l]) => (
-                <button key={v} onClick={() => setListFilter(v)} className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border ${listFilter === v ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#4A6878]'}`}>{l}</button>
-              ))}
-            </div>
             {listFilter === 'streams' && streams.length === 0 && (
               <div className="text-xs text-[#4A6878] mb-2 px-1">Looking for rivers and creeks… (named ones only, from the USGS map)</div>
             )}
@@ -1474,6 +1679,9 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
               <div className="text-[11px] text-[#4A6878] mb-2 px-1 leading-relaxed">Trout, smallmouth and many sunfish live in moving water. Distance is to the closest point of each one; Directions go there. Check that the bank is public before you fish.</div>
             )}
             <div className="text-[10px] text-[#4A6878] mb-2 uppercase tracking-wider px-1">{main.length} {listFilter === 'streams' ? 'rivers & creeks' : listFilter === 'still' ? 'lakes & ponds' : 'lakes, ponds, rivers & creeks'} within ~15 miles · tap one for directions or to fish it</div>
+            {main.length === 0 && filtersOn > 0 && (
+              <div className="text-xs text-[#7A98A8] px-2 py-4 text-center">No water matches these filters{publicOnly && accessChecking ? ' yet (still checking public land)' : ''}. <button onClick={clearFilters} className="text-[#7CCBE8] underline underline-offset-2">Clear filters</button></div>
+            )}
             {main.map(row)}
             {small.length > 0 && (
               <button onClick={() => setShowSmall(v => !v)} className="w-full py-3 mb-2 rounded-xl border border-dashed border-[#1A3346] text-xs text-[#4A6878] hover:text-[#7CCBE8]">
@@ -1484,6 +1692,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           </>
         );
       })()}
+      </div>
     </div>
   );
 }
