@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import NovaCastWizard from './NovaCastWizard';
 import NovaCastReference from './NovaCastReference';
 import NovaCastTacklebox from './NovaCastTacklebox';
-import NovaCastRecon from './NovaCastRecon';
+import NovaCastRecon, { ACCESS_WORDS } from './NovaCastRecon';
 import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
 import BankMap from './BankMap';
@@ -72,6 +72,7 @@ interface WizardState {
   waterKind?: string | null;
   waterAcres?: number | null;
   waterSource?: string | null;
+  waterAccess?: string | null;
   /** Outline / line of the picked water (Recon), for On the Bank's map. */
   waterGeometry?: any;
 }
@@ -230,7 +231,7 @@ export default function App() {
       ...prev,
       loc: w.curatedKey, locName: w.name, locLat: w.lat, locLon: w.lon,
       time: prev.time ?? time,
-      waterKind: w.kind, waterAcres: w.areaAcres, waterSource: w.source, waterGeometry: w.geometry ?? null,
+      waterKind: w.kind, waterAcres: w.areaAcres, waterSource: w.source, waterAccess: w.access ?? null, waterGeometry: w.geometry ?? null,
     }));
     setWeatherSummary('');
     setView('workspace');
@@ -1251,7 +1252,7 @@ export default function App() {
               {state.waterKind}
               {typeof state.waterAcres === 'number' && state.waterAcres > 0 && <> · approx. {state.waterAcres < 10 ? state.waterAcres.toFixed(1) : Math.round(state.waterAcres)} acres</>}
               {state.waterSource && <> · Source: {state.waterSource}</>}
-              {' '}· Access unknown
+              {' '}· {ACCESS_WORDS[state.waterAccess || 'unknown'] || 'Access unknown'}
             </div>
           )}
           {species.length > 0 && (

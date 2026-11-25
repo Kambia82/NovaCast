@@ -51,7 +51,12 @@ export interface SelectedWater {
   source: string;
   /** Outline (or line, for a river) from the map data, for On the Bank's map. */
   geometry?: any;
+  /** Quick USGS PAD-US public-land answer, if Recon checked it. */
+  access?: 'public' | 'limited' | 'closed' | 'unknown';
 }
+
+/** Short access words for badges. */
+export const ACCESS_WORDS: Record<string, string> = { public: 'Public land (USGS)', limited: 'Limited access', closed: 'Closed / private', unknown: 'Access unknown' };
 
 interface Props {
   onBack: () => void;
@@ -1204,6 +1209,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     curatedKey: selected!.curatedKey ?? null,
     source: sourceBadge(selected!, !!curatedSelected),
     geometry: selected!.geometry ?? null,
+    access: accessHint[selected!.id] ?? 'unknown',
   });
 
   return (
@@ -1303,7 +1309,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           </div>
           <div className="flex flex-wrap gap-1.5 mb-2">
             <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(186,232,255,0.07)] border border-[#1A3346] text-[#A8C8D8] font-semibold uppercase tracking-wide">Source: {sourceBadge(selected, !!curatedSelected)}</span>
-            <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.25)] text-[#E6B45A] font-semibold uppercase tracking-wide">Access unknown</span>
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.25)] text-[#E6B45A] font-semibold uppercase tracking-wide">{ACCESS_WORDS[accessHint[selected.id] ?? 'unknown']}</span>
           </div>
           {selected.nameSource === 'none' && shoreStreets[selected.id] && (
             <div className="text-[11px] text-[#A8C8D8] mb-2">
