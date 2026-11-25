@@ -1,4 +1,5 @@
 import { lastKnownPosition } from './lib/weather';
+import { readMapStyle, saveMapStyle, addBaseLayers, waterColors, sizeWords, MAP_STYLE_LABEL, type MapStyle } from './lib/mapStyle';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star } from 'lucide-react';
 import { MySpots } from './NovaCastSpots';
@@ -29,6 +30,14 @@ interface OsmWaterBody {
   lengthMi?: number;
   /** A spot the angler tapped on the map (water the map data doesn't list). */
   picked?: boolean;
+}
+
+/** Small icons for pins: a drop for ponds, waves for lakes, a wavy line for rivers/creeks. */
+function pinSvg(kind: string): string {
+  const k = (kind || '').toLowerCase();
+  if (/river|creek|stream/.test(k)) return '<svg viewBox="0 0 24 24" fill="none" stroke="#1E7FD8" stroke-width="2.5" stroke-linecap="round"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/></svg>';
+  if (/pond|water/.test(k)) return '<svg viewBox="0 0 24 24" fill="#1E7FD8"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="#1E7FD8" stroke-width="2.5" stroke-linecap="round"><path d="M3 10c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg>';
 }
 
 /** What Recon hands to the rest of the app when the angler taps "Fish Here". */
@@ -566,6 +575,12 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const [listFilter, setListFilter] = useState<'all' | 'still' | 'streams'>(startOnStreams ? 'streams' : 'all');
   const streamsFor = useRef('');
   const [picked, setPicked] = useState<OsmWaterBody | null>(null);
+  const [mapStyle, setMapStyleState] = useState<MapStyle>(() => readMapStyle());
+  const setMapStyle = (st: MapStyle) => { setMapStyleState(st); saveMapStyle(st); };
+  const baseLayers = useRef<any[]>([]);
+  const styleShown = useRef<MapStyle | null>(null);
+  /** Quick public-land hint for the nearest waters (USGS PAD-US), for pin colors and cards. */
+  const [accessHint, setAccessHint] = useState<Record<string, 'public' | 'limited' | 'closed' | 'unknown'>>({});
   /** True after "I'm standing here": the phone's GPS no longer moves the dot until "Me". */
   const manualHere = useRef(false);
   const onMapTap = useRef<(lat: number, lon: number) => void>(() => {});
@@ -635,6 +650,34 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     setShoreStreets(prev => ({ ...prev, [id]: 'loading' }));
     fetchShoreStreets(id, selected.geometry).then(list => setShoreStreets(prev => ({ ...prev, [id]: list })));
   }, [selected, shoreStreets]);
+
+  // Nearest waters for the swipe cards (small unnamed ponds left to the list).
+  const carousel = here
+    ? [...nearby, ...streams].filter(w => !isSmallPond(w))
+      .sort((x, y) => distOf(x) - distOf(y)).slice(0, 10)
+    : [];
+  const carouselKey = carousel.map(w => w.id).join(',');
+
+  // Quick public-land check (USGS PAD-US) for the nearest waters: pin colors + card badges.
+  useEffect(() => {
+    if (!carousel.length) return;
+    let cancelled = false;
+    const todo = carousel.filter(w => !(w.id in accessHint)).slice(0, 12);
+    (async () => {
+      for (const w of todo) {
+        if (cancelled) return;
+        const r = w.isStream ? 60 : Math.min(accessRadius(typeof w.areaAcres === 'number' ? w.areaAcres : null), 150);
+        const areas = await fetchPadUs(w.lat, w.lon, r);
+        if (cancelled) return;
+        const v: 'public' | 'limited' | 'closed' | 'unknown' = !areas || !areas.length ? 'unknown'
+          : areas.some(x => !x.isPrivate && !x.restricted) ? 'public'
+          : areas.some(x => x.restricted) ? 'limited' : 'closed';
+        setAccessHint(prev => ({ ...prev, [w.id]: v }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carouselKey]);
 
   const displayName = (w: OsmWaterBody) => {
     if (w.nameSource !== 'none') return w.name;
@@ -884,13 +927,14 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         // Press and hold (long press) works too.
         mapInstance.current.on('contextmenu', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19,
-          className: 'recon-tiles',
-        }).addTo(mapInstance.current);
       }
       const map = mapInstance.current;
+      if (styleShown.current !== mapStyle) {
+        baseLayers.current.forEach(l => l.remove());
+        baseLayers.current = addBaseLayers(L, map, mapStyle);
+        styleShown.current = mapStyle;
+      }
+      const wc = waterColors(mapStyle);
 
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
@@ -930,19 +974,39 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         }
       }
 
+      // Pins for the nearest waters (names on the closest few), on top of the outlines.
+      const pinned = [...nearby].filter(w => !isSmallPond(w) || w.id === selectedId)
+        .sort((a, b) => calcDist(here.lat, here.lon, a.lat, a.lon) - calcDist(here.lat, here.lon, b.lat, b.lon)).slice(0, 25);
+      if (picked && !pinned.some(w => w.id === picked.id)) pinned.push(picked);
+      let labelled = 0;
+      pinned.forEach((w, i) => {
+        const isSelected = w.id === selectedId;
+        const cls = isSelected ? 'selected' : (accessHint[w.id] && accessHint[w.id] !== 'unknown' ? accessHint[w.id] : '');
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="wpin ${cls}">${pinSvg(w.kind)}</div>`,
+          iconSize: [28, 28], iconAnchor: [14, 14],
+        });
+        const marker = L.marker([w.lat, w.lon], { icon, zIndexOffset: isSelected ? 900 : 500 - i }).addTo(map);
+        // Names only for waters that have one (street labels would crowd the map).
+        if ((w.nameSource !== 'none' && labelled++ < 5) || isSelected) marker.bindTooltip(displayName(w).slice(0, 30), { permanent: true, direction: 'top', offset: [0, -14], className: 'wpin-label' });
+        marker.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
+        markersRef.current.push(marker);
+      });
+
       allWater.forEach(w => {
         const isSelected = w.id === selectedId;
-        const color = isSelected ? '#E6B45A' : w.curatedKey ? '#BAE8FF' : '#38BDF8';
+        const color = isSelected ? '#E6B45A' : wc.line;
 
         // 3DHP results carry real polygon geometry — draw the actual waterbody
         // outline, not just a point. OSM fallback results stay point markers.
         if (w.geometry) {
           const layer = L.geoJSON(w.geometry, {
             style: w.isStream
-              ? { color: isSelected ? '#E6B45A' : '#5EC8F2', weight: isSelected ? 5 : 3, opacity: 0.9 }
+              ? { color: isSelected ? '#E6B45A' : wc.stream, weight: isSelected ? 5 : 3, opacity: 0.85 }
               : {
                 color, weight: isSelected ? 3 : 1.5,
-                fillColor: color, fillOpacity: isSelected ? 0.55 : 0.4,
+                fillColor: isSelected ? color : wc.fill, fillOpacity: isSelected ? 0.5 : wc.fillOpacity,
               },
           }).addTo(mapInstance.current);
           layer.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
@@ -950,9 +1014,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           return;
         }
 
+        if (pinned.some(p => p.id === w.id)) return; // already has a pin
         const icon = L.divIcon({
           className: '',
-          html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #060b10;box-shadow:0 0 6px ${color};"></div>`,
+          html: `<div style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #ffffff;box-shadow:0 0 4px rgba(0,0,0,0.4);"></div>`,
           iconSize: [12, 12],
         });
         const marker = L.marker([w.lat, w.lon], { icon }).addTo(mapInstance.current);
@@ -962,7 +1027,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     })();
 
     return () => { cancelled = true; };
-  }, [reconState, userPos, nearby, streams, selectedId]);
+  }, [reconState, userPos, nearby, streams, selectedId, mapStyle, accessHint, picked]);
 
   useEffect(() => {
     return () => {
@@ -1149,7 +1214,19 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       </div>
 
       <div className="relative mb-3">
-        <div ref={mapRef} className="recon-map w-full h-[400px] rounded-2xl border border-[#1A3346] overflow-hidden" />
+        <div ref={mapRef} className={`recon-map ${mapStyle === 'dark' ? '' : 'light'} w-full h-[400px] rounded-2xl border border-[#1A3346] overflow-hidden`} />
+        <div role="group" aria-label="Map look" className="absolute right-3 top-3 z-[500] flex rounded-xl overflow-hidden border border-[rgba(0,0,0,0.15)] shadow-md">
+          {(['friendly', 'satellite', 'dark'] as MapStyle[]).map(st => (
+            <button
+              key={st}
+              onClick={() => setMapStyle(st)}
+              aria-pressed={mapStyle === st}
+              className={`px-2.5 py-1.5 text-[11px] font-semibold ${mapStyle === st ? 'bg-[#1E7FD8] text-white' : 'bg-white text-[#334155]'}`}
+            >
+              {MAP_STYLE_LABEL[st]}
+            </button>
+          ))}
+        </div>
         <button
           onClick={recenter}
           aria-label="Center the map on me"
@@ -1169,6 +1246,27 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       ) : (
         <div className="text-[11px] text-[#7CCBE8] mb-2 px-1">Lake not in the list? Tap it on the map.</div>
       )}
+      {!browsing && carousel.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-2 mb-2 -mx-1 px-1" aria-label="Nearest water">
+          {carousel.map(w => {
+            const a = accessHint[w.id];
+            const isSel = w.id === selectedId;
+            return (
+              <button
+                key={w.id}
+                onClick={() => select(w)}
+                className={`snap-start shrink-0 w-[210px] text-left rounded-xl p-3 border ${isSel ? 'border-[#E6B45A] bg-[rgba(230,180,90,0.1)]' : 'border-[#1A3346] bg-[#0c1822]'}`}
+              >
+                <div className="text-[13px] font-semibold text-[#E8F4FA] leading-snug line-clamp-2">{displayName(w)}</div>
+                <div className="text-[11px] text-[#7CCBE8] mt-1">{distOf(w).toFixed(1)} mi · {w.isStream ? (/river/i.test(w.kind) ? 'river' : 'creek') : sizeWords(typeof w.areaAcres === 'number' ? w.areaAcres : null, w.kind)}</div>
+                {a === 'public' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(34,165,89,0.18)] text-[#5BD38C]">Public land ✓</div>}
+                {a === 'limited' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(224,162,27,0.18)] text-[#F0C05A]">Limited access</div>}
+                {a === 'closed' && <div className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[rgba(217,83,79,0.18)] text-[#F08A86]">Closed / private</div>}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {cachedAt && (
         <div className="text-[11px] text-[#4A6878] mb-3 px-1">
           Saved from your search on {new Date(cachedAt).toLocaleDateString()}.{' '}
@@ -1180,11 +1278,13 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           Your phone only knows your location to within about {here.acc >= 300 ? `${(here.acc / 1609).toFixed(1)} mi` : `${Math.round(here.acc * 3.28 / 50) * 50} ft`} (shaded circle). For a sharper fix, turn on Precise location in your phone's location settings, or step outside. Distances update as it improves.
         </div>
       )}
-      <div className="flex items-center gap-4 text-[10px] text-[#4A6878] mb-4 px-1">
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#BAE8FF]" /> You / in our database</div>
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Water</div>
-        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#E6B45A]" /> Selected</div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-[#7A98A8] mb-1 px-1">
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#22A559]" /> Public land</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#E0A21B]" /> Limited access</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9534F]" /> Closed</div>
+        <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#1E7FD8]" /> Not known yet</div>
       </div>
+      <div className="text-[10px] text-[#4A6878] mb-4 px-1">Pin colors: USGS public-lands map for the nearest waters. Posted signs always win.</div>
 
       {selected && (
         <div ref={cardRef} className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3">

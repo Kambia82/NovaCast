@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import { shoreFacing } from './data/onTheBank';
+import { readMapStyle, addBaseLayers, waterColors } from './lib/mapStyle';
 
 interface Props {
   geometry: any;
@@ -28,8 +29,11 @@ export default function BankMap({ geometry, lat, lon, towardDeg, windFromDeg }: 
       if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
       const map = L.map(ref.current, { zoomControl: false, attributionControl: true }).setView([lat, lon], 16);
       mapRef.current = map;
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, className: 'recon-tiles' }).addTo(map);
-      const outline = L.geoJSON(geometry, { style: { color: '#38BDF8', weight: 2, fillColor: '#38BDF8', fillOpacity: 0.25 }, interactive: false } as any).addTo(map);
+      // Same map look the angler picked in Recon (Map / Satellite / Dark).
+      const style = readMapStyle();
+      addBaseLayers(L, map, style);
+      const wc = waterColors(style);
+      const outline = L.geoJSON(geometry, { style: { color: wc.line, weight: 2, fillColor: wc.fill, fillOpacity: wc.fillOpacity }, interactive: false } as any).addTo(map);
       try { map.fitBounds(outline.getBounds(), { padding: [24, 24], maxZoom: 17 }); } catch { /* point only */ }
       if (typeof towardDeg === 'number') {
         const pieces = shoreFacing(geometry, towardDeg);
@@ -61,7 +65,7 @@ export default function BankMap({ geometry, lat, lon, towardDeg, windFromDeg }: 
   const blowsToward = typeof windFromDeg === 'number' ? (windFromDeg + 180) % 360 : null;
   return (
     <div className="relative mt-3 rounded-xl overflow-hidden border border-[#1A3346]">
-      <div ref={ref} className="recon-map h-[210px] w-full bg-[#060b10]" aria-label="Map of this water with the bank to start on" />
+      <div ref={ref} className={`recon-map ${readMapStyle() === 'dark' ? 'bg-[#060b10]' : 'light'} h-[210px] w-full`} aria-label="Map of this water with the bank to start on" />
       {blowsToward !== null && (
         <div className="absolute top-2 left-2 z-[500] bg-[rgba(6,11,16,0.85)] border border-[#1A3346] rounded-lg px-2 py-1 flex items-center gap-1.5 text-[10px] text-[#A8C8D8]">
           <span style={{ display: 'inline-block', transform: `rotate(${blowsToward}deg)`, fontSize: 14, lineHeight: 1 }}>↑</span> wind
