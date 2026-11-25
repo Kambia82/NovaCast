@@ -34,12 +34,12 @@ Home screen: **Recon** (find & plan: water, Trip Planner, plan for a day) · **C
 ## Next up (your idea list, in order)
 
 1. ✅ Save a spot from Recon (done 2026-11-15)
-2. Color-coded access on the map
-3. Satellite view
+2. ✅ Color-coded access on the map (done 2026-11-25: green pins on public land)
+3. ✅ Satellite view (done 2026-11-25: Map / Satellite / Dark switch)
 4. Seasonal home screen
 5. "Ask" bar on the home screen
-6. Lure / live bait toggle
-7. Trip Planner for several anglers
+6. ✅ Lure / live bait toggle
+7. ✅ Trip Planner for several anglers
 8. Auto-refresh after driving 20+ miles
 9. "Rig It Right" mini-game
 10. "Where to stand" on a lake
