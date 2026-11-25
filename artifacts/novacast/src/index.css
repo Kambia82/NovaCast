@@ -139,15 +139,22 @@ body::before {
 .bank-start { background: #E6B45A; color: #060b10; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 3px 8px; text-align: center; white-space: nowrap; box-shadow: 0 0 8px rgba(230,180,90,0.6); }
 
 /* ── Friendly map pins and style switch ─────────────────────────────────── */
-.wpin { width: 28px; height: 28px; border-radius: 50%; background: #ffffff; border: 3px solid #1E7FD8; box-shadow: 0 2px 6px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
-.wpin svg { width: 15px; height: 15px; }
-.wpin.public { border-color: #22A559; }
-.wpin.limited { border-color: #E0A21B; }
-.wpin.closed { border-color: #D9534F; }
-.wpin.selected { background: #E6B45A; border-color: #8A5A00; transform: scale(1.15); }
+.wpin { width: 36px; height: 36px; border-radius: 50%; background: #1E9BE8; border: 3px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; }
+.wpin svg { width: 20px; height: 20px; }
+.wpin.public { background: #22A559; }
+.wpin.limited { background: #E0A21B; }
+.wpin.closed { background: #D9534F; }
+.wpin.selected { background: #E6B45A; transform: scale(1.2); }
+.wpin.dim { opacity: 0.35; }
 .wpin-label.leaflet-tooltip { background: rgba(255,255,255,0.92); color: #10324A; border: none; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.25); font-size: 11px; font-weight: 600; padding: 2px 6px; }
 .wpin-label.leaflet-tooltip::before { display: none; }
 .recon-map.light .leaflet-control-zoom a { background: #ffffff; color: #10324A; border-color: #d0d7de; }
 .recon-map.light .leaflet-control-attribution { background: rgba(255,255,255,0.8); color: #555; }
 .recon-map.light .leaflet-control-attribution a { color: #1E7FD8; }
 .recon-map.light { background: #f2efe9; }
+
+/* Recon: map + pull-up sheet */
+.recon-sheet-handle { width: 44px; height: 5px; border-radius: 3px; background: #2A4A60; margin: 0 auto; }
+.recon-chips { scrollbar-width: none; }
+.recon-chips::-webkit-scrollbar { display: none; }
+.recon-map .leaflet-control-attribution { font-size: 9px; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

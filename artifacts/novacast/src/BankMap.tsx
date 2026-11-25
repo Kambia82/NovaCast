@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import { shoreFacing } from './data/onTheBank';
-import { readMapStyle, addBaseLayers, waterColors } from './lib/mapStyle';
+import { readMapStyle, addBaseLayers, removeBaseLayers, waterColors } from './lib/mapStyle';
 
 interface Props {
   geometry: any;
@@ -19,6 +19,7 @@ interface Props {
 export default function BankMap({ geometry, lat, lon, towardDeg, windFromDeg }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const layersRef = useRef<any[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,12 +27,12 @@ export default function BankMap({ geometry, lat, lon, towardDeg, windFromDeg }: 
       await import('leaflet/dist/leaflet.css');
       const L = (await import('leaflet')).default;
       if (cancelled || !ref.current) return;
-      if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
+      if (mapRef.current) { removeBaseLayers(layersRef.current); mapRef.current.remove(); mapRef.current = null; }
       const map = L.map(ref.current, { zoomControl: false, attributionControl: true }).setView([lat, lon], 16);
       mapRef.current = map;
       // Same map look the angler picked in Recon (Map / Satellite / Dark).
       const style = readMapStyle();
-      addBaseLayers(L, map, style);
+      layersRef.current = addBaseLayers(L, map, style);
       const wc = waterColors(style);
       const outline = L.geoJSON(geometry, { style: { color: wc.line, weight: 2, fillColor: wc.fill, fillOpacity: wc.fillOpacity }, interactive: false } as any).addTo(map);
       try { map.fitBounds(outline.getBounds(), { padding: [24, 24], maxZoom: 17 }); } catch { /* point only */ }
@@ -59,7 +60,7 @@ export default function BankMap({ geometry, lat, lon, towardDeg, windFromDeg }: 
         }).addTo(mapRef.current);
       }, () => { /* no dot */ }, { maximumAge: 120000, timeout: 8000 });
     })();
-    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+    return () => { cancelled = true; removeBaseLayers(layersRef.current); if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
   }, [geometry, lat, lon, towardDeg]);
 
   const blowsToward = typeof windFromDeg === 'number' ? (windFromDeg + 180) % 360 : null;
