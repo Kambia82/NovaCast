@@ -1,7 +1,7 @@
 import { lastKnownPosition } from './lib/weather';
 import { readMapStyle, saveMapStyle, addBaseLayers, removeBaseLayers, satThumb, waterColors, sizeWords, MAP_STYLE_LABEL, type MapStyle } from './lib/mapStyle';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star, SlidersHorizontal, Layers } from 'lucide-react';
+import { Navigation, MapPin, ChevronLeft, Search, Info, X, Fish, Star, SlidersHorizontal, Layers, Car } from 'lucide-react';
 import { MySpots } from './NovaCastSpots';
 import { fitFor } from './data/trip';
 import { loadList, saveList, newId, spotKey, SPOTS_KEY, type SavedSpot } from './lib/localData';
@@ -647,6 +647,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     setNearby(withCurated);
     setSelectedId(null);
     setReconState('map');
+    searchCenter.current = { lat, lon };
     // Rivers and creeks load in the background; the lake list doesn't wait for them.
     const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
     streamsFor.current = key;
@@ -1041,7 +1042,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       if (sel) {
         linkLine.current = L.polyline([[here.lat, here.lon], [sel.lat, sel.lon]], { color: '#E6B45A', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(map);
       }
-      if (framedFor.current !== frameKey) {
+      if (framedFor.current !== frameKey && !driveRef.current) {
         framedFor.current = frameKey;
         const targets = sel ? [sel] : [...nearby].sort((a, b) => calcDist(here.lat, here.lon, a.lat, a.lon) - calcDist(here.lat, here.lon, b.lat, b.lon)).slice(0, 3);
         if (targets.length) {
@@ -1128,6 +1129,70 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   // Follow the device while the map is open (e.g. driving): the "you" dot and
   // the line to the selected water move with you. The search isn't re-run.
   const [usingDevice, setUsingDevice] = useState(false);
+
+  // ── Drive mode: the map follows you and new water loads as you travel ──
+  // (for a passenger, or a phone in a mount). Outside Drive mode the water
+  // still refreshes on its own once you're 20+ miles from the last search.
+  const [drive, setDrive] = useState(false);
+  const driveRef = useRef(false);
+  driveRef.current = drive;
+  const searchCenter = useRef<{ lat: number; lon: number } | null>(null);
+  const refreshing = useRef(false);
+  const [driveNote, setDriveNote] = useState('');
+  const [wakeOk, setWakeOk] = useState<boolean | null>(null);
+  const quietRefresh = async (lat: number, lon: number) => {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    setDriveNote('Loading water for this area…');
+    try {
+      const saved = readReconCache(lat, lon);
+      const results = saved && saved.results.length && Date.now() - saved.at < 14 * 24 * 3600 * 1000
+        ? saved.results
+        : await discoverNearbyWater(lat, lon);
+      if (results.length) {
+        if (!saved) writeReconCache(lat, lon, results);
+        searchCenter.current = { lat, lon };
+        // Names fill in afterwards; the new water shows right away.
+        void showResults(results, lat, lon);
+        setDriveNote(`Updated: ${results.length} waters around you.`);
+      } else setDriveNote('No water found around here yet.');
+    } catch { setDriveNote('Couldn\'t load water here. Trying again in a few miles.'); searchCenter.current = { lat, lon }; }
+    finally { refreshing.current = false; }
+  };
+  const quietRefreshRef = useRef(quietRefresh);
+  quietRefreshRef.current = quietRefresh;
+  // Keep the screen on while driving (where the phone allows it).
+  useEffect(() => {
+    if (!drive) return;
+    let lock: any = null;
+    let stopped = false;
+    const ask = async () => {
+      try {
+        const wl = (navigator as any).wakeLock;
+        if (!wl) { setWakeOk(false); return; }
+        lock = await wl.request('screen');
+        if (stopped) { lock.release?.(); return; }
+        setWakeOk(true);
+      } catch { setWakeOk(false); }
+    };
+    ask();
+    const onVis = () => { if (document.visibilityState === 'visible') ask(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { stopped = true; document.removeEventListener('visibilitychange', onVis); try { lock?.release?.(); } catch { /* ignore */ } };
+  }, [drive]);
+  // Entering Drive mode: zoom out a little so water ahead shows up.
+  useEffect(() => {
+    if (!drive || reconState !== 'map' || !mapInstance.current) return;
+    const p = livePos.current ?? hereRef.current ?? userPos;
+    if (p) mapInstance.current.setView([p.lat, p.lon], 13, { animate: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drive, reconState]);
+  const startDrive = () => {
+    setDrive(true);
+    setSelectedId(null);
+    setMapTall(true);
+    if (!usingDevice) enableLocation();
+  };
   useEffect(() => {
     if (reconState !== 'map' || !usingDevice || !navigator.geolocation) return;
     const id = navigator.geolocation.watchPosition((pos) => {
@@ -1146,6 +1211,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         const pts = linkLine.current.getLatLngs();
         linkLine.current.setLatLngs([[livePos.current.lat, livePos.current.lon], pts[1]]);
       }
+      const { lat, lon } = livePos.current;
+      if (driveRef.current) mapInstance.current?.panTo([lat, lon], { animate: true });
+      // New area? Load its water (every ~3 mi in Drive mode, 20+ mi otherwise).
+      const c = searchCenter.current;
+      if (c && calcDist(c.lat, c.lon, lat, lon) > (driveRef.current ? 3 : 20)) quietRefreshRef.current(lat, lon);
     }, () => { /* keep the last known position */ }, { enableHighAccuracy: true, maximumAge: 5000 });
     return () => navigator.geolocation.clearWatch(id);
   }, [reconState, usingDevice]);
@@ -1213,8 +1283,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           <button onClick={() => setReconState('manual')} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
             Search a Place Instead
           </button>
-          <button onClick={browseMap} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
+          <button onClick={browseMap} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all mb-3">
             Browse the Map and Tap a Lake
+          </button>
+          <button onClick={startDrive} className="w-full py-3.5 bg-transparent border border-[rgba(230,180,90,0.35)] rounded-2xl text-[#E6B45A] text-sm cursor-pointer hover:border-[rgba(230,180,90,0.6)] transition-all flex items-center justify-center gap-2">
+            <Car className="w-4 h-4" /> Drive Mode: Spot Water on the Road
           </button>
         </div>
         {(onPlanTrip || onPlanDay) && (
@@ -1378,6 +1451,15 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         >
           <Navigation className="w-3.5 h-3.5" /> {usingDevice ? 'Me' : 'Search point'}
         </button>
+        {!browsing && (
+          <button
+            onClick={() => (drive ? setDrive(false) : startDrive())}
+            aria-pressed={drive}
+            className={`absolute left-[92px] bottom-8 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-full shadow-md text-xs font-semibold ${drive ? 'bg-[#E6B45A] text-[#1a1206]' : 'bg-white text-[#10324A]'}`}
+          >
+            <Car className="w-3.5 h-3.5" /> {drive ? 'Driving' : 'Drive'}
+          </button>
+        )}
       </div>
 
       {/* The list, in a sheet you pull up over the map */}
@@ -1395,6 +1477,33 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         >
           <span className="recon-sheet-handle" />
         </button>
+        {drive && (() => {
+          const near = [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((a, b) => distOf(a) - distOf(b))[0];
+          return (
+            <div className="bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.35)] rounded-2xl p-3 mb-3" data-testid="drive-bar">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="text-[11px] uppercase tracking-[2px] text-[#E6B45A] font-semibold flex items-center gap-1.5"><Car className="w-3.5 h-3.5" /> Drive mode</div>
+                <button onClick={() => setDrive(false)} className="text-[12px] text-[#A8C8D8] underline underline-offset-2">Exit</button>
+              </div>
+              <div className="text-[12px] text-[#A8C8D8] leading-relaxed mb-2">The map follows you and new water loads every few miles. For passengers: don't tap while you drive.</div>
+              {near ? (
+                <>
+                  <div className="text-[11px] text-[#7A98A8]">Closest water</div>
+                  <div className="text-[15px] font-semibold text-[#E8F4FA] leading-snug">{displayName(near)}</div>
+                  <div className="text-[12px] text-[#7CCBE8] mb-2">{distOf(near).toFixed(1)} mi · {near.isStream ? (/river/i.test(near.kind) ? 'river' : 'creek') : sizeWords(typeof near.areaAcres === 'number' ? near.areaAcres : null, near.kind)}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => toggleSave(near)} className={`py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 ${savedFor(near) ? 'bg-[rgba(230,180,90,0.2)] text-[#F5DDA8] border border-[#E6B45A]' : 'bg-[#E6B45A] text-[#1a1206]'}`}>
+                      <Star className="w-4 h-4" fill={savedFor(near) ? '#E6B45A' : 'none'} /> {savedFor(near) ? 'Saved' : 'Save this water'}
+                    </button>
+                    <button onClick={() => { setDrive(false); select(near); }} className="py-3.5 rounded-xl text-sm font-semibold border border-[#1A3346] text-[#BAE8FF]">Open it</button>
+                  </div>
+                </>
+              ) : <div className="text-[12px] text-[#7A98A8]">Looking for water around you…</div>}
+              {driveNote && <div className="text-[11px] text-[#7A98A8] mt-2">{driveNote}</div>}
+              {wakeOk === false && <div className="text-[11px] text-[#7A98A8] mt-1">This phone can't keep the screen on for the app. Set a longer screen timeout in your phone's settings while driving.</div>}
+            </div>
+          );
+        })()}
         <div className="flex items-baseline justify-between px-2 mb-2">
           <div className="text-base font-semibold text-[#E8F4FA]">{shownCount} {shownCount === 1 ? 'water' : 'waters'}</div>
           {filtersOn > 0 && <button onClick={clearFilters} className="text-xs text-[#7CCBE8] underline underline-offset-2">Clear filters</button>}
