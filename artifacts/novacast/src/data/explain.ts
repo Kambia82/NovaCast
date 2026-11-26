@@ -222,3 +222,23 @@ export function seasonNow(month: number, lat?: number | null): { title: string; 
     : null;
   return { ...s, note };
 }
+
+/** Learn & Fun → "Read the Weather": every condition, one card each, grouped. */
+export interface GuideSection { title: string; field: keyof ExplainInput; items: { value: string; row: WhyRow }[] }
+
+export function weatherGuide(): GuideSection[] {
+  const base: ExplainInput = { time: null, sky: null, water: null, temp: null, wind: null, pressure: null, fish: null, month: 0 };
+  const one = (field: keyof ExplainInput, value: string): WhyRow | null => explainPlan({ ...base, [field]: value })[0] ?? null;
+  const build = (title: string, field: keyof ExplainInput, values: string[]): GuideSection => ({
+    title, field,
+    items: values.map(v => ({ value: v, row: one(field, v) })).filter((x): x is { value: string; row: WhyRow } => !!x.row),
+  });
+  return [
+    build('Temperature: how fast to fish', 'temp', ['cold', 'cool', 'warm']),
+    build('Pressure: are fish in a feeding mood?', 'pressure', ['falling', 'rising', 'steady_high', 'steady_low']),
+    build('Sun and clouds: where fish hide', 'sky', ['sunny', 'partly', 'overcast', 'rainy']),
+    build('Time of day: shallow or deep', 'time', ['dawn', 'evening', 'midday', 'night']),
+    build('Wind: which bank to fish', 'wind', ['calm', 'light', 'strong']),
+    build('Water color: which lure colors', 'water', ['clear', 'stained', 'murky', 'green']),
+  ];
+}

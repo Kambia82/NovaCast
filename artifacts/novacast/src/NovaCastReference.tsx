@@ -3,11 +3,12 @@
 // Categories: Reels, Lures (by species), Knots, Beginner Inventory, Where to Buy
 // Aimed at women learning to fish — plain language, no assumed knowledge
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { X, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BACKLASH_PREVENTION, BACKLASH_RECOVERY, TROUBLE_TOPICS, TACTICAL_ADAPTATIONS } from './data/troubleshooting';
 import type { TroubleStep } from './data/troubleshooting';
+import { weatherGuide } from './data/explain';
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 
@@ -601,8 +602,9 @@ const STORES = [
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
 
-export default function NovaCastReference({ onClose, inline = false }) {
-  const [activeTab, setActiveTab] = useState('reels');
+export default function NovaCastReference({ onClose, inline = false, initialTab = 'reels', today = null as Record<string, string | null> | null }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
+  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const [expanded, setExpanded] = useState(null);
   const [activeFishTab, setActiveFishTab] = useState('bass');
   const [activeInventoryTab, setActiveInventoryTab] = useState('hardware');
@@ -616,6 +618,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
     { key: 'knots',     label: '🪢 Knots' },
     { key: 'fly',       label: '🪶 Fly' },
     { key: 'trouble',   label: '🛠️ Fix It' },
+    { key: 'weather',   label: '🌦️ Read the Weather' },
     { key: 'inventory', label: '📦 Starter Kit' },
     { key: 'stores',    label: '🛒 Where to Buy' },
   ];
@@ -1080,6 +1083,42 @@ export default function NovaCastReference({ onClose, inline = false }) {
     </div>
   );
 
+  // ── READ THE WEATHER TAB ─────────────────────────────────────────────────
+  // How each condition changes where fish are and what to use. Today's
+  // conditions (when the app has them) are marked "Today".
+  const WeatherTab = () => {
+    const guide = weatherGuide();
+    return (
+      <div>
+        <div style={{ fontSize: '13px', color: '#A8C8D8', marginBottom: '14px', lineHeight: '1.6' }}>
+          FishINtuition fills in the weather for you, then picks lures from it. Here's what each condition does to fish and what to do about it. Rules of thumb, not promises: fish don't read forecasts.
+        </div>
+        {guide.map(sec => (
+          <div key={sec.title} style={{ marginBottom: '18px' }}>
+            <SectionHeader label={sec.title} />
+            {sec.items.map(({ value, row }) => {
+              const isToday = !!today && today[sec.field] === value;
+              return (
+                <div key={value} data-today={isToday ? 'yes' : undefined} style={{ background: isToday ? 'rgba(230,180,90,0.08)' : '#0c1822', border: `1px solid ${isToday ? 'rgba(230,180,90,0.45)' : '#1A3346'}`, borderRadius: '12px', padding: '12px', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#BAE8FF' }}>{row.condition.replace(/^\d+°F air, /, '').replace(/^./, c => c.toUpperCase())}</div>
+                    {isToday && <span style={{ fontSize: '10px', fontWeight: 700, color: '#E6B45A', border: '1px solid rgba(230,180,90,0.5)', borderRadius: '999px', padding: '1px 8px' }}>TODAY</span>}
+                  </div>
+                  <div style={{ fontSize: '13px', color: '#C8E4F0', lineHeight: '1.55' }}>{row.effect}</div>
+                  <div style={{ fontSize: '13px', color: '#E6B45A', lineHeight: '1.55', marginTop: '2px' }}>→ {row.so}</div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        <SectionHeader label="When they disagree" />
+        <div style={{ background: '#0c1822', border: '1px solid #1A3346', borderRadius: '12px', padding: '12px', fontSize: '13px', color: '#C8E4F0', lineHeight: '1.6' }}>
+          Temperature wins on speed. If the water is cold, fish it slow, even when clouds or falling pressure say fish are feeding. When the signs are mixed, start at medium speed and let the first bite tell you what they want.
+        </div>
+      </div>
+    );
+  };
+
   const TroubleTab = () => (
     <div>
       <div style={{ fontSize: '13px', color: '#7a8ea6', marginBottom: '14px', lineHeight: '1.6' }}>
@@ -1156,6 +1195,7 @@ export default function NovaCastReference({ onClose, inline = false }) {
       {activeTab === 'knots'     && <KnotsTab />}
       {activeTab === 'fly'       && <FlyTab />}
       {activeTab === 'trouble'   && <TroubleTab />}
+      {activeTab === 'weather'   && <WeatherTab />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'stores'    && <StoresTab />}
     </div>
