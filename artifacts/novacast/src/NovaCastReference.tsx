@@ -9,6 +9,7 @@ import { X, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BACKLASH_PREVENTION, BACKLASH_RECOVERY, TROUBLE_TOPICS, TACTICAL_ADAPTATIONS } from './data/troubleshooting';
 import type { TroubleStep } from './data/troubleshooting';
 import { weatherGuide } from './data/explain';
+import RigItRight from './RigItRight';
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 
@@ -619,6 +620,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
     { key: 'fly',       label: '🪶 Fly' },
     { key: 'trouble',   label: '🛠️ Fix It' },
     { key: 'weather',   label: '🌦️ Read the Weather' },
+    { key: 'game',      label: '🎮 Rig It Right' },
     { key: 'inventory', label: '📦 Starter Kit' },
     { key: 'stores',    label: '🛒 Where to Buy' },
   ];
@@ -1196,6 +1198,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
       {activeTab === 'fly'       && <FlyTab />}
       {activeTab === 'trouble'   && <TroubleTab />}
       {activeTab === 'weather'   && <WeatherTab />}
+      {activeTab === 'game'      && <RigItRight />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'stores'    && <StoresTab />}
     </div>
