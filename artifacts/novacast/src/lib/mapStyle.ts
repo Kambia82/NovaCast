@@ -1,6 +1,7 @@
 // Map looks shared by Recon and Cast. The lakes and outlines always come from
 // USGS; only the picture underneath changes.
-//  - friendly: the standard OpenStreetMap street map, in its normal bright colors
+//  - friendly (default): a Google-like street map (OpenFreeMap Liberty), over the
+//    standard OpenStreetMap map as the instant backup. Bright colors
 //    (parks green, water blue). Free, no key. (CARTO's lighter style now needs a
 //    paid key: it stamps "API KEY REQUIRED" on every tile.) If the app grows,
 //    move to a hosted tile service per OpenStreetMap's tile usage policy.
@@ -12,7 +13,7 @@ export type MapStyle = 'friendly' | 'satellite' | 'dark';
 const KEY = 'novacast_map_style';
 
 export function readMapStyle(): MapStyle {
-  try { const v = localStorage.getItem(KEY); return v === 'friendly' || v === 'dark' ? v : 'satellite'; } catch { return 'satellite'; }
+  try { const v = localStorage.getItem(KEY); return v === 'satellite' || v === 'dark' ? v : 'friendly'; } catch { return 'friendly'; }
 }
 export function saveMapStyle(s: MapStyle) { try { localStorage.setItem(KEY, s); } catch { /* ignore */ } }
 
@@ -40,7 +41,7 @@ function satelliteLabelStyle(): Promise<any> {
         }
         const isShield = !!l.layout?.['icon-image'] && /shield/.test(l.id);
         // Street names a little sooner than on the plain map (the photo has no other way to read streets).
-        const earlier = /^highway-name/.test(l.id) && typeof l.minzoom === 'number' ? { minzoom: Math.max(0, l.minzoom - 2) } : {};
+        const earlier = l.id === 'highway-name-major' ? { minzoom: 10 } : l.id === 'highway-name-minor' ? { minzoom: 12.5 } : l.id === 'highway-name-path' ? { minzoom: 14 } : {};
         return isShield ? l : {
           ...l, ...earlier,
           paint: { ...l.paint, 'text-color': '#FFFFFF', 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1.6 },
@@ -50,6 +51,27 @@ function satelliteLabelStyle(): Promise<any> {
     }).catch(e => { labelStyle = null; throw e; });
   }
   return labelStyle;
+}
+
+/** Loads the vector-map library once (only when a look needs it). Fails on phones without WebGL. */
+let glLib: Promise<any> | null = null;
+function loadGl(): Promise<any> {
+  if (!glLib) {
+    glLib = (async () => {
+      const c = document.createElement('canvas');
+      if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('no webgl');
+      const [ml, , worker] = await Promise.all([
+        import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css'),
+        // maplibre's background worker, bundled into one file by Vite.
+        import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+      ]);
+      const lib = (ml as any).default ?? ml;
+      lib.setWorkerUrl?.((worker as any).default);
+      (window as any).maplibregl = lib;
+      return lib;
+    })().catch(e => { glLib = null; throw e; });
+  }
+  return glLib;
 }
 
 /** Adds the base layers for a style to a Leaflet map and returns them (to remove later). */
@@ -63,14 +85,7 @@ export function addBaseLayers(L: any, map: any, style: MapStyle): any[] {
     }).addTo(map)];
     (layers as any).alive = true;
     // Names on top, loaded only when Satellite is on. If they can't load, the photos still show.
-    Promise.all([
-      satelliteLabelStyle(), import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css'),
-      // maplibre's background worker, bundled into one file by Vite.
-      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-    ]).then(async ([st, ml, , worker]) => {
-      const lib = (ml as any).default ?? ml;
-      lib.setWorkerUrl?.((worker as any).default);
-      (window as any).maplibregl = lib;
+    Promise.all([satelliteLabelStyle(), loadGl()]).then(async ([st]) => {
       const { maplibreGL } = await import('@maplibre/maplibre-gl-leaflet');
       if (!(layers as any).alive || !map._loaded) return;
       if (!map.getPane('labels')) { const p = map.createPane('labels'); p.style.zIndex = '450'; p.style.pointerEvents = 'none'; }
@@ -80,7 +95,22 @@ export function addBaseLayers(L: any, map: any, style: MapStyle): any[] {
     return layers;
   }
   if (style === 'dark') return [osm({ className: 'recon-tiles' }).addTo(map)];
-  return [osm().addTo(map)];
+  // Map: a clean, Google-like street map (OpenFreeMap "Liberty": street names,
+  // parks, water) drawn on top of the plain OpenStreetMap map, which shows
+  // right away and stays as the backup if the phone can't draw the nicer one.
+  const layers: any[] = [osm().addTo(map)];
+  (layers as any).alive = true;
+  loadGl().then(async (lib) => {
+    const st = await fetch(OFM_STYLE).then(r => { if (!r.ok) throw new Error('style'); return r.json(); });
+    const { maplibreGL } = await import('@maplibre/maplibre-gl-leaflet');
+    if (!(layers as any).alive || !map._loaded) return;
+    void lib;
+    // Names a step sooner, so you can see where you are when zoomed out.
+    st.layers = st.layers.map((l: any) => l.id === 'highway-name-major' ? { ...l, minzoom: 10 } : l.id === 'highway-name-minor' ? { ...l, minzoom: 13 } : l);
+    const gl = maplibreGL({ style: st, interactive: false, attribution: '&copy; OpenFreeMap &copy; OpenStreetMap' } as any).addTo(map);
+    layers.push(gl);
+  }).catch(() => { /* plain OpenStreetMap stays */ });
+  return layers;
 }
 
 /** Removes what addBaseLayers added (including names that are still loading). */

@@ -716,7 +716,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const clearFilters = () => { setFishFilter([]); setPublicOnly(false); setSizeFilter('any'); setMaxMi(null); setSavedOnly(false); setListFilter('all'); };
 
   // Nearest waters for the swipe cards (small unnamed ponds left to the list).
-  const byNear = here ? [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((x, y) => distOf(x) - distOf(y)) : [];
+  const byNear = (here || userPos) ? [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((x, y) => distOf(x) - distOf(y)) : [];
   const carousel = byNear.filter(passes).slice(0, 10);
   // Public-land check list: the nearest 10, or the nearest 30 when "Public land" is on.
   const toCheck = (publicOnly ? byNear : byNear.filter(passes)).slice(0, publicOnly ? 30 : 10);
@@ -793,6 +793,16 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled && l !== null) setPlaceLabel(prev => ({ ...prev, [selected.id]: l })); });
     return () => { cancelled = true; };
   }, [selected, placeLabel]);
+
+  // Where is it? The road / town at a tapped river, creek or named lake (its
+  // closest point for a river), so the angler can tell where the line points.
+  const [whereLabel, setWhereLabel] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!selected || selected.nameSource === 'none' || selected.id in whereLabel) return;
+    let cancelled = false;
+    fetchPlaceLabel(selected.lat, selected.lon).then(l => { if (!cancelled && l) setWhereLabel(prev => ({ ...prev, [selected.id]: l })); });
+    return () => { cancelled = true; };
+  }, [selected, whereLabel]);
 
   // Public access for the tapped water (one lookup per water, cached).
   useEffect(() => {
@@ -1431,7 +1441,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           </button>
           {showLayers && (
             <div role="group" aria-label="Map looks" className="rounded-xl overflow-hidden bg-white shadow-lg flex flex-col">
-              {(['satellite', 'friendly', 'dark'] as MapStyle[]).map(st => (
+              {(['friendly', 'satellite', 'dark'] as MapStyle[]).map(st => (
                 <button
                   key={st}
                   onClick={() => { setMapStyle(st); setShowLayers(false); }}
@@ -1444,22 +1454,24 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
             </div>
           )}
         </div>
-        <button
-          onClick={recenter}
-          aria-label="Center the map on me"
-          className="absolute left-3 bottom-8 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-full bg-white text-[#10324A] shadow-md text-xs font-semibold"
-        >
-          <Navigation className="w-3.5 h-3.5" /> {usingDevice ? 'Me' : 'Search point'}
-        </button>
-        {!browsing && (
+        <div className="absolute left-3 bottom-8 z-[500] flex items-center gap-2">
           <button
-            onClick={() => (drive ? setDrive(false) : startDrive())}
-            aria-pressed={drive}
-            className={`absolute left-[92px] bottom-8 z-[500] flex items-center gap-1.5 px-3 py-2 rounded-full shadow-md text-xs font-semibold ${drive ? 'bg-[#E6B45A] text-[#1a1206]' : 'bg-white text-[#10324A]'}`}
+            onClick={recenter}
+            aria-label="Center the map on me"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white text-[#10324A] shadow-md text-xs font-semibold"
           >
-            <Car className="w-3.5 h-3.5" /> {drive ? 'Driving' : 'Drive'}
+            <Navigation className="w-3.5 h-3.5" /> {usingDevice ? 'Me' : 'Search point'}
           </button>
-        )}
+          {!browsing && (
+            <button
+              onClick={() => (drive ? setDrive(false) : startDrive())}
+              aria-pressed={drive}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-full shadow-md text-xs font-semibold ${drive ? 'bg-[#E6B45A] text-[#1a1206]' : 'bg-white text-[#10324A]'}`}
+            >
+              <Car className="w-3.5 h-3.5" /> {drive ? 'Driving' : 'Drive'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* The list, in a sheet you pull up over the map */}
@@ -1640,6 +1652,12 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
             {selected.isStream && typeof selected.lengthMi === 'number' && <> · about {selected.lengthMi} mi of it within 15 miles</>}
             {typeof selected.areaAcres === 'number' && selected.areaAcres > 0 && <> · approx. {selected.areaAcres < 10 ? selected.areaAcres.toFixed(1) : Math.round(selected.areaAcres)} acres</>}
           </div>
+          {whereLabel[selected.id] && (
+            <div className="text-[13px] text-[#C8E4F0] mb-3 flex items-start gap-1.5" data-testid="where-label">
+              <MapPin className="w-4 h-4 text-[#E6B45A] shrink-0 mt-0.5" />
+              <span>{selected.isStream ? 'Closest point: ' : 'Where: '}{whereLabel[selected.id].replace(/^off /, 'off ')}</span>
+            </div>
+          )}
           {selected.picked && (
             <div className="bg-[#060b10] border border-[#1A3346] rounded-xl px-3 py-2.5 mb-3 text-xs text-[#A8C8D8] leading-relaxed">
               A spot you picked on the map. It isn't in the government water data, so we don't know its size or name, but Directions, Fish Here and Save all work.
