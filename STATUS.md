@@ -41,7 +41,7 @@ Home screen: **Recon** (find & plan: water, Trip Planner, plan for a day) · **C
 6. ✅ Lure / live bait toggle
 7. ✅ Trip Planner for several anglers
 8. ✅ Auto-refresh after driving 20+ miles, plus Drive mode (done 2026-11-26)
-9. "Rig It Right" mini-game
+9. ✅ "Rig It Right" mini-game (done 2026-11-26, Learn & Fun → 🎮 Rig It Right)
 10. "Where to stand" on a lake
 
 The app now shows the FishINtuition name (done 2026-11-15). Then: the app-store builds.

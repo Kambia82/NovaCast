@@ -65,7 +65,7 @@ From the owner's June 2026 Gemini brainstorm (now `archive/brainstorm-2026-06/`:
 6. **Lure / live bait toggle** and "upgrade to artificial" tips.
 7. ✅ **Trip Planner (built 2026-11-17)** for multiple anglers and multiple target fish (e.g. one baitcaster + one spinning reel, bass and bluegill → one plan with a section per angler). Add to the wizard; don't replace it.
 8. ✅ **Auto-refresh when the angler travels** 20+ miles, **plus Drive mode (built 2026-11-26, owner: "Go")**.
-9. **"Rig It Right" mini-game** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
+9. ✅ **"Rig It Right" mini-game (built 2026-11-26)** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
 
 10. **"Where to stand" (owner idea, 2026-11-14).** Two layers. (A) From data NovaCast already has: the lake outline + current wind + time of day → mark the windblown bank, points/coves, shaded bank, and mapped inlets/dam, each with a one-line reason. Free and deterministic; it can't see trees, docks or walkable bank, and must say so. (B) Optional "Ask the AI to look at this lake": send the satellite image to the vision model for docks, laydowns, open bank vs. brush, weed edges. Costs per use, imagery may be old; label it "from a satellite photo, check when you get there". Depends on #3 (satellite view) and the AI key. Build A before B.
 
@@ -205,6 +205,13 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - A drive bar in the list sheet: closest water (name, distance, size), a big **Save this water** (→ My Spots) and **Open it**, the last update, a passenger-safety line, and Exit.
   - Outside Drive mode, an open Recon map also reloads water by itself once the angler is 20+ mi from the last search.
   - Tests: new drive suite (simulated phone moving 1 mi → map follows, no search; +5 mi → new search, "Updated: 120 waters"), all 15 mock suites + live bankmap/picked/trip/look2/three. Screen Wake Lock can't be tested headless. **Phone check needed** (as a passenger).
+- **"Rig It Right" mini-game (owner: "continue", 2026-11-26; feature #9):** Learn & Fun → 🎮 Rig It Right (`RigItRight.tsx`, data + `checkRig()`/`trayFor()` in `data/rigGame.ts`). 8 levels:
+  - The levels: trout worm under a bobber, bass Texas rig, crappie jig at a dock, bluegill micro jig, catfish bottom rig, trout PowerBait slip-sinker, bass drop shot, trout spinner in a creek.
+  - Tap pieces to build the rig from the rod tip down (tap one on the line to remove it). The tray mixes the right pieces with decoys, like a 3/0 bass hook for trout, or a bobber for a bottom rig.
+  - "Check my rig" names each wrong piece and why, anything missing, or the right order. When it's right, it shows the how-to lesson (it matches `getRigPlan`) and "Next rig".
+  - Progress is saved on the phone (`novacast_rig_game`). Tap-to-add instead of drag, because dragging is unreliable on phones.
+  - Tests: logic for all 8 levels (right / decoy / reversed / missing) + browser game suite (6) + all suites.
+  - **Owner note, same day: "The location and map stuff still needs a bit of work"**; specifics to come from the owner.
 - **Ready-to-share check (owner: "double check to see if it's ready for me to share it", 2026-11-25):** a stranger's walkthrough as a fresh phone in Denver and Chico (Recon → card → Fish Here → Cast, Coach, Gear Grab, Learn & Fun, Tacklebox, wizard): no page errors, water and public-land pins in both, and in Chico the weather filled in via the **National Weather Service fallback while Open-Meteo answered 429** (first live proof of that fallback). Fixed: missing tab icon (`/vite.svg`), missing home-screen icons (`icon-192/512.png`, `apple-touch-icon.png`, new fish-over-water icon in `public/favicon.svg`), added a text-message/social link preview (`og:*` tags + `public/og-image.png`), St. Louis/Missouri-only wording in Learn & Fun tips made nationwide (curated St. Louis lake tips unchanged), and the workspace header now carries Recon's public-land answer instead of always "Access unknown". Known and fine: the `#admin` screen exists, but Firestore rules deny all writes, so it can't change data.
 - **Priority 8 (paywall feedback collection)** — Not started.
 
