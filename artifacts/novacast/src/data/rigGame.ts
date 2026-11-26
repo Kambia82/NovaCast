@@ -195,3 +195,57 @@ export function trayFor(level: RigLevel): string[] {
   let seed = [...level.id].reduce((a, c) => a + c.charCodeAt(0), 0);
   return uniq.map(id => ({ id, k: (seed = (seed * 9301 + 49297) % 233280) })).sort((a, b) => a.k - b.k).map(x => x.id);
 }
+
+// ── Cast it + fish it ───────────────────────────────────────────────────
+// How each rig is cast and retrieved. Kept next to the rigs so they agree.
+
+export type ReelKind = 'spinning' | 'baitcaster' | 'fly';
+export type Heft = 'light' | 'medium' | 'heavy';
+export type RetrieveKind = 'wait' | 'steady' | 'drag' | 'liftDrop' | 'shake' | 'bottomWait';
+
+export interface PlayPlan {
+  reel: ReelKind;
+  heft: Heft;
+  /** Where to land it. */
+  target: string;
+  retrieve: RetrieveKind;
+  /** What the angler watches for (wait / bottomWait). */
+  cue?: string;
+  /** How to fish it, shown before the retrieve. */
+  how: string;
+  /** What you caught. */
+  catchName: string;
+}
+
+export const PLAY: Record<string, PlayPlan> = {
+  'trout-worm': { reel: 'spinning', heft: 'light', target: 'the drop-off past the weeds', retrieve: 'wait', cue: 'bobber', how: 'Let it sit. Watch the bobber. Set the hook when it goes under, not when it just wiggles.', catchName: 'rainbow trout' },
+  'bass-texas': { reel: 'baitcaster', heft: 'medium', target: 'the weed edge', retrieve: 'liftDrop', how: 'Lift the rod tip, then let the worm fall back to the bottom. Bass hit it on the fall. Pause before every lift.', catchName: 'largemouth bass' },
+  'crappie-jig': { reel: 'spinning', heft: 'light', target: 'the dock', retrieve: 'liftDrop', how: 'Lift the jig a little, let it fall. Crappie grab it as it sinks.', catchName: 'crappie' },
+  'bluegill-micro': { reel: 'spinning', heft: 'light', target: 'the shady bank', retrieve: 'wait', cue: 'bobber', how: 'Let the bobber sit. Bluegill nibble first; set the hook when the bobber goes under.', catchName: 'bluegill' },
+  'cat-bottom': { reel: 'baitcaster', heft: 'heavy', target: 'the deep channel', retrieve: 'bottomWait', cue: 'rod tip', how: 'Set the rod down and watch the tip. A circle hook sets itself: when the rod bends, just reel. Don\'t jerk.', catchName: 'channel catfish' },
+  'trout-powerbait': { reel: 'spinning', heft: 'medium', target: 'the deep end', retrieve: 'wait', cue: 'rod tip', how: 'Keep the line a little tight and watch the rod tip. When it pulls down and stays down, set the hook.', catchName: 'rainbow trout' },
+  'bass-dropshot': { reel: 'spinning', heft: 'medium', target: 'the deep brush pile', retrieve: 'shake', how: 'Don\'t reel. Give tiny shakes with the rod tip so the worm wiggles in place. Feel for a tap-tap.', catchName: 'largemouth bass' },
+  'trout-spinner': { reel: 'spinning', heft: 'light', target: 'across the riffle', retrieve: 'steady', how: 'Reel steadily, just fast enough to feel the blade thump. Too slow and the blade stops; too fast and it skips out of the water.', catchName: 'brown trout' },
+  'smallmouth-ned': { reel: 'spinning', heft: 'medium', target: 'the rock pile', retrieve: 'liftDrop', how: 'Hop it off the bottom and let it settle. Slow. Smallmouth pick it up when it lands.', catchName: 'smallmouth bass' },
+  'fly-nymph': { reel: 'fly', heft: 'light', target: 'the seam (where fast water meets slow)', retrieve: 'wait', cue: 'indicator', how: 'Let the nymph drift with the current. When the indicator dips or stops, lift the rod.', catchName: 'rainbow trout' },
+  'bass-wacky': { reel: 'spinning', heft: 'medium', target: 'the dock', retrieve: 'wait', cue: 'line', how: 'Let it fall slowly on a slack line. Watch the line: when it jumps or swims off, set the hook.', catchName: 'largemouth bass' },
+  'bass-carolina': { reel: 'baitcaster', heft: 'heavy', target: 'the flat point', retrieve: 'drag', how: 'Drag it slowly along the bottom with the reel, a turn at a time. Slow is the whole trick.', catchName: 'largemouth bass' },
+  'crappie-slip': { reel: 'spinning', heft: 'light', target: 'the brush pile', retrieve: 'wait', cue: 'bobber', how: 'The jig sinks to the depth you set. Watch the slip bobber; set the hook when it goes under.', catchName: 'crappie' },
+};
+
+/** Power window (0–100) that lands on target, by how heavy the rig is. */
+export function castWindow(heft: Heft): [number, number] {
+  const c = heft === 'heavy' ? 55 : heft === 'medium' ? 68 : 80;
+  return [c - 9, c + 9];
+}
+
+/** Triangle wave: the cast meter rises to 100 in 1.2 s, then falls back. */
+export function powerAt(ms: number): number {
+  const t = (ms % 2400) / 1200;
+  return Math.round((t <= 1 ? t : 2 - t) * 100);
+}
+
+/** Stars for a catch: 3, minus one for each step that needed a second try. */
+export function starsFor(rigTries: number, castMisses: number, fishMisses: number): number {
+  return Math.max(1, 3 - (rigTries > 1 ? 1 : 0) - (castMisses > 0 ? 1 : 0) - (fishMisses > 0 ? 1 : 0));
+}

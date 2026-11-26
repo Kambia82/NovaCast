@@ -1197,7 +1197,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
             <span style={{ fontSize: '30px' }}>🎮</span>
             <span style={{ flex: 1 }}>
               <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: '#E8F4FA' }}>Play: Rig It Right</span>
-              <span style={{ display: 'block', fontSize: '12px', color: '#A8C8D8' }}>Build the right rig for each fish. {doneN > 0 ? `${doneN} of 13 done.` : '13 levels.'}</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#A8C8D8' }}>Rig it, cast it, catch it. {doneN > 0 ? `${doneN} of 13 caught.` : '13 fish to catch.'}</span>
             </span>
             <span style={{ fontSize: '13px', fontWeight: 700, color: '#00e5c7' }}>Play ›</span>
           </button>

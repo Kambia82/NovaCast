@@ -228,6 +228,22 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - Rig It Right is the only game; no other games exist or were planned in the feature list.
   - Tests: logic for all 13 levels, a play-through of all 13 → finish banner → reset, game suite + bait/nws/smoke/bank/issues/regroup/trip/three.
 - **Game easier to find (owner, 2026-11-26: "The game is hidden"):** Learn & Fun opens with a big **"🎮 Play: Rig It Right"** card (progress "N of 13 done") above the tabs; the game tab is first; the heading reads "Learn & Fun" (was "Reference Guide"). Tests: learnview2 (card on the first screen, opens the game) + game/smoke/issues/regroup/trout/three. **Parking lot:** owner asked "What about a casting game"; proposed "Cast It" (bail → swing → release timing, targets like the weed edge or a dock skip, spinning/baitcaster thumb/fly roll cast, a tip after each cast). Waiting for go.
+- **Rig It Right became a real game: rig it → cast it → fish it (owner: "That looks like a multiple choice question not really a game" … "rig it right somehow coincides with how you cast and retrieve it" … "Yes", 2026-11-26):** `RigItRight.tsx` rewritten; cast/retrieve per level in `PLAY` (`data/rigGame.ts`, with `castWindow()`, `powerAt()`, `starsFor()`). Same 13 rigs.
+  - **Rig it:** tap pieces onto the line, as before.
+  - **Cast it:** an SVG water scene with an angler, rod, target zone and the lure's arc.
+    - Spinning: "Open the bail" first (casting with it closed: "the lure snapped right back"), then hold to swing and let go in the gold zone. The zone moves with the rig's weight (heavy 46–64, medium 59–77, light 71–89 on a meter that rises over 1.2 s). Short or long misses are called out with a fix. "Close the bail" before reeling.
+    - Baitcaster: tap THUMB! within 0.9 s of the splash or it's a bird's nest.
+    - Fly rod: roll cast on the same meter.
+  - **Fish it:** each rig's real retrieve.
+    - Bobber, indicator, rod tip or line: a nibble first (setting the hook then is too early), then it goes down; set the hook within ~1.7 s.
+    - Lift and drop: pause 1.5 s before each lift, or "too soon"; the bite comes on the fall.
+    - Steady crank (spinner, 1.4–3.2 taps/s) and slow drag (Carolina, 0.6–1.7/s).
+    - Drop shot: tiny shakes; reeling pulls it away.
+    - Circle hook (catfish): "Just reel", because jerking pulls it out.
+  - **Wrong rig:** cast and fish anyway; a fish comes to look and swims off, then the card says why and offers "Fix my rig".
+  - **Fight:** hold to reel; tension rises while holding and drops when you let go; red means it snaps.
+  - **Catch:** "You caught a rainbow trout!" with 1–3 stars (minus one each for a second rig try, a missed cast, or a fishing miss), the lesson, and Next. Stars are stored in `novacast_rig_game_stars`; finished levels keep `novacast_rig_game`.
+  - Tests: new play suite (19: closed bail, short cast, on-target, nibble → down → set hook → fight → caught; backlash then thumb; lift too soon → bite on the fall; circle hook jerk → lose it, just reel → catch; crank too fast → steady → bite → catch; wrong rig → swims off → Fix my rig) + smoke/issues/regroup/bank/three/learnview2. The old quiz tests (game/game2) are retired. **Phone check needed** (touch: press-and-hold on the cast and reel buttons).
 - **Ready-to-share check (owner: "double check to see if it's ready for me to share it", 2026-11-25):** a stranger's walkthrough as a fresh phone in Denver and Chico (Recon → card → Fish Here → Cast, Coach, Gear Grab, Learn & Fun, Tacklebox, wizard): no page errors, water and public-land pins in both, and in Chico the weather filled in via the **National Weather Service fallback while Open-Meteo answered 429** (first live proof of that fallback). Fixed: missing tab icon (`/vite.svg`), missing home-screen icons (`icon-192/512.png`, `apple-touch-icon.png`, new fish-over-water icon in `public/favicon.svg`), added a text-message/social link preview (`og:*` tags + `public/og-image.png`), St. Louis/Missouri-only wording in Learn & Fun tips made nationwide (curated St. Louis lake tips unchanged), and the workspace header now carries Recon's public-land answer instead of always "Access unknown". Known and fine: the `#admin` screen exists, but Firestore rules deny all writes, so it can't change data.
 - **Priority 8 (paywall feedback collection)** — Not started.
 
