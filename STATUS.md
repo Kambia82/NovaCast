@@ -36,11 +36,11 @@ Home screen: **Recon** (find & plan: water, Trip Planner, plan for a day) · **C
 1. ✅ Save a spot from Recon (done 2026-11-15)
 2. ✅ Color-coded access on the map (done 2026-11-25: green pins on public land)
 3. ✅ Satellite view (done 2026-11-25: satellite is now the default, with street names; filter chips, pull-up list and photo cards added the same day)
-4. Seasonal home screen
+4. ✅ Seasonal home screen (done 2026-11-26: "Today" card on home + "Why this plan?" on Cast and Game Plan)
 5. "Ask" bar on the home screen
 6. ✅ Lure / live bait toggle
 7. ✅ Trip Planner for several anglers
-8. Auto-refresh after driving 20+ miles
+8. Auto-refresh after driving 20+ miles (Drive mode: map follows you while driving)
 9. "Rig It Right" mini-game
 10. "Where to stand" on a lake
 
