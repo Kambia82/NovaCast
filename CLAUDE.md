@@ -65,7 +65,7 @@ From the owner's June 2026 Gemini brainstorm (now `archive/brainstorm-2026-06/`:
 6. **Lure / live bait toggle** and "upgrade to artificial" tips.
 7. ✅ **Trip Planner (built 2026-11-17)** for multiple anglers and multiple target fish (e.g. one baitcaster + one spinning reel, bass and bluegill → one plan with a section per angler). Add to the wizard; don't replace it.
 8. ✅ **Auto-refresh when the angler travels** 20+ miles, **plus Drive mode (built 2026-11-26, owner: "Go")**.
-9. ✅ **"Rig It Right" mini-game (built 2026-11-26)** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
+9. ✅ **"Rig It Right" mini-game (built 2026-11-26; 13 levels)** (drag hooks/weights/lures to build a rig) — the "Fun" in Learn & Fun.
 
 10. **"Where to stand" (owner idea, 2026-11-14).** Two layers. (A) From data NovaCast already has: the lake outline + current wind + time of day → mark the windblown bank, points/coves, shaded bank, and mapped inlets/dam, each with a one-line reason. Free and deterministic; it can't see trees, docks or walkable bank, and must say so. (B) Optional "Ask the AI to look at this lake": send the satellite image to the vision model for docks, laydowns, open bank vs. brush, weed edges. Costs per use, imagery may be old; label it "from a satellite photo, check when you get there". Depends on #3 (satellite view) and the AI key. Build A before B.
 
@@ -220,6 +220,13 @@ For any non-trivial change: **(1) inspect** what already exists (implemented/par
   - **Bug fixed:** after a town/place search the photo cards were empty (they required the phone's own location). They now use the search point.
   - **Bug fixed:** the "Search point" and "Drive" map buttons overlapped; they now sit in one row.
   - Tests: names2 suite (Pacific, MO: cards after search, vector map loads, creek "Closest point"), all mock suites (recon allows the extra lookup; slow waits for the second progress message, which was a timing race in the test), live bankmap/picked/trip/look2/three/drive/game. **Phone check needed.**
+- **"Live bait" wording + game finished (owner, 2026-11-26: "fix the 'live bait too'… and finish the games"):**
+  - "Live bait too" → **"Live bait"** in Cast, the Conditions box, Gear Grab and Trip Planner.
+  - Rig It Right grew from 8 to **13 levels**, so every fish and reel in the app has one: smallmouth Ned rig, fly rod nymph under an indicator, bass wacky rig, bass Carolina rig, crappie slip bobber over deep brush.
+  - The catfish level now uses a 1–2 oz sinker and a 2/0–4/0 circle hook, matching `getRigPlan` (it said 1/2 oz before).
+  - Finish screen: "🏆 All 13 rigs done!" plus "Play again from level 1"; after a correct last level, a button jumps to any level not done yet.
+  - Rig It Right is the only game; no other games exist or were planned in the feature list.
+  - Tests: logic for all 13 levels, a play-through of all 13 → finish banner → reset, game suite + bait/nws/smoke/bank/issues/regroup/trip/three.
 - **Ready-to-share check (owner: "double check to see if it's ready for me to share it", 2026-11-25):** a stranger's walkthrough as a fresh phone in Denver and Chico (Recon → card → Fish Here → Cast, Coach, Gear Grab, Learn & Fun, Tacklebox, wizard): no page errors, water and public-land pins in both, and in Chico the weather filled in via the **National Weather Service fallback while Open-Meteo answered 429** (first live proof of that fallback). Fixed: missing tab icon (`/vite.svg`), missing home-screen icons (`icon-192/512.png`, `apple-touch-icon.png`, new fish-over-water icon in `public/favicon.svg`), added a text-message/social link preview (`og:*` tags + `public/og-image.png`), St. Louis/Missouri-only wording in Learn & Fun tips made nationwide (curated St. Louis lake tips unchanged), and the workspace header now carries Recon's public-land answer instead of always "Access unknown". Known and fine: the `#admin` screen exists, but Firestore rules deny all writes, so it can't change data.
 - **Priority 8 (paywall feedback collection)** — Not started.
 

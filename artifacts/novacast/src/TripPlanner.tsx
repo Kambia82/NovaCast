@@ -112,7 +112,7 @@ export default function TripPlanner({ onBack, curated, onFishHere, savedGear = [
           <div className="flex flex-wrap gap-1.5 mb-2">{REELS.map(([v, l]) => <button key={v} onClick={() => update(i, { reel: a.reel === v ? null : v })} className={pill(a.reel === v)}>{l}</button>)}</div>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => update(i, { liveBait: false })} className={pill(!a.liveBait)}>Artificial lures</button>
-            <button onClick={() => update(i, { liveBait: true })} className={pill(a.liveBait)}>Live bait too</button>
+            <button onClick={() => update(i, { liveBait: true })} className={pill(a.liveBait)}>Live bait</button>
           </div>
         </div>
       ))}
