@@ -309,10 +309,13 @@ export function getLures(sky: string, water: string, temp: string, fish: string,
     { name: 'Small Wax Worm / Red Worm on Jig', reason: isCold ? 'Cold water bluegill are slow. Drop a tiny worm straight down.' : 'Simple and effective. Drop it near any visible cover.', score: (isCold ? 3 : 0) + 2, for: ['bluegill'], talkingPoint: 'Wax worms and red worms are bluegill candy. When the water is cold and fish won\'t chase, a worm right in their face is irresistible.', technique: 'Tip a tiny jig head with a wax worm. Drop it straight down next to any cover. Barely move it. When you feel a tiny tap, lift gently.', isBold: false },
   ];
 
+  // Cold water: fish rarely come up for a surface lure, whatever the time of day.
+  const SURFACE = /buzzbait|topwater|popper|frog|walking bait|spook/i;
+  const adj = (l: Lure) => l.score - (isCold && SURFACE.test(l.name) ? 5 : 0);
   const relevant = ALL_LURES
     .filter(l => l.for.includes(fish))
     .filter(l => liveBait || usesBaitAnyway(fish) || !isLiveBait(l.name))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => adj(b) - adj(a));
 
   const result = relevant.slice(0, 3);
   if (result.length < 2 && !result.find(r => r.name.includes('Ned'))) {

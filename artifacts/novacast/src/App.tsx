@@ -5,6 +5,8 @@ import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon, { ACCESS_WORDS } from './NovaCastRecon';
 import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
+import WhyPlan, { OutlookBadge } from './WhyPlan';
+import { explainPlan, todayOutlook, seasonNow } from './data/explain';
 import BankMap from './BankMap';
 import RigCheck, { rigQuestion } from './RigCheck';
 import TripPlanner from './TripPlanner';
@@ -15,7 +17,7 @@ import NovaCastVoiceCoach from './NovaCastVoiceCoach';
 import type { CoachContext } from './NovaCastVoiceCoach';
 import { CatchLogForm, describeConditions } from './NovaCastCatchLog';
 import type { CatchDefaults } from './NovaCastCatchLog';
-import { fetchWeatherAutoFill, lastKnownPosition, getPositionForWeather } from './lib/weather';
+import { fetchWeatherAutoFill, lastKnownPosition, getPositionForWeather, type WeatherAutoFill } from './lib/weather';
 import { saveTodayWater, readTodayWater, clearTodayWater, readOnLine, saveOnLine } from './lib/todayWater';
 import { getStartingBank, getCastPlan, getRigPlan } from './data/onTheBank';
 import { daySlots, slotAt } from './lib/astro';
@@ -128,6 +130,24 @@ export default function App() {
   const [openAdapt, setOpenAdapt] = useState<string | null>(null);
   const [mode, setMode] = useState<PlanMode>('plan');
   const [windFromDeg, setWindFromDeg] = useState<number | null>(null);
+  const [weatherTempF, setWeatherTempF] = useState<number | null>(null);
+  // Home "Today" card: weather at the last known spot (no location prompt unless tapped).
+  const [homeWx, setHomeWx] = useState<{ at: number; lat: number; wx: WeatherAutoFill } | null>(() => {
+    try { const v = JSON.parse(sessionStorage.getItem('novacast_home_wx') || 'null'); return v && Date.now() - v.at < 30 * 60e3 ? v : null; } catch { return null; }
+  });
+  const [homeWxState, setHomeWxState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const loadHomeWx = useCallback(async (ask: boolean) => {
+    const pos = ask ? await getPositionForWeather() : lastKnownPosition();
+    if (!pos) { if (ask) setHomeWxState('failed'); return; }
+    setHomeWxState('loading');
+    try {
+      const wx = await fetchWeatherAutoFill(pos.lat, pos.lon);
+      const v = { at: Date.now(), lat: pos.lat, wx };
+      setHomeWx(v); setHomeWxState('idle');
+      try { sessionStorage.setItem('novacast_home_wx', JSON.stringify(v)); } catch { /* ignore */ }
+    } catch { setHomeWxState('failed'); }
+  }, []);
+  useEffect(() => { if (view === 'discovery' && !homeWx) loadHomeWx(false); }, [view, homeWx, loadHomeWx]);
   const [onLine, setOnLineState] = useState<string>(() => readOnLine());
   const [otherLure, setOtherLure] = useState('');
   const [coachOpen, setCoachOpen] = useState(false);
@@ -183,6 +203,7 @@ export default function App() {
     setCoachOpen(false);
     setShowMore(false);
     setWindFromDeg(null);
+    setWeatherTempF(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -208,6 +229,7 @@ export default function App() {
         setWeatherLoaded(wx.summary);
         setWeatherSummary(wx.summary);
         setWindFromDeg(wx.windFromDeg);
+        setWeatherTempF(wx.tempF);
       } catch { setWeatherLoaded("Couldn't load weather. Fill in manually."); }
       setWeatherLoading(false);
     };
@@ -363,6 +385,38 @@ export default function App() {
             <button onClick={() => { clearTodayWater(); setOnLineState(''); setState(s => ({ ...s })); }} className="w-full text-center text-[11px] text-[#4A6878] hover:text-[#7CCBE8] mt-2 bg-transparent border-none cursor-pointer">
               Not today, forget it
             </button>
+          </div>
+        );
+      })()}
+
+      {(() => {
+        const season = seasonNow(MONTH, homeWx?.lat ?? lastKnownPosition()?.lat);
+        const wx = homeWx?.wx;
+        const hour = new Date().getHours();
+        const timeNow = hour < 5 || hour >= 21 ? 'night' : hour < 8 ? 'dawn' : hour < 11 ? 'morning' : hour < 14 ? 'midday' : hour < 18 ? 'afternoon' : 'evening';
+        const look = wx ? todayOutlook({ time: timeNow, sky: wx.sky, water: null, temp: wx.temp, wind: wx.wind, pressure: wx.pressure, fish: null, month: MONTH, tempF: wx.tempF }) : null;
+        return (
+          <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4 mb-3" data-testid="today-card">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold">{currentMonth} · {season.title}</div>
+              {look && <OutlookBadge rating={look.rating} />}
+            </div>
+            <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-tight mb-2">What fish are doing now</div>
+            <ul className="m-0 pl-4 space-y-1 text-[13px] text-[#A8C8D8] leading-relaxed">
+              {season.lines.map(l => <li key={l}>{l}</li>)}
+            </ul>
+            {season.note && <div className="text-[11px] text-[#7A98A8] mt-2">{season.note}</div>}
+            {wx && look ? (
+              <div className="mt-3 pt-3 border-t border-[#1A3346] text-[12px] text-[#A8C8D8] leading-relaxed">
+                <span className="text-[#C8E4F0] font-semibold">Right now: </span>{wx.summary}.
+                {look.reasons.length > 0 && <span className="block mt-1">{look.reasons.join(' · ')}</span>}
+                <span className="block text-[11px] text-[#4A6878] mt-1">A rule of thumb from the weather near your last spot, not a promise. Cast shows the why for your water.</span>
+              </div>
+            ) : (
+              <button onClick={() => loadHomeWx(true)} disabled={homeWxState === 'loading'} className="mt-3 text-[12px] text-[#7CCBE8] underline underline-offset-2 bg-transparent border-none cursor-pointer p-0">
+                {homeWxState === 'loading' ? 'Checking today\'s weather…' : homeWxState === 'failed' ? 'Couldn\'t get the weather. Try again' : 'See today\'s fishing outlook'}
+              </button>
+            )}
           </div>
         );
       })()}
@@ -692,6 +746,9 @@ export default function App() {
     const coachOpener = mode === 'bank'
       ? `Coach on${nameForSpeech ? ` at ${nameForSpeech}` : ''}. ${startBank.headline}. ${onLine && cast ? `You've got ${onLine} on. ${cast.castWhere}` : `Tie on ${plan[0]?.lure ?? 'your Plan A lure'}.`} Ask me anything.`
       : undefined;
+    const explainIn = { time, sky, water, temp, wind, pressure, fish, reel: state.reel, month: MONTH, tempF: weatherTempF, startHeadline: startBank.headline, planA: plan[0]?.lure ?? null };
+    const whyRows = isSkipped ? [] : explainPlan(explainIn);
+    const outlook = todayOutlook(explainIn);
     const coachContext: CoachContext = {
       ...buildCoachContext(plan),
       onLine: onLine || undefined,
@@ -803,6 +860,7 @@ export default function App() {
           )}
           {regs && <div className="bg-[rgba(252,129,129,0.06)] border border-[rgba(252,129,129,0.2)] rounded-xl px-3 py-2.5 text-xs text-[#FC8181]">{regs}</div>}
           {troutRiverHint}
+          <WhyPlan rows={whyRows} outlook={outlook} />
 
           {/* 1 · Where to start */}
           <div className={card}>
@@ -1010,6 +1068,7 @@ export default function App() {
 
     return (
       <div className="animate-slide-in space-y-3 pb-6">
+        <WhyPlan rows={whyRows} outlook={outlook} defaultOpen />
 
         {/* Maps + special regs */}
         {/* Directions only to a water the angler actually picked (Recon or a curated lake), never to their own GPS spot. */}
