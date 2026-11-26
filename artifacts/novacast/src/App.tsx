@@ -5,6 +5,7 @@ import NovaCastTacklebox from './NovaCastTacklebox';
 import NovaCastRecon, { ACCESS_WORDS } from './NovaCastRecon';
 import type { SelectedWater } from './NovaCastRecon';
 import ConditionsPanel from './ConditionsPanel';
+import RigItRight from './RigItRight';
 import { seasonNow } from './data/explain';
 import BankMap from './BankMap';
 import RigCheck, { rigQuestion } from './RigCheck';
@@ -78,7 +79,7 @@ interface WizardState {
   waterGeometry?: any;
 }
 
-type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'trip' | 'coach';
+type AppView = 'discovery' | 'wizard' | 'workspace' | 'recon' | 'walmartrun' | 'trip' | 'coach' | 'play';
 type WorkspaceTab = 'recommendations' | 'learn' | 'tacklebox';
 /** 'bank' = at the water now (short steps); 'plan' = planning ahead (full detail). */
 type PlanMode = 'bank' | 'plan';
@@ -134,6 +135,8 @@ export default function App() {
   const [askToday, setAskToday] = useState<{ water: SelectedWater; coach: boolean } | null>(null);
   /** Which Learn & Fun tab to open (e.g. "weather" from "Why these lures?"). */
   const [learnTab, setLearnTab] = useState('reels');
+  /** Which rig lesson to open in Learn → Rigs (from Play's "Learn this rig"). */
+  const [learnRig, setLearnRig] = useState<string | null>(null);
   const [onLine, setOnLineState] = useState<string>(() => readOnLine());
   const [otherLure, setOtherLure] = useState('');
   const [coachOpen, setCoachOpen] = useState(false);
@@ -407,9 +410,9 @@ export default function App() {
           <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Shopping List</div>
           <div className="text-xs text-[#4A6878] leading-relaxed">What to buy for today's plan, plus anything you saved.</div>
         </button>
-        <button onClick={() => { setLearnTab('reels'); setView('workspace'); setActiveTab('learn'); }} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+        <button onClick={() => { setLearnTab('reels'); setLearnRig(null); setView('workspace'); setActiveTab('learn'); }} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
           <BookOpen className="w-6 h-6 text-[#7CCBE8] mb-5" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Learn &amp; Fun</div>
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Learn</div>
           <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">How To</div>
           <div className="text-xs text-[#4A6878] leading-relaxed">Knots, rigs, line, reels, fly fishing, fixes.</div>
         </button>
@@ -418,6 +421,14 @@ export default function App() {
           <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Tacklebox</div>
           <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">My Stuff</div>
           <div className="text-xs text-[#4A6878] leading-relaxed">Your gear, saved picks and catches.</div>
+        </button>
+        <button onClick={() => { setView('play'); window.scrollTo({ top: 0 }); }} data-testid="play-tile" className="col-span-2 text-left bg-[linear-gradient(135deg,rgba(0,229,199,0.12),rgba(30,127,216,0.12))] border border-[rgba(0,229,199,0.4)] hover:border-[rgba(0,229,199,0.7)] rounded-2xl p-5 cursor-pointer transition-all flex items-center gap-4">
+          <span className="text-3xl">🎮</span>
+          <span>
+            <span className="block font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Play</span>
+            <span className="block text-[10px] uppercase tracking-[2px] text-[#00e5c7] font-semibold mt-1 mb-1.5">Rig It Right</span>
+            <span className="block text-xs text-[#4A6878] leading-relaxed">Rig it, cast it, catch it: a fishing game for 13 rigs.</span>
+          </span>
         </button>
       </div>
 
@@ -1342,7 +1353,7 @@ export default function App() {
         )}
         {activeTab === 'learn' && (
           <div className="-mx-4">
-            <NovaCastReference onClose={() => setActiveTab('recommendations')} inline initialTab={learnTab} today={{ temp: state.temp, pressure: state.pressure, sky: state.sky, time: state.time, wind: state.wind, water: state.water }} />
+            <NovaCastReference onClose={() => setActiveTab('recommendations')} inline initialTab={learnTab} rigId={learnRig} today={{ temp: state.temp, pressure: state.pressure, sky: state.sky, time: state.time, wind: state.wind, water: state.water }} />
           </div>
         )}
         {activeTab === 'tacklebox' && (
@@ -1429,6 +1440,16 @@ export default function App() {
       {view === 'walmartrun' && renderWalmartRun()}
 
       {view === 'coach' && renderCoach()}
+      {view === 'play' && (
+        <div className="animate-fade-up pt-4 pb-6">
+          <button onClick={() => setView('discovery')} className="flex items-center gap-1 text-[#4A6878] hover:text-[#7CCBE8] text-xs transition-colors bg-transparent border-none cursor-pointer mb-4">
+            <ChevronLeft className="w-3.5 h-3.5" /> Back
+          </button>
+          <div className="font-display text-[28px] tracking-[2px] text-[#BAE8FF] leading-none mb-1">Play: Rig It Right</div>
+          <div className="text-[12px] text-[#7A98A8] mb-4">Rig it, cast it, catch it. Stuck? Each level links to its lesson in Learn.</div>
+          <RigItRight onLearn={id => { setLearnTab('rigs'); setLearnRig(id); setView('workspace'); setActiveTab('learn'); window.scrollTo({ top: 0 }); }} />
+        </div>
+      )}
 
       {view === 'trip' && (
         <TripPlanner onBack={() => setView('recon')} curated={waterBodies} onFishHere={fishHere}

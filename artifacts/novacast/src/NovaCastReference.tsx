@@ -9,7 +9,7 @@ import { X, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BACKLASH_PREVENTION, BACKLASH_RECOVERY, TROUBLE_TOPICS, TACTICAL_ADAPTATIONS } from './data/troubleshooting';
 import type { TroubleStep } from './data/troubleshooting';
 import { weatherGuide } from './data/explain';
-import RigItRight from './RigItRight';
+import RigGuide from './RigGuide';
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 
@@ -603,7 +603,7 @@ const STORES = [
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
 
-export default function NovaCastReference({ onClose, inline = false, initialTab = 'reels', today = null as Record<string, string | null> | null }) {
+export default function NovaCastReference({ onClose, inline = false, initialTab = 'reels', today = null as Record<string, string | null> | null, rigId = null as string | null }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const [expanded, setExpanded] = useState(null);
@@ -613,7 +613,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
   const toggle = (key) => setExpanded(expanded === key ? null : key);
 
   const TABS = [
-    { key: 'game',      label: '🎮 Rig It Right' },
+    { key: 'rigs',      label: '🪢 Rigs' },
     { key: 'reels',     label: '🎣 Reels' },
     { key: 'lures',     label: '🪝 Lures' },
     { key: 'line',      label: '🧵 Line' },
@@ -1178,8 +1178,8 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: inline ? '8px' : '24px', paddingBottom: '16px', borderBottom: '1px solid #1A3346', marginBottom: '16px' }}>
         <div>
-          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: '#BAE8FF' }}>Learn &amp; Fun</div>
-          <div style={{ fontSize: '12px', color: '#4A6878' }}>How-tos, fixes and a game. No experience needed.</div>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: '#BAE8FF' }}>Learn</div>
+          <div style={{ fontSize: '12px', color: '#4A6878' }}>How-tos, rigs and fixes. No experience needed.</div>
         </div>
         {onClose && !inline && (
           <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#4A6878', cursor: 'pointer' }}>
@@ -1187,22 +1187,6 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
           </button>
         )}
       </div>
-
-      {/* The game, up front so it's easy to find */}
-      {activeTab !== 'game' && (() => {
-        let doneN = 0;
-        try { const v = JSON.parse(localStorage.getItem('novacast_rig_game') || '[]'); doneN = Array.isArray(v) ? v.length : 0; } catch { /* ignore */ }
-        return (
-          <button onClick={() => setActiveTab('game')} data-testid="play-card" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', marginBottom: '14px', borderRadius: '16px', border: '1.5px solid rgba(0,229,199,0.45)', background: 'linear-gradient(135deg, rgba(0,229,199,0.14), rgba(30,127,216,0.12))', cursor: 'pointer' }}>
-            <span style={{ fontSize: '30px' }}>🎮</span>
-            <span style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: '#E8F4FA' }}>Play: Rig It Right</span>
-              <span style={{ display: 'block', fontSize: '12px', color: '#A8C8D8' }}>Rig it, cast it, catch it. {doneN > 0 ? `${doneN} of 13 caught.` : '13 fish to catch.'}</span>
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#00e5c7' }}>Play ›</span>
-          </button>
-        );
-      })()}
 
       {/* Main tabs */}
       <TabBar tabs={TABS} active={activeTab} onSelect={setActiveTab} />
@@ -1214,7 +1198,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
       {activeTab === 'fly'       && <FlyTab />}
       {activeTab === 'trouble'   && <TroubleTab />}
       {activeTab === 'weather'   && <WeatherTab />}
-      {activeTab === 'game'      && <RigItRight />}
+      {activeTab === 'rigs'      && <RigGuide openId={rigId} />}
       {activeTab === 'inventory' && <InventoryTab />}
       {activeTab === 'stores'    && <StoresTab />}
     </div>

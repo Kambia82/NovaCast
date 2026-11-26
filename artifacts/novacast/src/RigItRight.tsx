@@ -21,7 +21,7 @@ type Phase = 'rig' | 'cast' | 'fish' | 'fight' | 'caught' | 'rigFail';
 const BANK_X = 58, WATER_Y = 112, FAR_X = 345;
 const xForPower = (p: number) => BANK_X + 12 + (p / 100) * (FAR_X - BANK_X - 12);
 
-export default function RigItRight() {
+export default function RigItRight({ onLearn }: { onLearn?: (rigId: string) => void } = {}) {
   const [idx, setIdx] = useState(() => { const d = readList(); const i = LEVELS.findIndex(l => !d.includes(l.id)); return i < 0 ? 0 : i; });
   const [done, setDone] = useState<string[]>(readList);
   const [stars, setStars] = useState<Record<string, number>>(readStars);
@@ -322,6 +322,7 @@ export default function RigItRight() {
         <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold">Level {idx + 1} of {LEVELS.length} · {level.fish} · {play.reel === 'fly' ? 'fly rod' : play.reel}</div>
         <div className="font-display text-xl tracking-wide text-[#C8E4F0] leading-tight mt-1">{level.title}</div>
         <div className="text-[13px] text-[#A8C8D8] leading-relaxed mt-1">{level.situation}</div>
+        {onLearn && <button onClick={() => onLearn(level.id)} className="mt-2 text-[13px] font-semibold text-[#E6B45A] underline underline-offset-2">📖 Learn this rig first</button>}
         <div className="flex gap-3 mt-2 text-[11px] font-semibold">
           {(['rig', 'cast', 'fish'] as const).map((s, i) => {
             const cur = phase === s || (s === 'fish' && (phase === 'fight' || phase === 'rigFail')) || (s === 'rig' && false);
@@ -371,12 +372,12 @@ export default function RigItRight() {
               needClose
                 ? <button onClick={closeBail} className={`${btn} col-span-2 bg-[#E6B45A] text-[#1a1206]`}>Close the bail</button>
                 : <button onClick={() => { setBailOpen(true); say('Bail open, finger on the line. Now press and hold to swing, let go to cast.'); }} disabled={bailOpen || lureX !== null}
-                    className={`${btn} border border-[#1A3346] ${bailOpen ? 'text-[#5BD38C]' : 'text-[#BAE8FF]'}`}>{bailOpen ? '✓ Bail open' : 'Open the bail'}</button>
+                    className={`${btn} ${bailOpen ? 'border border-[#1A3346] text-[#5BD38C]' : 'col-span-2 bg-[#1E7FD8] text-white'}`}>{bailOpen ? '✓ Bail open' : 'Step 1: Open the bail'}</button>
             )}
             {play.reel === 'baitcaster' && thumbOpen && (
               <button onClick={() => { if (thumbed.current) return; thumbed.current = true; setThumbOpen(false); judgeCast(lastPower.current); }} className={`${btn} col-span-2 bg-[#D9534F] text-white animate-pulse`}>👍 THUMB!</button>
             )}
-            {!needClose && !thumbOpen && (
+            {!needClose && !thumbOpen && (play.reel !== 'spinning' || bailOpen || lureX !== null) && (
               <button
                 onPointerDown={startCharge} onPointerUp={release} onPointerLeave={release} onContextMenu={e => e.preventDefault()}
                 disabled={lureX !== null}
