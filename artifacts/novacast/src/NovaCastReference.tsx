@@ -613,6 +613,7 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
   const toggle = (key) => setExpanded(expanded === key ? null : key);
 
   const TABS = [
+    { key: 'game',      label: '🎮 Rig It Right' },
     { key: 'reels',     label: '🎣 Reels' },
     { key: 'lures',     label: '🪝 Lures' },
     { key: 'line',      label: '🧵 Line' },
@@ -620,7 +621,6 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
     { key: 'fly',       label: '🪶 Fly' },
     { key: 'trouble',   label: '🛠️ Fix It' },
     { key: 'weather',   label: '🌦️ Read the Weather' },
-    { key: 'game',      label: '🎮 Rig It Right' },
     { key: 'inventory', label: '📦 Starter Kit' },
     { key: 'stores',    label: '🛒 Where to Buy' },
   ];
@@ -1178,8 +1178,8 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: inline ? '8px' : '24px', paddingBottom: '16px', borderBottom: '1px solid #1A3346', marginBottom: '16px' }}>
         <div>
-          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: '#BAE8FF' }}>Reference Guide</div>
-          <div style={{ fontSize: '12px', color: '#4A6878' }}>Everything you need to know — no assumed experience</div>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: '26px', letterSpacing: '2px', color: '#BAE8FF' }}>Learn &amp; Fun</div>
+          <div style={{ fontSize: '12px', color: '#4A6878' }}>How-tos, fixes and a game. No experience needed.</div>
         </div>
         {onClose && !inline && (
           <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#4A6878', cursor: 'pointer' }}>
@@ -1187,6 +1187,22 @@ export default function NovaCastReference({ onClose, inline = false, initialTab 
           </button>
         )}
       </div>
+
+      {/* The game, up front so it's easy to find */}
+      {activeTab !== 'game' && (() => {
+        let doneN = 0;
+        try { const v = JSON.parse(localStorage.getItem('novacast_rig_game') || '[]'); doneN = Array.isArray(v) ? v.length : 0; } catch { /* ignore */ }
+        return (
+          <button onClick={() => setActiveTab('game')} data-testid="play-card" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', marginBottom: '14px', borderRadius: '16px', border: '1.5px solid rgba(0,229,199,0.45)', background: 'linear-gradient(135deg, rgba(0,229,199,0.14), rgba(30,127,216,0.12))', cursor: 'pointer' }}>
+            <span style={{ fontSize: '30px' }}>🎮</span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: 'block', fontSize: '15px', fontWeight: 700, color: '#E8F4FA' }}>Play: Rig It Right</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#A8C8D8' }}>Build the right rig for each fish. {doneN > 0 ? `${doneN} of 13 done.` : '13 levels.'}</span>
+            </span>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#00e5c7' }}>Play ›</span>
+          </button>
+        );
+      })()}
 
       {/* Main tabs */}
       <TabBar tabs={TABS} active={activeTab} onSelect={setActiveTab} />
