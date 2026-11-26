@@ -249,3 +249,90 @@ export function powerAt(ms: number): number {
 export function starsFor(rigTries: number, castMisses: number, fishMisses: number): number {
   return Math.max(1, 3 - (rigTries > 1 ? 1 : 0) - (castMisses > 0 ? 1 : 0) - (fishMisses > 0 ? 1 : 0));
 }
+
+// ── Lessons (Learn → Rigs) ──────────────────────────────────────────────
+// Step by step, rod tip down. The Play game checks the same rigs.
+export const RIG_STEPS: Record<string, string[]> = {
+  'trout-worm': [
+    'Slide the bobber onto your line (or clip it on).',
+    'Tie a small baitholder hook, size 8, to the end of the line with an improved clinch knot.',
+    'Pinch one split shot onto the line about 10 inches above the hook. It keeps the worm down under the bobber.',
+    'Move the bobber so it sits 2½–3 feet above the hook.',
+    'Thread a 1-inch piece of nightcrawler onto the hook so the point is hidden.',
+  ],
+  'bass-texas': [
+    'Slide a 1/8–1/4 oz bullet weight onto the line, pointy end toward the rod.',
+    'Tie a 3/0 EWG worm hook to the end with a Palomar or improved clinch knot.',
+    'Push the hook point ¼ inch into the nose of the plastic worm and out the side.',
+    'Slide the worm up the hook until its nose covers the knot eye, and turn the hook around.',
+    'Push the point back into the worm so it just touches the plastic. Now it\'s weedless.',
+  ],
+  'crappie-jig': [
+    'Tie a 1/16 oz jighead to the end of the line with an improved clinch knot.',
+    'Thread a curly-tail grub onto the jighead, straight, with the tail curling up.',
+    'Optional: clip a small bobber 2–4 ft above it to hold it at one depth.',
+  ],
+  'bluegill-micro': [
+    'Tie a 1/32 oz micro jig to the end of the line.',
+    'Clip a small bobber 1–2 feet above the jig.',
+    'That\'s it. Light and small: bluegill have tiny mouths.',
+  ],
+  'cat-bottom': [
+    'Slide a 1–2 oz egg sinker onto the main line.',
+    'Slide on a plastic bead (it protects the knot from the sinker).',
+    'Tie a barrel swivel to the end of the main line. The sinker and bead now slide above it.',
+    'Tie about 18 inches of leader line to the other end of the swivel.',
+    'Tie a 2/0–4/0 circle hook to the end of the leader.',
+    'Put a chunk of cut bait or chicken liver on the hook.',
+  ],
+  'trout-powerbait': [
+    'Slide a small 1/8 oz egg sinker onto the main line.',
+    'Tie a small barrel swivel to the end. The sinker slides above it.',
+    'Tie 18–24 inches of leader line to the swivel.',
+    'Tie a small size 8 hook (or a size 10–14 treble) to the leader.',
+    'Mold a marble-size ball of PowerBait around the whole hook. It floats up off the bottom.',
+  ],
+  'bass-dropshot': [
+    'Tie a size 1 drop-shot hook with a Palomar knot, leaving a long tag end of 12–18 inches below it.',
+    'Turn the hook so the point faces up.',
+    'Hook a finesse worm through the very tip of its nose.',
+    'Clip the drop-shot weight onto the end of the tag line.',
+  ],
+  'trout-spinner': [
+    'Tie the Rooster Tail spinner straight to your line with an improved clinch knot.',
+    'Optional: tie a small swivel 1–2 ft above it to stop line twist.',
+    'No extra weight, no extra hook: the spinner has both.',
+  ],
+  'smallmouth-ned': [
+    'Tie the mushroom-shaped Ned jighead (1/10 oz) to the line.',
+    'Thread the short Ned plastic onto the hook just to the bend.',
+    'Leave the floating tail sticking up off the jighead.',
+  ],
+  'fly-nymph': [
+    'Tie a tapered leader to the end of your fly line, then add 2 feet of 5X tippet.',
+    'Put a strike indicator on the leader, about 1½ times the water depth above the fly.',
+    'Pinch a tiny split shot 8–12 inches above the end of the tippet.',
+    'Tie the Pheasant Tail nymph (size 16) to the end of the tippet.',
+  ],
+  'bass-wacky': [
+    'Tie a size 1 wacky hook to the end of the line.',
+    'Optional: roll an O-ring onto the middle of the stick worm.',
+    'Hook the worm right through the middle (through the O-ring if you used one), so both ends hang down.',
+    'No weight: it sinks slowly by itself.',
+  ],
+  'bass-carolina': [
+    'Slide a 1/2–3/4 oz egg sinker onto the main line.',
+    'Slide on a bead.',
+    'Tie a barrel swivel to the end of the main line.',
+    'Tie 2–3 feet of leader line to the swivel.',
+    'Tie a 3/0 EWG hook to the end of the leader.',
+    'Texas-rig a plastic lizard on the hook (point tucked back into the plastic).',
+  ],
+  'crappie-slip': [
+    'Tie a bobber stop onto the main line at the depth you want (10 ft above the jig for 10 ft deep).',
+    'Slide on a small bead, then the slip bobber.',
+    'Tie a 1/16 oz jighead to the end of the line.',
+    'Thread a curly-tail grub onto the jighead.',
+    'When you cast, the bobber slides down; in the water the jig sinks until the stop hits the bobber.',
+  ],
+};
