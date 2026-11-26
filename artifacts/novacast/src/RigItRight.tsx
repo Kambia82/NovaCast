@@ -29,6 +29,14 @@ export default function RigItRight() {
         Build the rig from the rod tip down. Tap a piece to add it to the line; tap it on the line to take it off. Then check it.
       </div>
 
+      {done.length === LEVELS.length && (
+        <div className="bg-[rgba(34,165,89,0.1)] border border-[rgba(34,165,89,0.45)] rounded-2xl p-4 mb-3" data-testid="rig-finished">
+          <div className="text-[#5BD38C] font-semibold text-sm">🏆 All {LEVELS.length} rigs done!</div>
+          <div className="text-[13px] text-[#C8E4F0] leading-relaxed mt-1">You can rig for bass, crappie, bluegill, catfish, smallmouth and trout, on a spinning reel or a fly rod. Tap any level to practice it again.</div>
+          <button onClick={() => { setDone([]); saveDone([]); go(0); }} className="mt-3 text-[12px] text-[#7CCBE8] underline underline-offset-2">Play again from level 1</button>
+        </div>
+      )}
+
       <div className="flex gap-1.5 flex-wrap mb-3" aria-label="Levels">
         {LEVELS.map((l, i) => (
           <button key={l.id} onClick={() => go(i)} aria-label={`Level ${i + 1}`}
@@ -81,8 +89,8 @@ export default function RigItRight() {
           {result.correct && idx < LEVELS.length - 1 && (
             <button onClick={() => go(idx + 1)} className="w-full mt-3 py-3 rounded-xl bg-[#1E7FD8] text-white text-sm font-semibold">Next rig →</button>
           )}
-          {result.correct && idx === LEVELS.length - 1 && done.length === LEVELS.length && (
-            <div className="text-[13px] text-[#5BD38C] mt-2 font-semibold">You've rigged all {LEVELS.length}. Nice work.</div>
+          {result.correct && idx < LEVELS.length - 1 ? null : result.correct && done.length < LEVELS.length && (
+            <button onClick={() => go(LEVELS.findIndex(l => !done.includes(l.id)))} className="w-full mt-3 py-3 rounded-xl bg-[#1E7FD8] text-white text-sm font-semibold">Go to a level you haven't done →</button>
           )}
         </div>
       )}

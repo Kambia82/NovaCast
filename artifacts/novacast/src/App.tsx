@@ -506,7 +506,7 @@ export default function App() {
           <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Bait</div>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => setLiveBait(false)} className={pill(!liveBait)}>Artificial lures</button>
-            <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait too</button>
+            <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait</button>
           </div>
         </div>
         <button onClick={() => loadWeather()} disabled={weatherLoading} className="w-full py-2.5 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs font-semibold">
@@ -897,7 +897,7 @@ export default function App() {
               <div className="text-[10px] uppercase tracking-[1.5px] text-[#4A6878] mb-1.5">Bait</div>
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => setLiveBait(false)} className={pill(!liveBait)}>Artificial lures</button>
-                <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait too</button>
+                <button onClick={() => setLiveBait(true)} className={pill(liveBait)}>Live bait</button>
               </div>
               {usesBaitAnyway(fish || '') && <div className="text-[11px] text-[#4A6878] mt-1.5">Catfish are caught on bait almost every time, so the plan uses bait either way.</div>}
             </div>

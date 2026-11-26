@@ -18,7 +18,7 @@ interface ConditionsPanelProps {
   defaultExpanded?: boolean;
   /** Summary line shown when the panel is closed (e.g. the weather). */
   summary?: string;
-  /** Artificial lures only (false) or live bait too (true). */
+  /** Artificial lures only (false) or live bait (true). */
   liveBait?: boolean;
   onLiveBait?: (v: boolean) => void;
 }
@@ -218,7 +218,7 @@ export default function ConditionsPanel({
             <div>
               <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-2">Bait</div>
               <div className="flex flex-wrap gap-1.5">
-                {[[false, 'Artificial lures'], [true, 'Live bait too']].map(([v, l]) => (
+                {[[false, 'Artificial lures'], [true, 'Live bait']].map(([v, l]) => (
                   <button key={String(v)} onClick={() => onLiveBait(v as boolean)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${liveBait === v ? 'bg-[rgba(186,232,255,0.15)] border-[rgba(186,232,255,0.4)] text-[#BAE8FF]' : 'bg-[#060b10] border-[#1A3346] text-[#4A6878] hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8]'}`}>
                     {l as string}
