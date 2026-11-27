@@ -35,7 +35,7 @@ export function fitFor(fish: string, w: TripWater, month: number): Fit {
   const winter = month >= 10 || month <= 2; // Nov–Mar: many states stock lakes with trout
   switch (fish) {
     case 'trout':
-      if (moving) return { fish, score: 2, why: 'trout usually live in cold rivers and creeks' };
+      if (moving) return { fish, score: 2, why: 'trout need cold, clear water: many rivers and creeks hold them, warm muddy ones don\'t' };
       if (winter && acres >= 5) return { fish, score: 1, why: 'some lakes are stocked with trout in winter: check your state\'s stocking list' };
       return { fish, score: 0, why: 'trout rarely live in warm ponds' };
     case 'smallmouth':
