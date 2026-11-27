@@ -694,6 +694,21 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const likelyFish = (w: OsmWaterBody) => FISH_CHIPS
     .filter(([f]) => (f === 'trout' || f === 'smallmouth') ? onFile(w, f) : fitsFish(w, f))
     .map(([, l]) => l.toLowerCase());
+  // The fish you filtered for, on every card, said honestly (on file / likely /
+  // worth checking / maybe) with the reason, so a Trout filter never shows
+  // cards that only talk about catfish.
+  const filterFit = (w: OsmWaterBody) => fishFilter.map(f => {
+    const c = w.curatedKey ? waterBodies.find(x => x.key === w.curatedKey) : null;
+    const fit = fitFor(f, {
+      id: w.id, name: w.name, kind: w.kind, acres: typeof w.areaAcres === 'number' ? w.areaAcres : null,
+      distanceMi: 0, lat: w.lat, lon: w.lon, speciesOnFile: c?.species,
+    }, month);
+    const label = FISH_CHIPS.find(([k]) => k === f)?.[1] ?? f;
+    const picky = f === 'trout' || f === 'smallmouth';
+    const word = fit.score >= 3 ? 'on file here' : fit.score === 2 ? (picky ? 'worth checking' : 'likely') : fit.score === 1 ? 'maybe' : 'unlikely';
+    return { f, text: `${label}: ${word}`, why: fit.why, good: fit.score >= 2 };
+  });
+  const otherLikely = (w: OsmWaterBody) => likelyFish(w).filter(n => !fishFilter.some(f => f === n || (f === 'bass' && n === 'bass')));
   const isSaved = (w: OsmWaterBody) => spots.some(sp => spotKey(sp.lat, sp.lon) === spotKey(w.lat, w.lon));
   const passes = (w: OsmWaterBody) => {
     if (listFilter === 'streams' && !w.isStream) return false;
@@ -1593,7 +1608,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                 <div className="p-3">
                   <div className="text-[14px] font-semibold text-[#E8F4FA] leading-snug line-clamp-2">{displayName(w)}</div>
                   <div className="text-[11px] text-[#7CCBE8] mt-1">{distOf(w).toFixed(1)} mi · {w.isStream ? (/river/i.test(w.kind) ? 'river' : 'creek') : sizeWords(typeof w.areaAcres === 'number' ? w.areaAcres : null, w.kind)}</div>
-                  {fish.length > 0 && <div className="text-[11px] text-[#A8C8D8] mt-1">Likely: {fish.slice(0, 3).join(', ')}</div>}
+                  {filterFit(w).map(ff => (
+                    <div key={ff.f} data-testid="fish-fit" className={`text-[11px] mt-1 leading-snug ${ff.good ? 'text-[#5BD38C]' : 'text-[#F0C05A]'}`}>🎯 {ff.text}<span className="block text-[10px] text-[#7A98A8]">{ff.why.charAt(0).toUpperCase() + ff.why.slice(1)}</span></div>
+                  ))}
+                  {(fishFilter.length ? otherLikely(w) : fish).length > 0 && <div className="text-[11px] text-[#A8C8D8] mt-1">{fishFilter.length ? 'Also likely' : 'Likely'}: {(fishFilter.length ? otherLikely(w) : fish).slice(0, 3).join(', ')}</div>}
                 </div>
               </button>
             );
@@ -1788,8 +1806,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
                   {typeof w.areaAcres === 'number' && w.areaAcres > 0 && <> · approx. {w.areaAcres < 10 ? w.areaAcres.toFixed(1) : Math.round(w.areaAcres)} acres</>}
                   {w.isStream && typeof w.lengthMi === 'number' && <> · {w.lengthMi} mi nearby</>}
                 </div>
-                {(() => { const f = likelyFish(w); const a = accessHint[w.id]; return (f.length > 0 || a === 'public') && (
-                  <div className="text-[11px] text-[#A8C8D8] mt-0.5">{a === 'public' && <span className="text-[#5BD38C] font-semibold">Public land ✓ </span>}{f.length > 0 && <>Likely: {f.slice(0, 3).join(', ')}</>}</div>
+                {filterFit(w).map(ff => (
+                  <div key={ff.f} className={`text-[11px] mt-0.5 ${ff.good ? 'text-[#5BD38C]' : 'text-[#F0C05A]'}`}>🎯 {ff.text}</div>
+                ))}
+                {(() => { const f = fishFilter.length ? otherLikely(w) : likelyFish(w); const a = accessHint[w.id]; return (f.length > 0 || a === 'public') && (
+                  <div className="text-[11px] text-[#A8C8D8] mt-0.5">{a === 'public' && <span className="text-[#5BD38C] font-semibold">Public land ✓ </span>}{f.length > 0 && <>{fishFilter.length ? 'Also likely' : 'Likely'}: {f.slice(0, 3).join(', ')}</>}</div>
                 ); })()}
               </div>
               <div className="text-xs text-[#7CCBE8] shrink-0 ml-2">{distOf(w).toFixed(1)} mi</div>
