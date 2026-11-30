@@ -40,6 +40,8 @@ Rules:
 
 ### Current focus (set 2026-11-13)
 
+**One place (owner, 2026-11-30):** every NovaCast/FishINtuition session is consolidated into this repo; `STATUS.md` is the owner's single summary (sessions table, decisions, what's waiting). This web app is primary; the Kotlin repo is reference only. The game is on hold.
+
 **Phase 0 — get the server side live and field-tested** (Priorities 1, 5, 7). **Phase 1, the FishINtuition rename of everything users see, is done (2026-11-15, owner said yes ahead of the phone tests).** Internal `NovaCast*` names stay for now.
 1. ✅ PR #3 merged to `main` (2026-11-13).
 2. ✅ **`nearbyWater` deployed** in run #39 (2026-11-13): "Successful update operation", live at `https://us-central1-novacast-26e4c.cloudfunctions.net/nearbyWater`; cleanup policy configured. `coach` failed only because the `ANTHROPIC_API_KEY` secret doesn't exist yet (expected, non-blocking). Not yet confirmed working from a phone. (The Cloud Build failures CI printed are old, Oct 21–22, for an unrelated `weather` function; the log step should be narrowed to the current run's builds.)
