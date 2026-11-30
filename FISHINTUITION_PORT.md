@@ -21,6 +21,8 @@ This is an additive port, not a rewrite. Do not replace NovaCast screens with pr
 | Platforms | Web + **iOS App Store + Google Play**. One codebase: wrap the Vite build with **Capacitor**. Do not start a separate native app. |
 | Voice coach | **Real AI**, not scripted. Grounded in actual app context (blueprint §11). Built in PR #3 (see phase 7). |
 | Personal touches | Keep (see list below — Kristina to confirm/extend). |
+| Primary app (2026-11-30) | **This web app.** The Kotlin repo `Kambia82/FishINtuition` is a reference for look and native voice only (identical copy in `reference/fishintuition/`). Supersedes the 2026-11-27 audit's Kotlin-first suggestion. All sessions consolidated into `STATUS.md`. |
+| Google Play app ID | **Open.** Decide before the first upload; suggested `com.fishintuition.app` (not the prototype's `com.aistudio.novacast.wtrqkx`). |
 
 ### Open — default unless Kristina says otherwise
 
