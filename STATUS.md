@@ -10,10 +10,12 @@
 
 ## Live now (fishintuition.web.app)
 
-Home: **Recon** (find & plan) · **Cast** (I'm here) · **Coach** (help me) · **Gear Grab** (shopping list) · **Learn** (how to) · **Tacklebox** (my stuff) · **🎮 Play**. One seasonal line under the month.
+Home screen (2026-12-03, owner: "everything's hidden behind another choice"): **Find Water** (opens straight to the map of water around you) · **Cast** (I'm here) · **Drive** (map follows you, water nearby with Go / Save) · **Plan a Day** (Game Plan) · **Trip** (with friends) · **Coach** · **Gear Grab** · **Learn** · **Tacklebox** · **Play**.
 
-- **Recon:** water near you anywhere in the US (lakes, ponds, rivers, creeks). Google-like street map by default, plus Satellite and Dark. Filter chips (fish, public land, size, distance, lakes vs. rivers), pins colored by public land, photo cards, pull-up list. Tap or long-press any water. Directions, "Can I fish here?", Fish Here, Save to My Spots. Drive mode follows you and loads new water every few miles. Plan ahead: Trip Planner (2–4 anglers) and Game Plan (step by step).
-- **Cast:** asks if you're at the last lake first. Where to start (from the wind, with the bank in gold on a lake map), what's on your line, how to rig it, how to fish it, what to switch to. Artificial lures by default, Live bait as a choice.
+Changed 2026-12-03 after the owner's phone test: every pin on the map has a name ("Pond off McNamee Rd" for unnamed ones; names hide when zoomed far out); no more "Browse the map" step; Cast leads with **Tie this on: Plan A** and shows how to fish it right away ("Tied on something else?" is underneath).
+
+- **Recon:** water near you anywhere in the US (lakes, ponds, rivers, creeks). Google-like street map by default, plus Satellite and Dark. Filter chips (fish, public land, size, distance, lakes vs. rivers), pins colored by public land, photo cards, pull-up list. Tap or long-press any water. Directions, "Can I fish here?", Fish Here, Save to My Spots. Drive (its own home tile) follows you and lists water nearby with Go and Save. Plan a Day and Trip are their own home tiles too.
+- **Cast:** asks if you're at the last lake first. Where to start (from the wind, with the bank in gold on a lake map), **Tie this on** (Plan A first; anything else under "Tied on something else?"), how to rig it, how to fish it, what to switch to. Artificial lures by default, Live bait as a choice.
 - **Coach:** hands-free voice coach (built-in answers until the AI key exists), "Check my rig with a photo", "Use your own AI" (copy a ready message to ChatGPT, Claude or Gemini).
 - **Gear Grab:** checklist from today's plan, saved picks, where to buy.
 - **Learn:** 🪢 Rigs (13 rigs, step by step), reels, lures, line, knots, fly, Fix It, 🌦️ Read the Weather (why the conditions pick the lures).
