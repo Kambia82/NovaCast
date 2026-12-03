@@ -4,7 +4,9 @@ Plain-English summary for the owner. Updated 2026-11-18. The detailed notes live
 
 ## Live now (fishintuition.web.app)
 
-Home screen: **Recon** (find & plan: water, Trip Planner, plan for a day) · **Cast** (I'm here) · **Coach** (help me) · **Gear Grab** (shopping list + saved picks) · **Learn & Fun** · **Tacklebox**.
+Home screen (2026-12-03, owner: "everything's hidden behind another choice"): **Find Water** (opens straight to the map of water around you) · **Cast** (I'm here) · **Drive** (map follows you, water nearby with Go / Save) · **Plan a Day** (Game Plan) · **Trip** (with friends) · **Coach** · **Gear Grab** · **Learn** · **Tacklebox** · **Play**.
+
+Changed 2026-12-03 after the owner's phone test: every pin on the map has a name ("Pond off McNamee Rd" for unnamed ones; names hide when zoomed far out); no more "Browse the map" step; Cast leads with **Tie this on: Plan A** and shows how to fish it right away ("Tied on something else?" is underneath).
 
 
 - **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.

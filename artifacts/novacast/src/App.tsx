@@ -58,6 +58,7 @@ import {
   Navigation, Settings, Trash2, Droplets, Thermometer,
   Wind, Heart, MapPin, BookOpen, X, Info, Fish, ChevronLeft,
   Clock, FileText, ShoppingCart, ChevronDown, LifeBuoy, Headphones, Compass,
+  Car, Users, CalendarDays,
 } from 'lucide-react';
 
 
@@ -140,6 +141,7 @@ export default function App() {
   const [onLine, setOnLineState] = useState<string>(() => readOnLine());
   const [otherLure, setOtherLure] = useState('');
   const [coachOpen, setCoachOpen] = useState(false);
+  const [reconDrive, setReconDrive] = useState(false);
   const [reconStreams, setReconStreams] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [showSpotsMore, setShowSpotsMore] = useState(false);
@@ -149,6 +151,7 @@ export default function App() {
   const setLiveBait = (v: boolean) => { setLiveBaitState(v); try { localStorage.setItem('novacast_live_bait', v ? '1' : '0'); } catch { /* ignore */ } };
   const baitOk = (name: string, fish: string | null) => liveBait || usesBaitAnyway(fish || '') || !isLiveBait(name);
   const setOnLine = (lure: string) => { setOnLineState(lure); saveOnLine(lure); };
+  const [showOtherLures, setShowOtherLures] = useState(false);
 
   useEffect(() => {
     loadWaterBodies(); loadCustomLakes(); loadAdminLakes();
@@ -386,17 +389,35 @@ export default function App() {
       })()}
 
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => setView('recon')} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+        <button onClick={() => { setReconDrive(false); setView('recon'); }} data-testid="recon-tile" className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
           <MapPin className="w-6 h-6 text-[#7CCBE8] mb-5" />
-          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Recon</div>
-          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Find &amp; Plan</div>
-          <div className="text-xs text-[#4A6878] leading-relaxed">Find water, plan a trip with friends, plan for a day.</div>
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Find Water</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Map</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Lakes, ponds, rivers and creeks around you, on a map.</div>
         </button>
         <button onClick={() => startOnTheBank()} className="text-left bg-[#0c1822] border border-[rgba(230,180,90,0.25)] hover:border-[rgba(230,180,90,0.5)] rounded-2xl p-5 cursor-pointer transition-all">
           <Fish className="w-6 h-6 text-[#E6B45A] mb-5" />
           <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Cast</div>
           <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">I'm Here</div>
           <div className="text-xs text-[#4A6878] leading-relaxed">At the water: where to start, what to tie on, how to fish it.</div>
+        </button>
+        <button onClick={() => { setReconDrive(true); setView('recon'); }} data-testid="drive-tile" className="text-left bg-[#0c1822] border border-[rgba(230,180,90,0.25)] hover:border-[rgba(230,180,90,0.5)] rounded-2xl p-5 cursor-pointer transition-all">
+          <Car className="w-6 h-6 text-[#E6B45A] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Drive</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">On the Road</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Map follows you and shows water nearby. Tap one for a detour, or save it.</div>
+        </button>
+        <button onClick={() => setView('wizard')} data-testid="planday-tile" className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <CalendarDays className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Plan a Day</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">Game Plan</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Going later? Best times, lures to bring, shopping list.</div>
+        </button>
+        <button onClick={() => setView('trip')} data-testid="trip-tile" className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
+          <Users className="w-6 h-6 text-[#7CCBE8] mb-5" />
+          <div className="font-display text-lg tracking-wide text-[#C8E4F0] leading-none">Trip</div>
+          <div className="text-[10px] uppercase tracking-[2px] text-[#7CCBE8] font-semibold mt-1 mb-1.5">With Friends</div>
+          <div className="text-xs text-[#4A6878] leading-relaxed">Everyone picks their fish; we find water that suits you all.</div>
         </button>
         <button onClick={() => setView('coach')} className="text-left bg-[#0c1822] border border-[#1A3346] hover:border-[rgba(186,232,255,0.3)] rounded-2xl p-5 cursor-pointer transition-all">
           <Headphones className="w-6 h-6 text-[#7CCBE8] mb-5" />
@@ -709,12 +730,14 @@ export default function App() {
     const atWaterNow = pickedWater;
     const startBank = getStartingBank({ windFromDeg, wind, temp, sky, time, month: MONTH, waterKind: state.waterKind, fish });
     const nameForSpeech = locName && locName !== 'Your Current Spot' ? locName : '';
-    const lureInfo = onLine ? lures.find(l => l.name === onLine) : undefined;
-    const cast = onLine ? getCastPlan(onLine, mv.depthPct, state.reel) : null;
-    const rigLine = onLine ? getRigPlan(onLine, fish, state.reel) : null;
+    // Until the angler says otherwise, they're fishing Plan A: show how to fish it right away.
+    const lineNow = onLine || plan[0]?.lure || '';
+    const lureInfo = lineNow ? lures.find(l => l.name === lineNow) : undefined;
+    const cast = lineNow ? getCastPlan(lineNow, mv.depthPct, state.reel) : null;
+    const rigLine = lineNow ? getRigPlan(lineNow, fish, state.reel) : null;
     const rigA = plan[0] ? getRigPlan(plan[0].lure, fish, state.reel) : null;
-    const onLineIdx = plan.findIndex(p => p.lure === onLine);
-    const nextStep = onLine ? (onLineIdx >= 0 ? plan[onLineIdx + 1] : plan[0]) : plan[1];
+    const onLineIdx = plan.findIndex(p => p.lure === lineNow);
+    const nextStep = lineNow ? (onLineIdx >= 0 ? plan[onLineIdx + 1] : plan[0]) : plan[1];
     const coachOpener = mode === 'bank'
       ? `Coach on${nameForSpeech ? ` at ${nameForSpeech}` : ''}. ${startBank.headline}. ${onLine && cast ? `You've got ${onLine} on. ${cast.castWhere}` : `Tie on ${plan[0]?.lure ?? 'your Plan A lure'}.`} Ask me anything.`
       : undefined;
@@ -870,30 +893,41 @@ export default function App() {
 
           {/* 2 · What's on your line */}
           <div className={card}>
-            {stepLabel(2, "What's on your line?")}
+            {stepLabel(2, 'Tie this on')}
             {onLine ? (
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2" data-testid="on-line">
                 <div className="text-sm text-[#C8E4F0] font-semibold">{onLine}{planLetter(onLine) && <span className="ml-2 text-[10px] text-[#4A6878] font-normal">Plan {planLetter(onLine)}</span>}</div>
-                <button onClick={() => setOnLine('')} className="text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer shrink-0">Change</button>
+                <button onClick={() => { setOnLine(''); setShowOtherLures(true); }} className="text-[11px] text-[#7CCBE8] bg-transparent border-none cursor-pointer shrink-0">Change</button>
               </div>
-            ) : (
+            ) : plan[0] ? (
+              <div data-testid="tie-this-on">
+                <div className="text-[10px] uppercase tracking-[1.5px] text-[#7CCBE8] font-semibold">Plan A</div>
+                <div className="text-base text-[#E8F4FA] font-semibold leading-snug mb-1">{plan[0].lure}</div>
+                <div className="text-xs text-[#A8C8D8] leading-relaxed mb-2">{plan[0].how}</div>
+                <div className="text-[11px] text-[#4A6878] mb-2">How to rig and fish it is right below.</div>
+              </div>
+            ) : null}
+            {!onLine && (
               <>
-                <div className="text-xs text-[#4A6878] mb-2">Tap what you tied on. Not sure? We'll pick.</div>
-                <button onClick={() => plan[0] && setOnLine(plan[0].lure)} className="w-full mb-2 py-2.5 rounded-xl bg-[rgba(186,232,255,0.1)] border border-[rgba(186,232,255,0.3)] text-[#BAE8FF] text-xs font-semibold cursor-pointer">
-                  Not sure, tell me what to tie on
+                <button onClick={() => setShowOtherLures(v => !v)} className="text-[12px] text-[#7CCBE8] bg-transparent border-none cursor-pointer p-0 flex items-center gap-1">
+                  Tied on something else? <ChevronDown className={`w-3 h-3 transition-transform ${showOtherLures ? 'rotate-180' : ''}`} />
                 </button>
-                <div className="flex flex-wrap gap-1.5">
-                  {lureChoices.map(name => (
-                    <button key={name} onClick={() => setOnLine(name)} className={pill(false)}>
-                      {planLetter(name) && <span className="text-[#7CCBE8] mr-1">{planLetter(name)}</span>}{name}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5 mt-2">
-                  <input value={otherLure} onChange={e => setOtherLure(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); } }}
-                    placeholder="Something else? Type it" className="flex-1 bg-[#060b10] border border-[#1A3346] rounded-xl text-[#C8E4F0] text-xs px-3 py-2 outline-none placeholder-[#4A6878] focus:border-[rgba(186,232,255,0.4)]" />
-                  <button onClick={() => { if (otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); } }} disabled={!otherLure.trim()} className="px-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs disabled:opacity-40">OK</button>
-                </div>
+                {showOtherLures && (
+                  <>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {lureChoices.map(name => (
+                        <button key={name} onClick={() => { setOnLine(name); setShowOtherLures(false); }} className={pill(false)}>
+                          {planLetter(name) && <span className="text-[#7CCBE8] mr-1">{planLetter(name)}</span>}{name}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-1.5 mt-2">
+                      <input value={otherLure} onChange={e => setOtherLure(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); setShowOtherLures(false); } }}
+                        placeholder="Something else? Type it" className="flex-1 bg-[#060b10] border border-[#1A3346] rounded-xl text-[#C8E4F0] text-xs px-3 py-2 outline-none placeholder-[#4A6878] focus:border-[rgba(186,232,255,0.4)]" />
+                      <button onClick={() => { if (otherLure.trim()) { setOnLine(otherLure.trim()); setOtherLure(''); setShowOtherLures(false); } }} disabled={!otherLure.trim()} className="px-3 rounded-xl border border-[#1A3346] text-[#7CCBE8] text-xs disabled:opacity-40">OK</button>
+                    </div>
+                  </>
+                )}
               </>
             )}
             <div className="mt-3">
@@ -922,7 +956,7 @@ export default function App() {
           })} />
 
           {/* 3 · How to fish it */}
-          {onLine && cast && (
+          {lineNow && cast && (
             <div className={card}>
               {stepLabel(3, 'How to fish it')}
               {rigLine && (
@@ -944,7 +978,7 @@ export default function App() {
           )}
 
           {/* 4 · Not biting */}
-          {onLine && (
+          {lineNow && (
             <div className={card}>
               {stepLabel(4, 'No bites?')}
               {onLineIdx >= 0 && plan[onLineIdx] && <div className="text-xs text-[#4A6878] leading-relaxed mb-2">Switch when: {plan[onLineIdx].switchWhen}</div>}
@@ -1434,7 +1468,7 @@ export default function App() {
 
       {view === 'recon' && (
         <NovaCastRecon onBack={() => { setReconStreams(false); setView('discovery'); }} waterBodies={waterBodies} onFishHere={w => { setReconStreams(false); fishHere(w); }} onGoing={saveTodayWater} startOnStreams={reconStreams}
-          onPlanTrip={() => setView('trip')} onPlanDay={() => setView('wizard')} />
+          onPlanTrip={() => setView('trip')} onPlanDay={() => setView('wizard')} startInDrive={reconDrive} />
       )}
 
       {view === 'walmartrun' && renderWalmartRun()}

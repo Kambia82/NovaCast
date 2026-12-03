@@ -73,6 +73,8 @@ interface Props {
   /** Planning ahead lives in Recon: the Trip Planner and "Plan for a day" (Game Plan questions). */
   onPlanTrip?: () => void;
   onPlanDay?: () => void;
+  /** Opened from the home "Drive" tile: start straight in Drive mode. */
+  startInDrive?: boolean;
 }
 
 type ReconState = 'gate' | 'locating' | 'map' | 'manual';
@@ -249,6 +251,14 @@ is_in(${lat},${lon})->.a;
 }
 
 /** Google Maps everywhere; Apple Maps on iPhone/iPad. Both open the native app when installed. */
+/** Compass bearing from one point to another, 0 = north, 90 = east. */
+function bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const r = Math.PI / 180;
+  const y = Math.sin((lon2 - lon1) * r) * Math.cos(lat2 * r);
+  const x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lon2 - lon1) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
 function directionsUrl(lat: number, lon: number, name: string): string {
   const isApple = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
   return isApple
@@ -565,7 +575,7 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
-export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams, onPlanTrip, onPlanDay }: Props) {
+export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams, onPlanTrip, onPlanDay, startInDrive }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   /** What the loading screen says right now. */
   const [progress, setProgress] = useState('');
@@ -779,9 +789,19 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     return where ? `${w.kind} ${where}` : `${w.kind} (no official name)`;
   };
 
+  /** Map label: the name, or "Pond off Vadera Ct" for unnamed water (kept short). */
+  const shortName = (w: OsmWaterBody) => {
+    const n = displayName(w)
+      .replace(/ \(no official name\)$/, '')
+      .replace(/\bCourt\b/, 'Ct').replace(/\bDrive\b/, 'Dr').replace(/\bRoad\b/, 'Rd').replace(/\bStreet\b/, 'St')
+      .replace(/\bLane\b/, 'Ln').replace(/\bAvenue\b/, 'Ave').replace(/\bBoulevard\b/, 'Blvd').replace(/\bTerrace\b/, 'Ter')
+      .replace(/, [^,]+$/, w.nameSource === 'none' ? '' : '$&');
+    return n.length > 28 ? n.slice(0, 27) + '…' : n;
+  };
+
   // Unnamed water: label it by the nearest road/place, working down the list
   // (closest first), one lookup per ~1.1 s to respect OpenStreetMap's limit.
-  const labelQueue = nearby.filter(w => w.nameSource === 'none' && (showSmall || !isSmallPond(w))).slice(0, 15);
+  const labelQueue = nearby.filter(w => w.nameSource === 'none' && (showSmall || !isSmallPond(w))).slice(0, 25);
   const unnamedKey = labelQueue.map(w => w.id).join('|');
   useEffect(() => {
     const queue = labelQueue;
@@ -1025,12 +1045,15 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       const here = livePos.current ?? userPos;
       const posKey = `${userPos.lat},${userPos.lon}`;
       if (!mapInstance.current) {
-        mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], browsing ? (lastKnownPosition() ? 12 : 4) : 14);
+        mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([here.lat, here.lon], browsing ? (lastKnownPosition() ? 12 : 4) : driveRef.current ? 13 : 14);
         setTimeout(() => mapInstance.current?.invalidateSize(), 250);
         L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
         mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         // Press and hold (long press) works too.
         mapInstance.current.on('contextmenu', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
+        const zoomLabels = () => mapRef.current?.classList.toggle('labels-off', mapInstance.current.getZoom() < 12);
+        mapInstance.current.on('zoomend', zoomLabels);
+        zoomLabels();
       }
       const map = mapInstance.current;
       if (styleShown.current !== mapStyle) {
@@ -1092,7 +1115,6 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           try { map.fitBounds(L.latLngBounds(pts), { padding: [60, 40], maxZoom: 15 }); } catch { /* ignore */ }
         }
       }
-      let labelled = 0;
       pinned.forEach((w, i) => {
         const isSelected = w.id === selectedId;
         const cls = isSelected ? 'selected' : (accessHint[w.id] && accessHint[w.id] !== 'unknown' ? accessHint[w.id] : '');
@@ -1103,7 +1125,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         });
         const marker = L.marker([w.lat, w.lon], { icon, zIndexOffset: isSelected ? 900 : 500 - i }).addTo(map);
         // Names only for waters that have one (street labels would crowd the map).
-        if ((w.nameSource !== 'none' && labelled++ < 5) || isSelected) marker.bindTooltip(displayName(w).slice(0, 30), { permanent: true, direction: 'top', offset: [0, -14], className: 'wpin-label' });
+        // Every pinned water gets its name (or "Pond off <street>"); hidden when zoomed far out.
+        marker.bindTooltip(shortName(w), { permanent: true, direction: 'top', offset: [0, -14], className: 'wpin-label' });
         marker.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
         markersRef.current.push(marker);
       });
@@ -1165,6 +1188,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const refreshing = useRef(false);
   const [driveNote, setDriveNote] = useState('');
   const [wakeOk, setWakeOk] = useState<boolean | null>(null);
+  /** Re-renders the Drive list as the car moves. */
+  const [, setDriveTick] = useState(0);
   const quietRefresh = async (lat: number, lon: number) => {
     if (refreshing.current) return;
     refreshing.current = true;
@@ -1218,6 +1243,18 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
     setMapTall(true);
     if (!usingDevice) enableLocation();
   };
+  /** Which way the car is heading (degrees), from the phone or from the last two positions. */
+  const heading = useRef<number | null>(null);
+  const lastFix = useRef<{ lat: number; lon: number } | null>(null);
+  // Open straight to the water around you: no extra choice first. If location
+  // is refused or fails, the start screen (search a place, etc.) shows instead.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (startInDrive) startDrive(); else enableLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (reconState !== 'map' || !usingDevice || !navigator.geolocation) return;
     const id = navigator.geolocation.watchPosition((pos) => {
@@ -1237,7 +1274,11 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         linkLine.current.setLatLngs([[livePos.current.lat, livePos.current.lon], pts[1]]);
       }
       const { lat, lon } = livePos.current;
-      if (driveRef.current) mapInstance.current?.panTo([lat, lon], { animate: true });
+      const h = pos.coords.heading;
+      if (typeof h === 'number' && !Number.isNaN(h) && (pos.coords.speed ?? 0) > 2) heading.current = h;
+      else if (lastFix.current && calcDist(lastFix.current.lat, lastFix.current.lon, lat, lon) > 0.03) heading.current = bearingDeg(lastFix.current.lat, lastFix.current.lon, lat, lon);
+      if (!lastFix.current || calcDist(lastFix.current.lat, lastFix.current.lon, lat, lon) > 0.03) lastFix.current = { lat, lon };
+      if (driveRef.current) { mapInstance.current?.panTo([lat, lon], { animate: true }); setDriveTick(t => t + 1); }
       // New area? Load its water (every ~3 mi in Drive mode, 20+ mi otherwise).
       const c = searchCenter.current;
       if (c && calcDist(c.lat, c.lon, lat, lon) > (driveRef.current ? 3 : 20)) quietRefreshRef.current(lat, lon);
@@ -1308,9 +1349,6 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           <button onClick={() => setReconState('manual')} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all">
             Search a Place Instead
           </button>
-          <button onClick={browseMap} className="w-full py-3.5 bg-transparent border border-[#1A3346] rounded-2xl text-[#4A6878] text-sm cursor-pointer hover:border-[rgba(186,232,255,0.2)] hover:text-[#A8C8D8] transition-all mb-3">
-            Browse the Map and Tap a Lake
-          </button>
           <button onClick={startDrive} className="w-full py-3.5 bg-transparent border border-[rgba(230,180,90,0.35)] rounded-2xl text-[#E6B45A] text-sm cursor-pointer hover:border-[rgba(230,180,90,0.6)] transition-all flex items-center justify-center gap-2">
             <Car className="w-4 h-4" /> Drive Mode: Spot Water on the Road
           </button>
@@ -1372,9 +1410,6 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         {error && <div className="text-[#FC8181] text-xs mb-3">{error}</div>}
         <button onClick={enableLocation} className="text-xs text-[#4A6878] hover:text-[#7CCBE8] underline underline-offset-2">
           Try device location instead
-        </button>
-        <button onClick={browseMap} className="block mt-3 text-xs text-[#7CCBE8] underline underline-offset-2">
-          Or browse the map and tap a lake
         </button>
       </div>
     );
@@ -1505,29 +1540,39 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
           <span className="recon-sheet-handle" />
         </button>
         {drive && (() => {
-          const near = [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((a, b) => distOf(a) - distOf(b))[0];
+          const me = livePos.current ?? here ?? userPos;
+          const dist = (w: OsmWaterBody) => (me ? calcDist(me.lat, me.lon, w.lat, w.lon) : distOf(w));
+          const h = heading.current;
+          const ahead = (w: OsmWaterBody) => {
+            if (h === null || !me) return true;
+            const d = Math.abs(((bearingDeg(me.lat, me.lon, w.lat, w.lon) - h) + 540) % 360 - 180);
+            return d < 75 || dist(w) < 0.3;
+          };
+          const all = [...nearby, ...streams].filter(w => !isSmallPond(w)).sort((a, b) => dist(a) - dist(b));
+          const list = [...all.filter(ahead), ...all.filter(w => !ahead(w))].slice(0, 4);
           return (
-            <div className="bg-[rgba(230,180,90,0.08)] border border-[rgba(230,180,90,0.35)] rounded-2xl p-3 mb-3" data-testid="drive-bar">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="text-[11px] uppercase tracking-[2px] text-[#E6B45A] font-semibold flex items-center gap-1.5"><Car className="w-3.5 h-3.5" /> Drive mode</div>
-                <button onClick={() => setDrive(false)} className="text-[12px] text-[#A8C8D8] underline underline-offset-2">Exit</button>
+            <div className="mb-3" data-testid="drive-bar">
+              <div className="flex items-center justify-between gap-2 px-2 mb-2">
+                <div className="text-[11px] uppercase tracking-[2px] text-[#E6B45A] font-semibold flex items-center gap-1.5"><Car className="w-3.5 h-3.5" /> {h !== null ? 'Water ahead and nearby' : 'Water nearby'}</div>
+                <button onClick={() => setDrive(false)} className="text-[12px] text-[#A8C8D8] underline underline-offset-2">Exit Drive</button>
               </div>
-              <div className="text-[12px] text-[#A8C8D8] leading-relaxed mb-2">The map follows you and new water loads every few miles. For passengers: don't tap while you drive.</div>
-              {near ? (
-                <>
-                  <div className="text-[11px] text-[#7A98A8]">Closest water</div>
-                  <div className="text-[15px] font-semibold text-[#E8F4FA] leading-snug">{displayName(near)}</div>
-                  <div className="text-[12px] text-[#7CCBE8] mb-2">{distOf(near).toFixed(1)} mi · {near.isStream ? (/river/i.test(near.kind) ? 'river' : 'creek') : sizeWords(typeof near.areaAcres === 'number' ? near.areaAcres : null, near.kind)}</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => toggleSave(near)} className={`py-3.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 ${savedFor(near) ? 'bg-[rgba(230,180,90,0.2)] text-[#F5DDA8] border border-[#E6B45A]' : 'bg-[#E6B45A] text-[#1a1206]'}`}>
-                      <Star className="w-4 h-4" fill={savedFor(near) ? '#E6B45A' : 'none'} /> {savedFor(near) ? 'Saved' : 'Save this water'}
-                    </button>
-                    <button onClick={() => { setDrive(false); select(near); }} className="py-3.5 rounded-xl text-sm font-semibold border border-[#1A3346] text-[#BAE8FF]">Open it</button>
-                  </div>
-                </>
-              ) : <div className="text-[12px] text-[#7A98A8]">Looking for water around you…</div>}
-              {driveNote && <div className="text-[11px] text-[#7A98A8] mt-2">{driveNote}</div>}
-              {wakeOk === false && <div className="text-[11px] text-[#7A98A8] mt-1">This phone can't keep the screen on for the app. Set a longer screen timeout in your phone's settings while driving.</div>}
+              {list.length ? list.map(w => (
+                <div key={w.id} className="flex items-center gap-2 bg-[#0c1822] border border-[#1A3346] rounded-2xl p-2.5 mb-2" data-testid="drive-row">
+                  <button onClick={() => { setDrive(false); select(w); }} className="flex-1 min-w-0 text-left bg-transparent border-none p-0 cursor-pointer">
+                    <div className="text-[15px] font-semibold text-[#E8F4FA] leading-snug truncate">{displayName(w)}</div>
+                    <div className="text-[12px] text-[#7CCBE8]">{dist(w).toFixed(1)} mi · {w.isStream ? (/river/i.test(w.kind) ? 'river' : 'creek') : sizeWords(typeof w.areaAcres === 'number' ? w.areaAcres : null, w.kind)}</div>
+                  </button>
+                  <a href={directionsUrl(w.lat, w.lon, displayName(w))} target="_blank" rel="noopener noreferrer"
+                    onClick={() => onGoing?.({ name: displayName(w), lat: w.lat, lon: w.lon, kind: w.kind, areaAcres: typeof w.areaAcres === 'number' ? w.areaAcres : null, curatedKey: w.curatedKey ?? null, source: sourceBadge(w, !!curatedFor(w)), geometry: w.geometry ?? null, access: accessHint[w.id] ?? 'unknown' })}
+                    className="shrink-0 px-3.5 py-3 rounded-xl bg-[#E6B45A] text-[#1a1206] text-sm font-semibold no-underline" data-testid="drive-go">Go</a>
+                  <button onClick={() => toggleSave(w)} aria-label={savedFor(w) ? 'Saved' : 'Save for later'} className={`shrink-0 px-3 py-3 rounded-xl text-sm font-semibold border ${savedFor(w) ? 'bg-[rgba(230,180,90,0.2)] text-[#F5DDA8] border-[#E6B45A]' : 'border-[#1A3346] text-[#BAE8FF]'}`}>
+                    <Star className="w-4 h-4" fill={savedFor(w) ? '#E6B45A' : 'none'} />
+                  </button>
+                </div>
+              )) : <div className="text-[12px] text-[#7A98A8] px-2">Looking for water around you…</div>}
+              <div className="text-[11px] text-[#7A98A8] px-2 leading-relaxed">Go opens directions for a quick detour. ☆ saves it to My Spots for later. The map follows you and loads new water every few miles. Passengers only: don't tap while driving.</div>
+              {driveNote && <div className="text-[11px] text-[#7A98A8] px-2 mt-1">{driveNote}</div>}
+              {wakeOk === false && <div className="text-[11px] text-[#7A98A8] px-2 mt-1">This phone can't keep the screen on for the app. Set a longer screen timeout in your phone's settings while driving.</div>}
             </div>
           );
         })()}
