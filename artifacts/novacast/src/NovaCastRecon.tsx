@@ -575,6 +575,25 @@ async function discoverNearbyWater(lat: number, lon: number): Promise<OsmWaterBo
   return results;
 }
 
+/**
+ * Hides a pin's name where it would sit on top of a nearer water's name.
+ * Pins are added nearest first (the picked water is drawn first by z-index),
+ * so the earlier label wins; tapping a pin still shows its card.
+ */
+function declutterLabels(markers: any[]) {
+  const kept: DOMRect[] = [];
+  const order = [...markers].sort((a, b) => (b.options?.zIndexOffset ?? 0) - (a.options?.zIndexOffset ?? 0));
+  for (const m of order) {
+    const el: HTMLElement | undefined = m.getTooltip?.()?.getElement?.();
+    if (!el) continue;
+    el.classList.remove('crowded');
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    const hit = kept.some(k => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom && r.bottom > k.top);
+    if (hit) el.classList.add('crowded'); else kept.push(r);
+  }
+}
+
 export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing, startOnStreams, onPlanTrip, onPlanDay, startInDrive }: Props) {
   const [reconState, setReconState] = useState<ReconState>('gate');
   /** What the loading screen says right now. */
@@ -597,6 +616,8 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
   const [savedOnly, setSavedOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showLayers, setShowLayers] = useState(false);
+  /** Zoomed far out: water names are hidden so the map doesn't clutter. */
+  const [labelsOff, setLabelsOff] = useState(false);
   /** Map big (list pulled down) or small (list pulled up). */
   const [mapTall, setMapTall] = useState(true);
   const sheetTouch = useRef<number | null>(null);
@@ -1051,9 +1072,10 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         mapInstance.current.on('click', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
         // Press and hold (long press) works too.
         mapInstance.current.on('contextmenu', (e: any) => onMapTap.current(e.latlng.lat, e.latlng.lng));
-        const zoomLabels = () => mapRef.current?.classList.toggle('labels-off', mapInstance.current.getZoom() < 12);
+        const zoomLabels = () => setLabelsOff(mapInstance.current.getZoom() < 12);
         mapInstance.current.on('zoomend', zoomLabels);
         zoomLabels();
+        mapInstance.current.on('zoomend moveend', () => declutterLabels(markersRef.current));
       }
       const map = mapInstance.current;
       if (styleShown.current !== mapStyle) {
@@ -1130,6 +1152,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
         marker.on('click', (ev: any) => { L.DomEvent.stopPropagation(ev); select(w); });
         markersRef.current.push(marker);
       });
+      declutterLabels(markersRef.current);
 
       allWater.forEach(w => {
         const isSelected = w.id === selectedId;
@@ -1437,7 +1460,7 @@ export default function NovaCastRecon({ onBack, waterBodies, onFishHere, onGoing
       </div>
 
       <div className="relative isolate">
-        <div ref={mapRef} className={`recon-map ${mapStyle === 'dark' ? '' : 'light'} w-full ${mapTall ? 'h-[62vh]' : 'h-[34vh]'} min-h-[240px] rounded-t-2xl overflow-hidden transition-[height] duration-300`} />
+        <div ref={mapRef} className={`recon-map ${mapStyle === 'dark' ? '' : 'light'} ${mapStyle === 'friendly' ? 'street' : ''} ${labelsOff ? 'labels-off' : ''} w-full ${mapTall ? 'h-[62vh]' : 'h-[34vh]'} min-h-[240px] rounded-t-2xl overflow-hidden transition-[height] duration-300`} />
         {/* Filter chips over the map */}
         <div className="recon-chips absolute left-0 right-0 top-2 z-[500] flex gap-2 overflow-x-auto px-2 pb-1" aria-label="Filters">
           <button
