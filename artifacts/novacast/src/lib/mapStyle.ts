@@ -96,7 +96,7 @@ function loadGl(): Promise<any> {
   if (!glLib) {
     glLib = (async () => {
       const c = document.createElement('canvas');
-      if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('no webgl');
+      if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('this browser has 3D graphics (WebGL) turned off');
       const [ml, , worker] = await Promise.all([
         import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css'),
         // maplibre's background worker, bundled into one file by Vite.
@@ -140,21 +140,45 @@ export function addBaseLayers(L: any, map: any, style: MapStyle): any[] {
   const backup = osm({ opacity: 0 }).addTo(map);
   const layers: any[] = [backup];
   (layers as any).alive = true;
-  const showBackup = () => { if ((layers as any).alive) backup.setOpacity(1); };
-  const slow = setTimeout(showBackup, 10000);
+  // If the detailed map can't draw on this phone, say so (small, on the map)
+  // with the reason, so a screenshot tells us what failed.
+  let step = 'loading the map library';
+  let noted = false;
+  const note = (why: string) => {
+    // The map may be gone already (left the screen).
+    if (noted || !(layers as any).alive || !map._controlCorners) return;
+    noted = true;
+    backup.setOpacity(1);
+    const ctl = L.control({ position: 'topleft' });
+    ctl.onAdd = () => {
+      const d = L.DomUtil.create('div', 'map-note');
+      d.textContent = `Simple map: the detailed map didn't load on this phone (${why}). Tap to close.`;
+      L.DomEvent.disableClickPropagation(d);
+      d.addEventListener('click', () => { try { ctl.remove(); } catch { /* gone */ } });
+      return d;
+    };
+    try { ctl.addTo(map); layers.push(ctl); } catch { /* map closed */ }
+  };
+  const slow = setTimeout(() => note(`still loading after 12 s at "${step}"`), 12000);
+  const fail = (e: any) => { clearTimeout(slow); note(`${step}: ${String(e?.message || e?.error?.message || e || 'unknown').slice(0, 120)}`); };
   loadGl().then(async (lib) => {
-    const st = await fetch(OFM_STYLE).then(r => { if (!r.ok) throw new Error('style'); return r.json(); });
+    step = 'style';
+    const st = await fetch(OFM_STYLE).then(r => { if (!r.ok) throw new Error(`style HTTP ${r.status}`); return r.json(); });
+    step = 'plugin';
     const { maplibreGL } = await import('@maplibre/maplibre-gl-leaflet');
     if (!(layers as any).alive || !map._loaded) return;
     void lib;
     // Names a step sooner, so you can see where you are when zoomed out.
     st.layers = st.layers.map((l: any) => l.id === 'highway-name-major' ? { ...l, minzoom: 10 } : l.id === 'highway-name-minor' ? { ...l, minzoom: 13 } : l);
+    step = 'drawing';
     const gl = maplibreGL({ style: googleLike(st), interactive: false, attribution: '&copy; OpenFreeMap &copy; OpenStreetMap' } as any).addTo(map);
     layers.push(gl);
     const glMap = gl.getMaplibreMap?.();
-    if (glMap?.loaded?.()) clearTimeout(slow); else glMap?.once?.('load', () => clearTimeout(slow));
-    glMap?.on?.('error', (e: any) => { if (!glMap.loaded()) { clearTimeout(slow); showBackup(); } void e; });
-  }).catch(() => { clearTimeout(slow); showBackup(); });
+    if (!glMap) throw new Error('no map object');
+    if (glMap.loaded?.()) clearTimeout(slow); else glMap.once('load', () => clearTimeout(slow));
+    glMap.on('error', (e: any) => { if (!glMap.loaded()) fail(e); });
+    glMap.getCanvas?.()?.addEventListener('webglcontextlost', () => fail(new Error('graphics reset (WebGL context lost)')));
+  }).catch(fail);
   return layers;
 }
 
