@@ -1,4 +1,4 @@
-const CACHE_NAME = 'novacast-v3';
+const CACHE_NAME = 'novacast-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -27,8 +27,11 @@ self.addEventListener('fetch', (event) => {
   // network: a saved copy of those would be stale (or missing) and could make
   // the weather look broken.
   if (new URL(event.request.url).origin !== self.location.origin) return;
+  // Pages always ask the server for the newest version (never the phone's
+  // HTTP cache), so a new release shows up on the next open.
+  const req = event.request.mode === 'navigate' ? new Request(event.request.url, { cache: 'no-cache' }) : event.request;
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
