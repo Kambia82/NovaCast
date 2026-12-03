@@ -1,6 +1,12 @@
-# NovaCast: Where Things Stand
+# FishINtuition: Where Things Stand
 
-Plain-English summary for the owner. Updated 2026-11-18. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the rename/app-store plan is `FISHINTUITION_PORT.md`.
+**This is the one place.** Updated 2026-11-30. Every earlier NovaCast/FishINtuition chat session has been folded in here (list at the bottom). Come back to this repo and this file for everything. The detailed notes live in `CLAUDE.md`; the product plan is `NOVACAST_BLUEPRINT.md`; the app-store plan is `FISHINTUITION_PORT.md`.
+
+## The decision (2026-11-30)
+
+- **This web app is FishINtuition.** It's the one that's live, uses real data, and gets wrapped for Google Play and the App Store (Capacitor, one codebase).
+- **The Kotlin Android app** (GitHub `Kambia82/FishINtuition`, made in Google AI Studio) is a **reference only**: its look, screen ideas and native voice handling. Its water, GPS and conditions are fake, so it isn't built on. An exact copy already sits in `reference/fishintuition/` (checked 2026-11-30: identical files).
+- The 2026-11-27 audit session had suggested the opposite (Kotlin first). Your "one place" answer settles it: web app first.
 
 ## Live now (fishintuition.web.app)
 
@@ -8,42 +14,50 @@ Home screen (2026-12-03, owner: "everything's hidden behind another choice"): **
 
 Changed 2026-12-03 after the owner's phone test: every pin on the map has a name ("Pond off McNamee Rd" for unnamed ones; names hide when zoomed far out); no more "Browse the map" step; Cast leads with **Tie this on: Plan A** and shows how to fish it right away ("Tied on something else?" is underneath).
 
-
-- **Recon:** saves your spots to a private My Spots list; finds lakes and ponds near you anywhere in the US (USGS map data), draws them on a dark map, names unnamed ponds by the streets around them, gives Directions, "Can I fish here?" and Fish Here.
-- **On the Bank** (at the water): remembers the water you picked in Recon today, tells you which bank to start on from the wind, asks what's on your line, then how to cast it and what to switch to. The hands-free coach is a button that opens its own screen.
-- **Game Plan** (planning ahead): the step-by-step questions, best times from real sunrise/sunset, full lure plan A → B → C, shopping list. Weather fills in automatically (free Open-Meteo service).
-- **Gear Grab** (was Walmart Run): a checklist that changes with your fish, reel and today's plan, and where to buy it (Walmart, Bass Pro/Cabela's, Academy, Dick's, local bait shops).
-- **Recon:** rivers and creeks (blue lines), "Can I fish here?" from the public-lands map, and tap any water on the map that isn't listed.
-- **On the Bank:** a small map of your lake with the bank to start on in gold, "How to rig it", and "Use your own AI" (copy a ready-made message for ChatGPT, Gemini or Claude).
-- **Easy link:** fishintuition.web.app
-- **Tacklebox:** save your own gear; the plan points out what's already in your box.
-- **Catch Log:** optional, stored on your phone only.
-- **Trout and fly fishing:** pick Trout as your fish and Fly Rod & Reel as your reel; the plan switches to trout lures or flies. Learn & Fun has a new Fly section.
-- **Learn & Fun:** knots, line, reels, bait and the Fix It troubleshooting guide.
-- **AI coach:** built, but switched off until you choose the AI and add its key. Until then it uses built-in answers.
+- **Recon:** water near you anywhere in the US (lakes, ponds, rivers, creeks). Google-like street map by default, plus Satellite and Dark. Filter chips (fish, public land, size, distance, lakes vs. rivers), pins colored by public land, photo cards, pull-up list. Tap or long-press any water. Directions, "Can I fish here?", Fish Here, Save to My Spots. Drive (its own home tile) follows you and lists water nearby with Go and Save. Plan a Day and Trip are their own home tiles too.
+- **Cast:** asks if you're at the last lake first. Where to start (from the wind, with the bank in gold on a lake map), **Tie this on** (Plan A first; anything else under "Tied on something else?"), how to rig it, how to fish it, what to switch to. Artificial lures by default, Live bait as a choice.
+- **Coach:** hands-free voice coach (built-in answers until the AI key exists), "Check my rig with a photo", "Use your own AI" (copy a ready message to ChatGPT, Claude or Gemini).
+- **Gear Grab:** checklist from today's plan, saved picks, where to buy.
+- **Learn:** 🪢 Rigs (13 rigs, step by step), reels, lures, line, knots, fly, Fix It, 🌦️ Read the Weather (why the conditions pick the lures).
+- **Play:** Rig It Right: rig it, cast it, fish it, land it. 13 levels. **On hold** (your call).
+- **Tacklebox:** your gear, catches (phone only), saved picks.
+- Weather fills in by itself (Open-Meteo, with the National Weather Service as backup).
 
 ## Needs your phone
 
-- Re-test Recon: turn on Precise location for Chrome first, then check your dot is in the right place.
-- Try the new On the Bank at a pond: Recon → Directions → reopen the app → "Start fishing".
-- "Can I fish here?" has never been confirmed working from a phone.
+- Recon: is your dot in the right place (Precise location on)? Do street names show on the map?
+- Cast at a real pond: Recon → Directions → reopen → Cast.
+- Drive mode as a passenger: does the screen stay on and the map follow?
+- Play: press-and-hold on the cast and reel buttons.
 
-## Waiting on your decision
+## Waiting on you
 
-- Which AI runs the coach (Claude or Gemini), and whether it ever becomes paid.
-- The old `integration/novacast-complete` branch holds work that never reached the live app, including the iPhone and Android app shells. Decide whether to bring parts of it in during the rename.
+- **AI coach:** which AI (Claude is built; compare first), and whether it's ever paid.
+- **Firestore access** for the server's cache: Google Cloud → IAM → give `novacast-26e4c@appspot.gserviceaccount.com` the role **Cloud Datastore User**. Repeat searches will get faster.
+- **Google Play app ID** before the first store upload (it can never change). Suggested: `com.fishintuition.app`. The Kotlin app's `com.aistudio.novacast.wtrqkx` isn't a good permanent name.
+- **Game:** go/no-go on hands-on rigging (drag parts, slide the bobber, tie the knot).
+- **Old branches:** delete the safe list in `CLAUDE.md` on GitHub when you want (I can't delete branches).
 
-## Next up (your idea list, in order)
+## Next up
 
-1. ✅ Save a spot from Recon (done 2026-11-15)
-2. ✅ Color-coded access on the map (done 2026-11-25: green pins on public land)
-3. ✅ Satellite view (done 2026-11-25: satellite is now the default, with street names; filter chips, pull-up list and photo cards added the same day)
-4. ✅ Seasonal home screen (done 2026-11-26: one seasonal line on home; the "why" lives in Learn & Fun → Read the Weather; Cast asks before using the last lake)
-5. "Ask" bar on the home screen
-6. ✅ Lure / live bait toggle
-7. ✅ Trip Planner for several anglers
-8. ✅ Auto-refresh after driving 20+ miles, plus Drive mode (done 2026-11-26)
-9. ✅ "Rig It Right" mini-game (done 2026-11-26, Learn & Fun → 🎮 Rig It Right)
-10. "Where to stand" on a lake
+1. "Ask" bar on home (needs the AI key)
+2. "Where to stand" on a lake (step A: from the outline + wind, free)
+3. App-store builds (Capacitor; reuse the Android/iOS shells on the old `integration/novacast-complete` branch)
 
-The app now shows the FishINtuition name (done 2026-11-15). Then: the app-store builds.
+Done from your list: save spots, colored access, satellite, seasonal line, live bait choice, Trip Planner, Drive mode, Rig It Right.
+
+## Every session, folded in
+
+| When | Session | What came out of it | Where it lives now |
+|---|---|---|---|
+| Jul 24–29 | File upload, Firebase deploy obstacles, repo audit, deploy regression, git remotes | First deploys, early audits | `main` (docs in `archive/old-docs/`) |
+| Aug 8–20 | On the Bank field bugs, location diagnosis, waterbody discovery, git status | Supabase → Firestore fix; USGS water search; CI permissions | `main` |
+| Aug 28 | Code files clarification | 3D map experiment | branch `claude/code-files-clarification-jdsbgg` (not used) |
+| Sep 2–Oct 6 | Full implementation, commit history check, deployment audit | Laptop work, security notes, deploy audit | `main`; laptop work on `preserve/laptop-2026-10-04` |
+| Oct 9–11 | Android app completion | Capacitor Android/iOS shells, native GPS/voice (redesign request was cut off, not done) | branch `integration/novacast-complete` (never merged; mine it for the store builds) |
+| Oct 27 | VS Code remote tunnel | Laptop ↔ cloud setup | nothing to carry |
+| Nov 13–30 | **This session** | Everything live today (PRs #3–#49) | `main` |
+| Nov 15 | Code audit | Audit bundle | findings already folded into `CLAUDE.md` |
+| Nov 27 | FishINtuition audit fixes | Audit of the Kotlin app; 4 open questions | answered above (web app first; iOS via Capacitor; app ID and AI still yours) |
+
+Unrelated sessions (SimpleChef, Warrant Officer, passkeys, Gmail, Chrome scripts, whendough, ports) were left alone. You can archive the old NovaCast sessions in the Claude app: nothing in them is missing from here.
