@@ -14,6 +14,8 @@ Home screen (2026-12-03, owner: "everything's hidden behind another choice"): **
 
 Changed 2026-12-03 after the owner's phone test: every pin on the map has a name ("Pond off McNamee Rd" for unnamed ones; names hide when zoomed far out); no more "Browse the map" step; Cast leads with **Tie this on: Plan A** and shows how to fish it right away ("Tied on something else?" is underneath).
 
+Map look (2026-12-03, owner: "Like Google maps"): light gray land, white roads, yellow highways, green parks, bright blue water with the names in blue. Names never stack on top of each other (tap a pin to see its card).
+
 - **Recon:** water near you anywhere in the US (lakes, ponds, rivers, creeks). Google-like street map by default, plus Satellite and Dark. Filter chips (fish, public land, size, distance, lakes vs. rivers), pins colored by public land, photo cards, pull-up list. Tap or long-press any water. Directions, "Can I fish here?", Fish Here, Save to My Spots. Drive (its own home tile) follows you and lists water nearby with Go and Save. Plan a Day and Trip are their own home tiles too.
 - **Cast:** asks if you're at the last lake first. Where to start (from the wind, with the bank in gold on a lake map), **Tie this on** (Plan A first; anything else under "Tied on something else?"), how to rig it, how to fish it, what to switch to. Artificial lures by default, Live bait as a choice.
 - **Coach:** hands-free voice coach (built-in answers until the AI key exists), "Check my rig with a photo", "Use your own AI" (copy a ready message to ChatGPT, Claude or Gemini).
@@ -25,7 +27,7 @@ Changed 2026-12-03 after the owner's phone test: every pin on the map has a name
 
 ## Needs your phone
 
-- Recon: is your dot in the right place (Precise location on)? Do street names show on the map?
+- Recon: is your dot in the right place (Precise location on)? Does the map look like Google Maps, with street names and blue water names?
 - Cast at a real pond: Recon → Directions → reopen → Cast.
 - Drive mode as a passenger: does the screen stay on and the map follow?
 - Play: press-and-hold on the cast and reel buttons.

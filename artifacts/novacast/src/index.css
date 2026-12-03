@@ -149,10 +149,14 @@ body::before {
 .wpin-label.leaflet-tooltip { background: rgba(255,255,255,0.92); color: #10324A; border: none; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.25); font-size: 11px; font-weight: 600; padding: 2px 6px; }
 .wpin-label.leaflet-tooltip::before { display: none; }
 .recon-map.labels-off .wpin-label { display: none; }
+/* On the street map, water names read like Google Maps: blue text with a white edge, no box. */
+.recon-map.street .wpin-label.leaflet-tooltip { background: transparent; box-shadow: none; color: #1967D2; font-size: 12px; font-weight: 600; padding: 0; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
 .recon-map.light .leaflet-control-zoom a { background: #ffffff; color: #10324A; border-color: #d0d7de; }
 .recon-map.light .leaflet-control-attribution { background: rgba(255,255,255,0.8); color: #555; }
 .recon-map.light .leaflet-control-attribution a { color: #1E7FD8; }
 .recon-map.light { background: #f2efe9; }
+.recon-map.street { background: #F1F3F4; }
+.recon-map .wpin-label.crowded { display: none; }
 
 /* Recon: map + pull-up sheet */
 .recon-sheet-handle { width: 44px; height: 5px; border-radius: 3px; background: #2A4A60; margin: 0 auto; }

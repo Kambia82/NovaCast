@@ -53,6 +53,43 @@ function satelliteLabelStyle(): Promise<any> {
   return labelStyle;
 }
 
+/**
+ * Recolors the Liberty style to look like Google Maps: light gray land, white
+ * streets with light gray edges, yellow highways, bright blue water with blue
+ * water names, soft green parks, and fewer shop/business icons.
+ */
+export function googleLike(st: any): any {
+  const LAND = '#F1F3F4', WATER = '#9FCDF5', PARK = '#CEEAD6', EDGE = '#DADCE0';
+  const HWY = '#FDE293', HWY_EDGE = '#F2B33D', TEXT = '#5F6368', WATER_TEXT = '#1967D2';
+  const layers = (st.layers as any[]).flatMap((l: any) => {
+    const id: string = l.id;
+    const paint = { ...(l.paint ?? {}) };
+    const out = (p: Record<string, unknown>, extra: Record<string, unknown> = {}) => [{ ...l, ...extra, paint: { ...paint, ...p } }];
+    if (id === 'natural_earth' || id === 'park_outline' || id === 'building-3d' || /^poi_(r20|transit)$/.test(id) || /one_way/.test(id)) return [];
+    if (id === 'background') return out({ 'background-color': LAND });
+    if (id === 'park') return out({ 'fill-color': PARK, 'fill-outline-color': PARK });
+    if (/^landcover_(wood|grass)$/.test(id)) return out({ 'fill-color': '#D8EED9', 'fill-opacity': 0.8 });
+    if (id === 'landuse_residential') return out({ 'fill-color': '#ECEEF0', 'fill-opacity': 0.6 });
+    if (/^landuse_(pitch|track|cemetery)$/.test(id)) return out({ 'fill-color': '#DDEFE0' });
+    if (id === 'landuse_hospital') return out({ 'fill-color': '#F8E4E4' });
+    if (id === 'landuse_school') return out({ 'fill-color': '#EFEDE6' });
+    if (id === 'water') return out({ 'fill-color': WATER });
+    if (/^waterway_/.test(id) && l.type === 'line') return out({ 'line-color': WATER });
+    if (id === 'aeroway_fill' || id === 'building') return out({ 'fill-color': '#E6E8EB' });
+    if (l.type === 'line' && /(rail)/.test(id)) return out({ 'line-color': '#C5C9CE' });
+    if (l.type === 'line' && /motorway/.test(id)) return out({ 'line-color': /casing/.test(id) ? HWY_EDGE : HWY });
+    if (l.type === 'line' && /^(road|tunnel|bridge)_/.test(id)) return out({ 'line-color': /casing/.test(id) ? EDGE : '#FFFFFF' });
+    // Our own pins name the waters from Leaflet zoom 12 (GL zoom 11), so the base
+    // map's water names stop there; otherwise every lake is named twice.
+    if (id === 'waterway_line_label' || /^water_name_/.test(id)) return out({ 'text-color': WATER_TEXT, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 }).map((x: any) => ({ ...x, maxzoom: 11 }));
+    if (/^poi_/.test(id)) return out({ 'text-color': TEXT, 'text-halo-color': '#FFFFFF' });
+    if (/^highway-name/.test(id)) return out({ 'text-color': TEXT, 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 });
+    if (/^label_/.test(id) || id === 'airport') return out({ 'text-color': '#3C4043', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 });
+    return [l];
+  });
+  return { ...st, layers };
+}
+
 /** Loads the vector-map library once (only when a look needs it). Fails on phones without WebGL. */
 let glLib: Promise<any> | null = null;
 function loadGl(): Promise<any> {
@@ -98,8 +135,13 @@ export function addBaseLayers(L: any, map: any, style: MapStyle): any[] {
   // Map: a clean, Google-like street map (OpenFreeMap "Liberty": street names,
   // parks, water) drawn on top of the plain OpenStreetMap map, which shows
   // right away and stays as the backup if the phone can't draw the nicer one.
-  const layers: any[] = [osm().addTo(map)];
+  // The plain map stays hidden while the Google-like one loads, so you never
+  // see one look and then another; it only shows if the nicer map fails.
+  const backup = osm({ opacity: 0 }).addTo(map);
+  const layers: any[] = [backup];
   (layers as any).alive = true;
+  const showBackup = () => { if ((layers as any).alive) backup.setOpacity(1); };
+  const slow = setTimeout(showBackup, 10000);
   loadGl().then(async (lib) => {
     const st = await fetch(OFM_STYLE).then(r => { if (!r.ok) throw new Error('style'); return r.json(); });
     const { maplibreGL } = await import('@maplibre/maplibre-gl-leaflet');
@@ -107,9 +149,12 @@ export function addBaseLayers(L: any, map: any, style: MapStyle): any[] {
     void lib;
     // Names a step sooner, so you can see where you are when zoomed out.
     st.layers = st.layers.map((l: any) => l.id === 'highway-name-major' ? { ...l, minzoom: 10 } : l.id === 'highway-name-minor' ? { ...l, minzoom: 13 } : l);
-    const gl = maplibreGL({ style: st, interactive: false, attribution: '&copy; OpenFreeMap &copy; OpenStreetMap' } as any).addTo(map);
+    const gl = maplibreGL({ style: googleLike(st), interactive: false, attribution: '&copy; OpenFreeMap &copy; OpenStreetMap' } as any).addTo(map);
     layers.push(gl);
-  }).catch(() => { /* plain OpenStreetMap stays */ });
+    const glMap = gl.getMaplibreMap?.();
+    if (glMap?.loaded?.()) clearTimeout(slow); else glMap?.once?.('load', () => clearTimeout(slow));
+    glMap?.on?.('error', (e: any) => { if (!glMap.loaded()) { clearTimeout(slow); showBackup(); } void e; });
+  }).catch(() => { clearTimeout(slow); showBackup(); });
   return layers;
 }
 
@@ -134,7 +179,8 @@ export function satThumb(lat: number, lon: number, acres: number | null | undefi
 export function waterColors(style: MapStyle) {
   if (style === 'satellite') return { line: '#7FDBFF', fill: '#7FDBFF', fillOpacity: 0.18, stream: '#7FDBFF' };
   if (style === 'dark') return { line: '#38BDF8', fill: '#38BDF8', fillOpacity: 0.4, stream: '#5EC8F2' };
-  return { line: '#1E7FD8', fill: '#4FA9F0', fillOpacity: 0.28, stream: '#1E7FD8' };
+  // Google-like: the same bright blue as the map's own water, a slightly darker edge.
+  return { line: '#6AAEEA', fill: '#9FCDF5', fillOpacity: 0.5, stream: '#6AAEEA' };
 }
 
 /** Plain-language size: "small pond", "big lake", plus football fields for scale. */
