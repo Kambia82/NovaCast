@@ -28,6 +28,7 @@ Map look (2026-12-03, owner: "Like Google maps"): light gray land, white roads, 
 ## Needs your phone
 
 - **Best baits cards** (Cast step 2 and Plan a Day): drawing, size, speed, colors for today's water; tap a water color to change them.
+  - 2026-12-04: redone to look like the reference: detailed lure drawings, real lure colors per kind of lure (tap a color to repaint it), no buzzbait on top in cool December water.
 
 - Recon: is your dot in the right place (Precise location on)? Does the map look like Google Maps, with street names and blue water names?
 - Cast at a real pond: Recon → Directions → reopen → Cast.
