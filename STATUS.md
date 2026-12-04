@@ -27,6 +27,8 @@ Map look (2026-12-03, owner: "Like Google maps"): light gray land, white roads, 
 
 ## Needs your phone
 
+- **Best baits cards** (Cast step 2 and Plan a Day): drawing, size, speed, colors for today's water; tap a water color to change them.
+
 - Recon: is your dot in the right place (Precise location on)? Does the map look like Google Maps, with street names and blue water names?
 - Cast at a real pond: Recon → Directions → reopen → Cast.
 - Drive mode as a passenger: does the screen stay on and the map follow?

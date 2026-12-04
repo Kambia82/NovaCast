@@ -24,6 +24,7 @@ import { daySlots, slotAt } from './lib/astro';
 import { loadList, saveList, GEAR_KEY, CATCHES_KEY } from './lib/localData';
 import type { GearItem, CatchEntry } from './lib/localData';
 import { TACTICAL_ADAPTATIONS } from './data/troubleshooting';
+import BaitCards from './BaitCards';
 
 import { fetchWaterBodies, fetchAdminLakes, fetchCustomLakes, deleteAdminLake as deleteAdminLakeRecord } from './services/database';
 import type { WaterBodyRecord, AdminLakeRecord, CustomLakeRecord } from './services/database';
@@ -732,6 +733,9 @@ export default function App() {
     const nameForSpeech = locName && locName !== 'Your Current Spot' ? locName : '';
     // Until the angler says otherwise, they're fishing Plan A: show how to fish it right away.
     const lineNow = onLine || plan[0]?.lure || '';
+    // Plan A/B/C as bait cards (a plan lure may come from your own gear, so fall back to the plan's own words).
+    const planLures: Lure[] = plan.map(p => lures.find(l => l.name === p.lure) ?? { name: p.lure, reason: p.how, score: 0, for: [] });
+    const baitCond = { water: water || null, temp, pressure, time, sky, fish: f, reel: state.reel, month: MONTH };
     const lureInfo = lineNow ? lures.find(l => l.name === lineNow) : undefined;
     const cast = lineNow ? getCastPlan(lineNow, mv.depthPct, state.reel) : null;
     const rigLine = lineNow ? getRigPlan(lineNow, fish, state.reel) : null;
@@ -901,10 +905,10 @@ export default function App() {
               </div>
             ) : plan[0] ? (
               <div data-testid="tie-this-on">
-                <div className="text-[10px] uppercase tracking-[1.5px] text-[#7CCBE8] font-semibold">Plan A</div>
-                <div className="text-base text-[#E8F4FA] font-semibold leading-snug mb-1">{plan[0].lure}</div>
-                <div className="text-xs text-[#A8C8D8] leading-relaxed mb-2">{plan[0].how}</div>
-                <div className="text-[11px] text-[#4A6878] mb-2">How to rig and fish it is right below.</div>
+                <div className="text-[10px] uppercase tracking-[1.5px] text-[#7CCBE8] font-semibold">Best baits right now · Plan A first</div>
+                <div className="text-[11px] text-[#4A6878] mb-2">How to rig and fish Plan A is right below. Tap "Tie this on" for B or C.</div>
+                <BaitCards lures={planLures} cond={baitCond} onClarity={v => setCondition('water', v)}
+                  onPick={name => setOnLine(name)} saved={n => tacklebox.lures.includes(n)} onSave={n => toggleTacklebox('lures', n)} />
               </div>
             ) : null}
             {!onLine && (
@@ -1162,26 +1166,9 @@ export default function App() {
 
         {/* Lures — lure colors take spotlight on dark background */}
         <div className="bg-[#0c1822] border border-[#1A3346] rounded-2xl p-4">
-          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Best Lures For These Conditions</div>
-          {lures.map((l, i) => (
-            <div key={i} className={`rounded-xl p-3.5 mb-2 last:mb-0 border ${i === 0 ? 'border-[rgba(186,232,255,0.2)] bg-[rgba(186,232,255,0.03)]' : 'border-[#1A3346] bg-[#060b10]'}`}>
-              <div className="flex justify-between items-start mb-1.5">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <span className="font-semibold text-sm text-[#C8E4F0]">{l.name}</span>
-                  {l.isBold && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(168,200,216,0.1)] text-[#A8C8D8] font-semibold shrink-0">BOLD</span>}
-                  <button onClick={() => toggleTacklebox('lures', l.name)} className={`shrink-0 transition-colors ${tacklebox.lures.includes(l.name) ? 'text-[#FC8181]' : 'text-[#4A6878] hover:text-[#BAE8FF]'}`}>
-                    <Heart className="w-3.5 h-3.5" fill={tacklebox.lures.includes(l.name) ? 'currentColor' : 'none'} />
-                  </button>
-                </div>
-                <div className={`text-[9px] px-2 py-0.5 rounded-full font-semibold shrink-0 ml-2 ${i === 0 ? 'bg-[rgba(186,232,255,0.15)] text-[#BAE8FF]' : 'bg-[rgba(168,200,216,0.08)] text-[#4A6878]'}`}>
-                  {i === 0 ? 'BEST PICK' : 'GOOD'}
-                </div>
-              </div>
-              <div className="text-xs text-[#4A6878] leading-relaxed mb-1.5">{l.reason}</div>
-              {l.talkingPoint && <div className="text-xs text-[#7CCBE8] leading-relaxed mb-1.5 border-l-2 border-[#1A3346] pl-2.5">Why: {l.talkingPoint}</div>}
-              {l.technique && <div className="text-xs text-[#A8C8D8] leading-relaxed border-l-2 border-[rgba(168,200,216,0.15)] pl-2.5">How: {l.technique}</div>}
-            </div>
-          ))}
+          <div className="text-[10px] uppercase tracking-[2px] text-[#4A6878] font-semibold mb-3">Best Baits For These Conditions</div>
+          <BaitCards lures={lures} cond={baitCond} onClarity={v => setCondition('water', v)} detail
+            saved={n => tacklebox.lures.includes(n)} onSave={n => toggleTacklebox('lures', n)} />
         </div>
 
         {/* Plan A → B → C */}
